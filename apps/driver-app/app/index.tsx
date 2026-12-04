@@ -1,0 +1,987 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
+import {
+  ActivityIndicator,
+  Linking,
+  SafeAreaView,
+  ScrollView,
+  Switch,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import type { Session } from '@supabase/supabase-js';
+import { formatSyp, parseSypAmount } from '@delivery/shared';
+import { supabase } from '../lib/supabase';
+import { LIVE_LOCATION_TASK } from '../tasks/live-location';
+
+type DriverRecord = {
+  id: string;
+  approval_status: string;
+  availability_status: string;
+  vehicles?: {
+    vehicle_type?: string;
+    make?: string | null;
+    model?: string | null;
+    color?: string | null;
+    plate_number?: string | null;
+  } | null;
+};
+
+type OrderSummary = {
+  id: string;
+  order_number: number;
+  status: string;
+  delivery_address_snapshot: Record<string, unknown> | string | null;
+  delivery_fee_minor: number;
+  driver_notes: string | null;
+  general_order_notes?: string | null;
+  restaurant_id: string | null;
+  order_channel?: string;
+  pickup_address_snapshot?: Record<string, unknown> | string | null;
+  created_at: string;
+};
+
+type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
+type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
+type DriverNotificationChannel = 'push' | 'sms' | 'email' | 'whatsapp';
+type AssignmentCard = {
+  id: string;
+  status: 'offered' | 'accepted';
+  offered_at: string;
+  response_deadline: string | null;
+  order: OrderSummary;
+  restaurant: { name: string; address_line: string; city: string; phone?: string | null } | null;
+  phoneDetails?: { contact_mode: 'customer_called' | 'driver_calls'; request_description: string; expected_restaurant_amount_syp: number; quoted_restaurant_amount_syp: number | null; approval_status: string; workflow_status: string; restaurant_availability: string } | null;
+  directDetails?: { item_description: string; purchase_required: boolean; purchase_amount_syp: number | null; purchase_status: string } | null;
+  items: Array<{ product_name_snapshot: string; quantity: number }>;
+};
+
+const statusLabel: Record<string, string> = {
+  pending: 'بانتظار مراجعة الإدارة',
+  under_review: 'طلبك قيد المراجعة',
+  approved: 'تم اعتماد حسابك',
+  rejected: 'تم رفض الطلب',
+  suspended: 'الحساب موقوف',
+  offline: 'متوقف عن استقبال الطلبات',
+  paused: 'متوقف مؤقتاً',
+  available: 'متاح لاستقبال الطلبات',
+  busy: 'لديك مهمة توصيل نشطة',
+  placed: 'تم إنشاء الطلب',
+  confirmed: 'أكد المطعم الطلب',
+  preparing: 'قيد التحضير',
+  ready: 'الطلب جاهز للاستلام',
+  assigned: 'تم إسناد الطلب إليك',
+  picked_up: 'تم استلام الطلب من المطعم',
+  on_the_way: 'في الطريق إلى العميل',
+  delivered: 'تم التسليم',
+};
+
+function addressText(value: OrderSummary['delivery_address_snapshot']): string {
+  if (!value) return 'لم يُسجل عنوان التسليم';
+  let data: Record<string, unknown> = {};
+  if (typeof value === 'string') {
+    try { data = JSON.parse(value) as Record<string, unknown>; } catch { return value; }
+  } else data = value;
+  const parts = [
+    data.label,
+    data.address_line,
+    data.street,
+    data.building,
+    data.floor,
+    data.apartment,
+    data.city,
+    data.area,
+    data.delivery_notes,
+    data.notes,
+  ].filter((part) => typeof part === 'string' && part.trim());
+  return parts.length ? parts.join('، ') : 'العنوان محفوظ ضمن تفاصيل الطلب';
+}
+
+function contactText(value: OrderSummary['delivery_address_snapshot']): string {
+  if (!value) return 'بيانات الاتصال غير متاحة';
+  let data: Record<string, unknown> = {};
+  if (typeof value === 'string') { try { data = JSON.parse(value) as Record<string, unknown>; } catch { return ''; } }
+  else data = value;
+  return [data.contact_name, data.contact_phone].filter((part) => typeof part === 'string' && part.trim()).join(' · ');
+}
+
+function vehicleText(vehicle: DriverRecord['vehicles']): string {
+  if (!vehicle) return 'لم تُسجل مركبة';
+  return [vehicle.vehicle_type, vehicle.make, vehicle.model, vehicle.color, vehicle.plate_number]
+    .filter(Boolean).join(' · ');
+}
+
+export default function HomeScreen() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+  const [driver, setDriver] = useState<DriverRecord | null>(null);
+  const [applicationStatus, setApplicationStatus] = useState<string | null>(null);
+  const [assignments, setAssignments] = useState<AssignmentCard[]>([]);
+  const [secondsNow, setSecondsNow] = useState(Date.now());
+  const [phoneQuoteAmount, setPhoneQuoteAmount] = useState('');
+  const [directPurchaseAmount, setDirectPurchaseAmount] = useState('');
+  const [pushRegistrationStatus, setPushRegistrationStatus] = useState('لم يتم تفعيل إشعارات الجهاز بعد.');
+  const [driverNotifications, setDriverNotifications] = useState<DriverNotification[]>([]);
+  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false, sms: false, email: false, whatsapp: false });
+  const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
+  const [preferenceMessage, setPreferenceMessage] = useState('');
+
+  const loadDashboard = useCallback(async (userId: string) => {
+    if (!supabase) return;
+    const { data: driverData, error: driverError } = await supabase
+      .from('drivers')
+      .select('id,approval_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (driverError) {
+      setMessage(driverError.message);
+      return;
+    }
+
+    if (!driverData) {
+      setDriver(null);
+      setAssignments([]);
+      const { data: application } = await supabase
+        .from('driver_applications')
+        .select('status')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      setApplicationStatus(application?.status ?? null);
+      return;
+    }
+
+    setDriver(driverData as DriverRecord);
+    setApplicationStatus(null);
+
+    const { data: assignmentRows, error: assignmentError } = await supabase
+      .from('delivery_assignments')
+      .select('id,status,offered_at,response_deadline,order_id')
+      .eq('driver_id', driverData.id)
+      .in('status', ['offered', 'accepted'])
+      .order('created_at', { ascending: false });
+
+    if (assignmentError) {
+      setMessage(assignmentError.message);
+      return;
+    }
+
+    const cards: AssignmentCard[] = [];
+    for (const assignment of assignmentRows ?? []) {
+      const { data: order, error: orderError } = await supabase
+        .from('orders')
+        .select('id,order_number,status,delivery_address_snapshot,pickup_address_snapshot,delivery_fee_minor,driver_notes,general_order_notes,restaurant_id,created_at,order_channel')
+        .eq('id', assignment.order_id)
+        .maybeSingle();
+
+      if (orderError || !order) continue;
+
+      const [{ data: restaurant }, { data: items }, { data: phoneDetails }, { data: directDetails }] = await Promise.all([
+        order.restaurant_id ? supabase.from('restaurants').select('name,address_line,city,phone').eq('id', order.restaurant_id).maybeSingle() : Promise.resolve({ data: null }),
+        supabase.from('order_items').select('product_name_snapshot,quantity').eq('order_id', order.id),
+        supabase.from('phone_order_details').select('contact_mode,request_description,expected_restaurant_amount_syp,quoted_restaurant_amount_syp,approval_status,workflow_status,restaurant_availability').eq('order_id', order.id).maybeSingle(),
+        supabase.from('direct_delivery_details').select('item_description,purchase_required,purchase_amount_syp,purchase_status').eq('order_id', order.id).maybeSingle(),
+      ]);
+
+      cards.push({
+        id: assignment.id,
+        status: assignment.status as 'offered' | 'accepted',
+        offered_at: assignment.offered_at,
+        response_deadline: assignment.response_deadline,
+        order: order as OrderSummary,
+        restaurant,
+        phoneDetails: phoneDetails ?? null,
+        directDetails: directDetails ?? null,
+        items: items ?? [],
+      });
+    }
+    setAssignments(cards);
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (!nextSession) {
+        setDriver(null);
+        setAssignments([]);
+        setApplicationStatus(null);
+      }
+    });
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setDriverNotifications([]);
+      setDriverNotificationPreferences({ push: false, sms: false, email: false, whatsapp: false });
+      return;
+    }
+    const userId = session.user.id;
+    let active = true;
+    const refreshNotifications = async () => {
+      const [notificationResult, preferenceResult] = await Promise.all([
+        supabase!.from('notifications').select('id,title,body,read_at,created_at')
+          .eq('user_id', userId).eq('channel', 'in_app').order('created_at', { ascending: false }).limit(12),
+        supabase!.rpc('get_my_notification_preferences'),
+      ]);
+      if (!active) return;
+      setDriverNotifications((notificationResult.data ?? []) as DriverNotification[]);
+      if (!preferenceResult.error && preferenceResult.data) {
+        const data = preferenceResult.data as Record<string, boolean>;
+        setDriverNotificationPreferences({ push: Boolean(data.push), sms: Boolean(data.sms), email: Boolean(data.email), whatsapp: Boolean(data.whatsapp) });
+      }
+    };
+    void refreshNotifications();
+    const notificationChannel = supabase.channel(`driver-notifications-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => { void refreshNotifications(); })
+      .subscribe();
+    return () => { active = false; void supabase!.removeChannel(notificationChannel); };
+  }, [session?.user.id]);
+
+  async function markDriverNotificationRead(notificationId: string) {
+    if (!supabase || !session?.user.id) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt })
+      .eq('id', notificationId).eq('user_id', session.user.id).eq('channel', 'in_app');
+    if (!error) setDriverNotifications(items => items.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
+  }
+
+  async function updateDriverNotificationPreference(channel: DriverNotificationChannel, enabled: boolean) {
+    if (!supabase) return;
+    setPreferenceSaving(channel); setPreferenceMessage('');
+    const { error } = await supabase.rpc('set_my_notification_preference', { p_channel: channel, p_enabled: enabled });
+    setPreferenceSaving(null);
+    if (error) { setPreferenceMessage(error.message); return; }
+    setDriverNotificationPreferences(current => ({ ...current, [channel]: enabled }));
+    setPreferenceMessage('تم حفظ تفضيلات الإشعارات.');
+  }
+
+  useEffect(() => {
+    if (!session?.user.id) return;
+    let active = true;
+    const refresh = async () => {
+      if (active) await loadDashboard(session.user.id);
+    };
+    void refresh();
+    // Polling keeps offers refreshed even when a device temporarily misses realtime events.
+    const poll = setInterval(() => { void refresh(); }, 10000);
+    const clock = setInterval(() => setSecondsNow(Date.now()), 1000);
+    return () => {
+      active = false;
+      clearInterval(poll);
+      clearInterval(clock);
+    };
+  }, [session?.user.id, loadDashboard]);
+
+  // Dispatch needs a recent driver position. This foreground heartbeat runs
+  // only while the approved driver is marked available; background tracking is
+  // intentionally implemented in the later live-tracking session.
+  useEffect(() => {
+    if (!supabase || !session?.user.id || !driver?.id
+      || driver.approval_status !== 'approved' || driver.availability_status !== 'available') return;
+    let active = true;
+    const publishLocation = async () => {
+      try {
+        let permission = await Location.getForegroundPermissionsAsync();
+        if (permission.status !== 'granted') permission = await Location.requestForegroundPermissionsAsync();
+        if (!active || permission.status !== 'granted') {
+          if (active) setMessage('اسمح للتطبيق بالوصول إلى موقعك أثناء الاستخدام حتى تظهر ضمن السائقين المتاحين.');
+          return;
+        }
+        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (!active) return;
+        await supabase.rpc('driver_record_dispatch_location', {
+          p_latitude: position.coords.latitude,
+          p_longitude: position.coords.longitude,
+          p_accuracy_meters: position.coords.accuracy,
+          p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 && position.coords.heading < 360 ? position.coords.heading : null,
+          p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
+        });
+      } catch {
+        // A temporary GPS/network failure simply makes the location age out;
+        // dispatch will not treat an old coordinate as a live position.
+      }
+    };
+    void publishLocation();
+    const heartbeat = setInterval(() => { void publishLocation(); }, 30_000);
+    return () => { active = false; clearInterval(heartbeat); };
+  }, [session?.user.id, driver?.id, driver?.approval_status, driver?.availability_status]);
+
+  const activeAssignment = useMemo(
+    () => assignments.find((item) => item.status === 'accepted') ?? null,
+    [assignments],
+  );
+  const offeredAssignments = useMemo(
+    () => assignments.filter((item) => item.status === 'offered'),
+    [assignments],
+  );
+
+  const [liveTrackingStatus, setLiveTrackingStatus] = useState('بانتظار مهمة توصيل نشطة');
+  const [activeOrderContact, setActiveOrderContact] = useState<ActiveOrderContact | null>(null);
+
+  useEffect(() => {
+    if (!supabase || !activeAssignment?.id) { setActiveOrderContact(null); return; }
+    let active = true;
+    const refreshContact = async () => {
+      const { data, error } = await supabase!.rpc('get_active_order_contact', {
+        p_order_id: activeAssignment.order.id,
+      });
+      if (!active) return;
+      if (error) { setActiveOrderContact(null); return; }
+      setActiveOrderContact((data ?? null) as ActiveOrderContact | null);
+    };
+    void refreshContact();
+    const timer = setInterval(() => { void refreshContact(); }, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, [activeAssignment?.id, activeAssignment?.order.id]);
+
+
+  // Live tracking starts only after accepting a delivery assignment and stops
+  // immediately when that assignment is completed, cancelled, or removed.
+  useEffect(() => {
+    if (!supabase || !session?.user.id || !activeAssignment?.id) {
+      void Location.stopLocationUpdatesAsync(LIVE_LOCATION_TASK).catch(() => undefined);
+      setLiveTrackingStatus('التتبع متوقف — لا توجد مهمة نشطة');
+      return;
+    }
+    let cancelled = false;
+    let watcher: Location.LocationSubscription | null = null;
+    const start = async () => {
+      try {
+        let foreground = await Location.getForegroundPermissionsAsync();
+        if (foreground.status !== 'granted') foreground = await Location.requestForegroundPermissionsAsync();
+        if (foreground.status !== 'granted') {
+          setLiveTrackingStatus('تعذر تحديث الموقع: إذن الموقع أثناء الاستخدام غير ممنوح');
+          return;
+        }
+        const publish = async (position: Location.LocationObject) => {
+          if (cancelled || !supabase) return;
+          const { error } = await supabase.rpc('driver_publish_live_location', {
+            p_assignment_id: activeAssignment.id,
+            p_latitude: position.coords.latitude,
+            p_longitude: position.coords.longitude,
+            p_accuracy_meters: position.coords.accuracy,
+            p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 ? position.coords.heading : null,
+            p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
+            p_recorded_at: new Date(position.timestamp).toISOString(),
+          });
+          if (!cancelled) setLiveTrackingStatus(error ? 'تعذر إرسال الموقع — تحقق من الاتصال' : `آخر إرسال: ${new Date().toLocaleTimeString('ar')}`);
+        };
+        const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        await publish(initial);
+        let background = await Location.getBackgroundPermissionsAsync();
+        if (background.status !== 'granted') background = await Location.requestBackgroundPermissionsAsync();
+        if (background.status === 'granted') {
+          const running = await Location.hasStartedLocationUpdatesAsync(LIVE_LOCATION_TASK);
+          if (!running) await Location.startLocationUpdatesAsync(LIVE_LOCATION_TASK, {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 30000,
+            distanceInterval: 50,
+            pausesUpdatesAutomatically: true,
+            showsBackgroundLocationIndicator: true,
+            foregroundService: {
+              notificationTitle: 'تتبع مهمة التوصيل',
+              notificationBody: 'يتم تحديث موقعك للعميل أثناء تنفيذ المهمة النشطة فقط.',
+              notificationColor: '#0f766e',
+            },
+          });
+          if (!cancelled) setLiveTrackingStatus('التتبع نشط في الواجهة والخلفية');
+        } else {
+          watcher = await Location.watchPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 15000,
+            distanceInterval: 25,
+          }, (position) => { void publish(position); });
+          if (!cancelled) setLiveTrackingStatus('التتبع نشط أثناء استخدام التطبيق فقط — إذن الخلفية غير ممنوح');
+        }
+      } catch {
+        if (!cancelled) setLiveTrackingStatus('تعذر تحديث الموقع حالياً — تحقق من GPS والإنترنت');
+      }
+    };
+    void start();
+    return () => {
+      cancelled = true;
+      watcher?.remove();
+      void Location.stopLocationUpdatesAsync(LIVE_LOCATION_TASK).catch(() => undefined);
+    };
+  }, [session?.user.id, activeAssignment?.id]);
+  const expiryRequests = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) return;
+    const expired = offeredAssignments.filter((item) =>
+      item.response_deadline
+      && new Date(item.response_deadline).getTime() <= Date.now()
+      && !expiryRequests.current.has(item.id)
+    );
+    for (const item of expired) {
+      expiryRequests.current.add(item.id);
+      void supabase.rpc('driver_respond_to_assignment', {
+        p_assignment_id: item.id,
+        p_accept: false,
+      }).then(async ({ error }) => {
+        if (error) expiryRequests.current.delete(item.id);
+        else await loadDashboard(session.user.id);
+      });
+    }
+  }, [offeredAssignments, session?.user.id, loadDashboard]);
+
+  async function registerAdminPushTestDevice() {
+    if (!supabase || !session?.user.id) {
+      setPushRegistrationStatus('سجّل الدخول بحساب المالك أو المدير أولاً.');
+      return;
+    }
+    try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'إشعارات اختبار المنصة', importance: Notifications.AndroidImportance.MAX,
+          vibrationPattern: [0, 250, 250, 250],
+        });
+      }
+      const current = await Notifications.getPermissionsAsync();
+      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setPushRegistrationStatus('لم تمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الجهاز ثم إعادة المحاولة.');
+        return;
+      }
+      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
+        || Constants.easConfig?.projectId
+        || Constants.expoConfig?.extra?.eas?.projectId;
+      if (!projectId) {
+        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. أضف EXPO_PUBLIC_EAS_PROJECT_ID قبل بناء التطبيق.');
+        return;
+      }
+      const token = await Notifications.getExpoPushTokenAsync({ projectId });
+      const { error } = await supabase.rpc('admin_register_notification_test_push_token', {
+        p_token: token.data,
+        p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
+      });
+      if (error) {
+        setPushRegistrationStatus(`تعذر تسجيل جهاز الشركة. تأكد من أنك مالك أو مدير وأن هذا الجهاز غير مسجل لحساب عميل أو سائق: ${error.message}`);
+        return;
+      }
+      setPushRegistrationStatus('تم تسجيل هذا الجهاز كجهاز اختبار تابع للشركة على حساب المدير. يمكنك الآن إرسال اختبار Push من لوحة الإدارة.');
+    } catch (error) {
+      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر إعداد جهاز اختبار Push.');
+    }
+  }
+
+  async function enablePushNotifications() {
+    if (!supabase || !session?.user.id) return;
+    try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'إشعارات المهام', importance: Notifications.AndroidImportance.MAX,
+          vibrationPattern: [0, 250, 250, 250],
+        });
+      }
+      const current = await Notifications.getPermissionsAsync();
+      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setPushRegistrationStatus('لم تمنح إذن الإشعارات. يمكنك تفعيله لاحقاً من إعدادات الجهاز.');
+        return;
+      }
+      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
+        || Constants.easConfig?.projectId
+        || Constants.expoConfig?.extra?.eas?.projectId;
+      if (!projectId) {
+        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. أضف EXPO_PUBLIC_EAS_PROJECT_ID قبل بناء التطبيق.');
+        return;
+      }
+      const token = await Notifications.getExpoPushTokenAsync({ projectId });
+      const { error } = await supabase.rpc('register_my_push_token', {
+        p_token: token.data,
+        p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
+      });
+      if (error) setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات: ${error.message}`);
+      else { setDriverNotificationPreferences(current => ({ ...current, push: true })); setPushRegistrationStatus('تم تسجيل جهازك لاستقبال إشعارات المهام والطلبات.'); }
+    } catch (error) {
+      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر تفعيل إشعارات الجهاز.');
+    }
+  }
+
+  async function sendCode() {
+    if (!supabase) { setMessage('إعدادات Supabase غير مكتملة.'); return; }
+    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) {
+      setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else {
+      setSent(true);
+      setMessage('أرسلنا رمز التحقق إلى هاتفك.');
+    }
+  }
+
+  async function verifyCode() {
+    if (!supabase) return;
+    if (!/^\d{4,8}$/.test(code.trim())) {
+      setMessage('أدخل رمز التحقق الصحيح.');
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.auth.verifyOtp({
+      phone: phone.trim(),
+      token: code.trim(),
+      type: 'sms',
+    });
+    setBusy(false);
+    setMessage(error ? error.message : 'تم التحقق من رقم الهاتف.');
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    setBusy(true);
+    if (driver && !activeAssignment) {
+      // Prevent new offers from being sent to a driver who has signed out.
+      await supabase.rpc('driver_set_availability', { p_available: false });
+    }
+    const { error } = await supabase.auth.signOut();
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else {
+      setSent(false);
+      setCode('');
+      setMessage('تم تسجيل الخروج.');
+    }
+  }
+
+  async function setAvailability(available: boolean) {
+    if (!supabase) return;
+    setBusy(true);
+    setMessage('');
+    const { error } = await supabase.rpc('driver_set_availability', { p_available: available });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else if (session) await loadDashboard(session.user.id);
+  }
+
+  async function respondToOffer(assignmentId: string, accept: boolean) {
+    if (!supabase || !session) return;
+    setBusy(true);
+    setMessage('');
+    const { data, error } = await supabase.rpc('driver_respond_to_assignment', {
+      p_assignment_id: assignmentId,
+      p_accept: accept,
+    });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else if (data?.status === 'expired') setMessage('انتهت مهلة قبول هذا الطلب.');
+    else setMessage(accept ? 'تم قبول مهمة التوصيل.' : 'تم رفض عرض التوصيل.');
+    await loadDashboard(session.user.id);
+  }
+
+  async function markPhoneRestaurantUnavailable(orderId: string) {
+    if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('driver_mark_phone_restaurant_unavailable', { p_order_id: orderId });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else setMessage('تم تسجيل أن المطعم غير متاح وإبلاغ العميل.');
+    if (session) await loadDashboard(session.user.id);
+  }
+
+  async function submitPhoneQuote(orderId: string) {
+    if (!supabase) return;
+    const amount = parseSypAmount(phoneQuoteAmount);
+    if (amount === null) { setMessage('أدخل السعر الذي أكده المطعم بالليرة السورية كعدد صحيح دون كسور.'); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc('driver_submit_phone_order_quote', { p_order_id: orderId, p_quoted_amount_syp: amount });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else { setMessage('تم إرسال السعر إلى العميل. انتظر موافقته قبل الشراء إذا كان السعر مختلفاً.'); setPhoneQuoteAmount(''); }
+    if (session) await loadDashboard(session.user.id);
+  }
+
+  async function markPhonePurchased(orderId: string) {
+    if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('driver_mark_phone_order_purchased', { p_order_id: orderId });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else setMessage('تم تسجيل شراء الطعام. يمكنك الآن تأكيد استلامه ومتابعة التوصيل.');
+    if (session) await loadDashboard(session.user.id);
+  }
+
+  async function submitDirectPurchaseQuote(orderId: string) {
+    if (!supabase) return;
+    const amount = parseSypAmount(directPurchaseAmount);
+    if (amount === null) { setMessage('أدخل قيمة شراء صحيحة بالليرة السورية كعدد صحيح دون كسور.'); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc('driver_submit_direct_purchase_quote', { p_order_id: orderId, p_amount_syp: amount, p_notes: null });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else { setMessage('تم إرسال قيمة الشراء للعميل، وانتظر موافقته قبل الشراء.'); setDirectPurchaseAmount(''); }
+    if (session) await loadDashboard(session.user.id);
+  }
+
+  async function confirmDirectPurchase(orderId: string) {
+    if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('driver_confirm_direct_purchase', { p_order_id: orderId, p_notes: null });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else setMessage('تم تسجيل إتمام الشراء.');
+    if (session) await loadDashboard(session.user.id);
+  }
+
+  async function updateDeliveryStatus(assignmentId: string, nextStatus: string) {
+    if (!supabase || !session) return;
+    setBusy(true);
+    setMessage('');
+    const { error } = await supabase.rpc('driver_update_delivery_status', {
+      p_assignment_id: assignmentId,
+      p_new_status: nextStatus,
+    });
+    setBusy(false);
+    if (error) setMessage(error.message);
+    else setMessage(`تم تحديث حالة التوصيل: ${statusLabel[nextStatus] ?? nextStatus}`);
+    await loadDashboard(session.user.id);
+  }
+
+  if (loading) {
+    return <SafeAreaView style={styles.page}><ActivityIndicator size="large" color="#0f766e" /></SafeAreaView>;
+  }
+
+  if (!supabase) {
+    return <SafeAreaView style={styles.page}><View style={styles.card}>
+      <Text style={styles.title}>تطبيق السائقين</Text>
+      <Text style={styles.body}>إعدادات Supabase غير مكتملة. أضف عنوان المشروع ومفتاح anon إلى متغيرات البيئة قبل التشغيل.</Text>
+    </View></SafeAreaView>;
+  }
+
+  if (!session) {
+    return <SafeAreaView style={styles.page}>
+      <StatusBar style="dark" />
+      <View style={styles.loginCard}>
+        <Text style={styles.kicker}>منصة شركة التوصيل</Text>
+        <Text style={styles.title}>تطبيق السائقين</Text>
+        <Text style={styles.body}>سجّل الدخول برقم هاتفك. لا يمكن استقبال عروض التوصيل قبل اعتماد حسابك من الإدارة.</Text>
+        <Text style={styles.label}>رقم الهاتف مع رمز الدولة</Text>
+        <TextInput
+          style={styles.input}
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="+963..."
+          keyboardType="phone-pad"
+          textAlign="left"
+          autoCapitalize="none"
+        />
+        {sent && <>
+          <Text style={styles.label}>رمز SMS</Text>
+          <TextInput
+            style={styles.input}
+            value={code}
+            onChangeText={setCode}
+            placeholder="أدخل رمز التحقق"
+            keyboardType="number-pad"
+            textAlign="left"
+          />
+        </>}
+        <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={sent ? verifyCode : sendCode}>
+          <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : sent ? 'تأكيد الرمز' : 'إرسال رمز التحقق'}</Text>
+        </TouchableOpacity>
+        {!!message && <Text style={styles.message}>{message}</Text>}
+      </View>
+    </SafeAreaView>;
+  }
+
+  if (!driver) {
+    return <SafeAreaView style={styles.page}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الحساب</Text></View>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>{applicationStatus ? statusLabel[applicationStatus] ?? 'طلب انضمام قيد المتابعة' : 'لا يوجد ملف سائق مرتبط بحسابك'}</Text>
+          <Text style={styles.body}>
+            {applicationStatus
+              ? 'لا يمكنك استقبال الطلبات قبل اعتماد الإدارة وإنشاء حساب السائق.'
+              : 'تم تسجيل الدخول، لكن لا يوجد طلب انضمام أو حساب سائق مرتبط بهذا الرقم. يرجى التواصل مع إدارة الشركة.'}
+          </Text>
+          {!applicationStatus && <>
+            <Text style={styles.preferenceTitle}>جهاز اختبار Push للشركة</Text>
+            <Text style={styles.small}>هذه الوظيفة للمالك أو المدير فقط. سجّل الدخول بالحساب الإداري نفسه المستخدم في لوحة الإدارة؛ يُحفظ الجهاز في سجل اختبار منفصل ولا يُربط بحساب عميل أو سائق.</Text>
+            <TouchableOpacity style={styles.secondaryButton} onPress={() => void registerAdminPushTestDevice()}>
+              <Text style={styles.secondaryButtonText}>تسجيل هذا الجهاز كجهاز اختبار للشركة</Text>
+            </TouchableOpacity>
+            {!!pushRegistrationStatus && <Text style={styles.small}>{pushRegistrationStatus}</Text>}
+          </>}
+        </View>
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
+  if (driver.approval_status !== 'approved') {
+    return <SafeAreaView style={styles.page}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الاعتماد</Text></View>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>{statusLabel[driver.approval_status] ?? 'حسابك غير معتمد'}</Text>
+          <Text style={styles.body}>لن تظهر لك عروض التوصيل ولن تتمكن من تفعيل استقبال الطلبات قبل موافقة الإدارة.</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
+  const availability = driver.availability_status;
+  const canToggle = !activeAssignment;
+  return <SafeAreaView style={styles.page}>
+    <StatusBar style="dark" />
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.kicker}>منصة شركة التوصيل</Text>
+          <Text style={styles.title}>مرحباً بك</Text>
+          <Text style={styles.small}>{vehicleText(driver.vehicles)}</Text>
+        </View>
+        <TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity>
+      </View>
+
+      <View style={styles.statusCard}>
+        <Text style={styles.label}>حالة استقبال الطلبات</Text>
+        <Text style={styles.statusValue}>{statusLabel[availability] ?? availability}</Text>
+        {canToggle ? (
+          <TouchableOpacity
+            style={[styles.primaryButton, availability === 'available' && styles.pauseButton]}
+            disabled={busy}
+            onPress={() => setAvailability(availability !== 'available')}
+          >
+            <Text style={styles.primaryButtonText}>
+              {busy ? 'يرجى الانتظار...' : availability === 'available' ? 'إيقاف استقبال الطلبات' : 'متاح لاستقبال الطلبات'}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <Text style={styles.small}>سيبقى حسابك مشغولاً حتى إتمام المهمة الحالية.</Text>
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>إشعارات المهام</Text>
+        <Text style={styles.body}>{pushRegistrationStatus}</Text>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => void enablePushNotifications()} disabled={busy}>
+          <Text style={styles.secondaryButtonText}>تفعيل إشعارات هذا الجهاز</Text>
+        </TouchableOpacity>
+        <Text style={styles.preferenceTitle}>قنوات إضافية (اختيارية)</Text>
+        {([['push','إشعارات Push'],['sms','رسائل SMS'],['email','البريد الإلكتروني'],['whatsapp','واتساب']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
+          <Text style={styles.preferenceLabel}>{label}</Text>
+          <Switch value={driverNotificationPreferences[channel]} disabled={preferenceSaving !== null}
+            onValueChange={value => void updateDriverNotificationPreference(channel,value)} />
+        </View>)}
+        {!!preferenceMessage && <Text style={styles.small}>{preferenceMessage}</Text>}
+      </View>
+
+      {driverNotifications.length > 0 && <View style={styles.card}>
+        <Text style={styles.sectionTitle}>صندوق إشعارات السائق</Text>
+        {driverNotifications.slice(0,8).map(item => <View key={item.id} style={styles.driverNotificationRow}>
+          <View style={styles.driverNotificationContent}><Text style={styles.preferenceLabel}>{item.title}</Text><Text style={styles.body}>{item.body}</Text><Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY')}</Text></View>
+          {!item.read_at && <TouchableOpacity style={styles.secondaryButton} onPress={() => void markDriverNotificationRead(item.id)}><Text style={styles.secondaryButtonText}>مقروء</Text></TouchableOpacity>}
+        </View>)}
+      </View>}
+
+      {!!message && <Text style={styles.message}>{message}</Text>}
+
+      {activeAssignment && <View style={styles.card}>
+        <Text style={styles.sectionTitle}>مهمتك النشطة</Text>
+        <Text style={styles.small}>{liveTrackingStatus}</Text>
+        <Text style={styles.orderNumber}>طلب رقم #{activeAssignment.order.order_number}</Text>
+        <Text style={styles.detail}>المطعم: {activeAssignment.restaurant?.name ?? 'غير متاح'}</Text>
+        <Text style={styles.detail}>عنوان المطعم: {activeAssignment.restaurant?.address_line ?? 'غير متاح'}، {activeAssignment.restaurant?.city ?? ''}</Text>
+        {activeAssignment.phoneDetails && <View style={styles.contactCard}>
+          <Text style={styles.label}>طلب عبر الهاتف</Text>
+          <Text style={styles.detail}>{activeAssignment.phoneDetails.request_description}</Text>
+          {activeAssignment.phoneDetails.contact_mode === 'driver_calls' && <>
+            <Text style={styles.small}>اتصل بالمطعم لتأكيد توفر الطلب وسعره.</Text>
+            {activeAssignment.restaurant?.phone && <TouchableOpacity style={styles.acceptButton} onPress={() => void Linking.openURL(`tel:${activeAssignment.restaurant?.phone}`)}>
+              <Text style={styles.actionText}>اتصال بالمطعم · {activeAssignment.restaurant.phone}</Text>
+            </TouchableOpacity>}
+            {activeAssignment.phoneDetails.workflow_status === 'awaiting_driver_call' && <>
+              <ActionButton label="المطعم غير متاح" disabled={busy} onPress={() => void markPhoneRestaurantUnavailable(activeAssignment.order.id)} />
+              <Text style={styles.label}>السعر الذي أكده المطعم (ل.س)</Text>
+              <TextInput style={styles.input} value={phoneQuoteAmount} onChangeText={setPhoneQuoteAmount} keyboardType="number-pad" placeholder="مثال: 75000"/>
+              <ActionButton label="إرسال السعر للعميل" disabled={busy || phoneQuoteAmount.trim()===''} onPress={() => void submitPhoneQuote(activeAssignment.order.id)} />
+            </>}
+            {activeAssignment.phoneDetails.workflow_status === 'awaiting_customer_approval' && <Text style={styles.note}>تم إرسال السعر للعميل. انتظر موافقته ولا تشترِ الطعام بعد.</Text>}
+            {activeAssignment.phoneDetails.workflow_status === 'approved_to_purchase' && <ActionButton label="تأكيد شراء الطعام" disabled={busy} onPress={() => void markPhonePurchased(activeAssignment.order.id)} />}
+            {activeAssignment.phoneDetails.workflow_status === 'purchased' && <Text style={styles.small}>تم تسجيل شراء الطعام.</Text>}
+          </>}
+        </View>}
+        <Text style={styles.detail}>عنوان العميل: {addressText(activeAssignment.order.delivery_address_snapshot)}</Text>
+        {activeOrderContact?.available && activeOrderContact.customer && (
+          <View style={styles.contactCard}>
+            <Text style={styles.label}>التواصل مع العميل</Text>
+            <Text style={styles.detail}>{activeOrderContact.customer.name || 'العميل'}</Text>
+            {activeOrderContact.customer.phone ? (
+              <TouchableOpacity
+                style={styles.acceptButton}
+                onPress={() => void Linking.openURL(`tel:${activeOrderContact.customer?.phone}`)}
+              >
+                <Text style={styles.actionText}>اتصال بالعميل · {activeOrderContact.customer.phone}</Text>
+              </TouchableOpacity>
+            ) : <Text style={styles.small}>رقم هاتف العميل غير متوفر.</Text>}
+          </View>
+        )}
+        {activeAssignment.order.order_channel === 'direct' && <>
+          <Text style={styles.label}>الدليفري المباشر</Text>
+          <Text style={styles.detail}>موقع الاستلام: {addressText(activeAssignment.order.pickup_address_snapshot ?? null)}</Text>
+          <Text style={styles.detail}>جهة الاستلام: {contactText(activeAssignment.order.pickup_address_snapshot ?? null)}</Text>
+          <Text style={styles.detail}>الغرض: {activeAssignment.directDetails?.item_description ?? 'تفاصيل الطلب غير متاحة'}</Text>
+          <Text style={styles.detail}>المستلم: {contactText(activeAssignment.order.delivery_address_snapshot)}</Text>
+          {activeAssignment.directDetails?.purchase_required && <>
+            <Text style={styles.detail}>حالة الشراء: {activeAssignment.directDetails.purchase_status}</Text>
+            {activeAssignment.directDetails.purchase_status === 'awaiting_quote' && <>
+              <TextInput style={styles.input} value={directPurchaseAmount} onChangeText={setDirectPurchaseAmount} placeholder="قيمة الشراء بالليرة السورية" keyboardType="numeric"/>
+              <ActionButton label="إرسال سعر الشراء للعميل" disabled={busy} onPress={() => submitDirectPurchaseQuote(activeAssignment.order.id)} />
+            </>}
+            {activeAssignment.directDetails.purchase_status === 'approved_to_buy' && <ActionButton label="تأكيد إتمام الشراء" disabled={busy} onPress={() => confirmDirectPurchase(activeAssignment.order.id)} />}
+          </>}
+        </>}
+        <Text style={styles.detail}>أجرة التوصيل: {formatSyp(Number(activeAssignment.order.delivery_fee_minor ?? 0))}</Text>
+        {!!activeAssignment.order.general_order_notes && <Text style={styles.note}>ملاحظة عامة للطلب: {activeAssignment.order.general_order_notes}</Text>}
+         {!!activeAssignment.order.driver_notes && <Text style={styles.note}>ملاحظات السائق: {activeAssignment.order.driver_notes}</Text>}
+        <Text style={styles.label}>المنتجات</Text>
+        {activeAssignment.items.map((item, index) => (
+          <Text style={styles.item} key={`${activeAssignment.id}-${index}`}>• {item.product_name_snapshot} × {item.quantity}</Text>
+        ))}
+        <View style={styles.progress}>
+          <Text style={styles.progressText}>الحالة: {statusLabel[activeAssignment.order.status] ?? activeAssignment.order.status}</Text>
+        </View>
+        {activeAssignment.order.status === 'assigned' && (!activeAssignment.directDetails?.purchase_required || activeAssignment.directDetails.purchase_status === 'purchased') && (
+          <ActionButton label={activeAssignment.order.order_channel === 'direct' ? 'استلمت الغرض من موقع الاستلام' : 'استلمت الطلب من المطعم'} disabled={busy} onPress={() => updateDeliveryStatus(activeAssignment.id, 'picked_up')} />
+        )}
+        {activeAssignment.order.status === 'assigned' && activeAssignment.directDetails?.purchase_required && activeAssignment.directDetails.purchase_status !== 'purchased' && (
+          <Text style={styles.note}>يجب انتظار موافقة العميل وإتمام الشراء قبل تأكيد استلام الغرض.</Text>
+        )}
+        {activeAssignment.order.status === 'picked_up' && (
+          <ActionButton label="انطلقت إلى العميل" disabled={busy} onPress={() => updateDeliveryStatus(activeAssignment.id, 'on_the_way')} />
+        )}
+        {activeAssignment.order.status === 'on_the_way' && (
+          <ActionButton label="تأكيد تسليم الطلب" disabled={busy} onPress={() => updateDeliveryStatus(activeAssignment.id, 'delivered')} />
+        )}
+      </View>}
+
+      {!activeAssignment && offeredAssignments.length === 0 && (
+        <View style={styles.emptyCard}>
+          <Text style={styles.sectionTitle}>لا توجد عروض توصيل حالياً</Text>
+          <Text style={styles.body}>ستظهر هنا عروض التوصيل الجديدة عندما تكون متاحاً لاستقبال الطلبات.</Text>
+        </View>
+      )}
+
+      {!activeAssignment && offeredAssignments.map((assignment) => {
+        const deadline = assignment.response_deadline ? new Date(assignment.response_deadline).getTime() : null;
+        const remaining = deadline === null ? null : Math.max(0, Math.ceil((deadline - secondsNow) / 1000));
+        return <View style={styles.offerCard} key={assignment.id}>
+          <Text style={styles.offerTag}>عرض توصيل جديد</Text>
+          <Text style={styles.orderNumber}>طلب رقم #{assignment.order.order_number}</Text>
+          {assignment.order.order_channel === 'direct' ? <>
+            <Text style={styles.detail}>دليفري مباشر — موقع الاستلام: {addressText(assignment.order.pickup_address_snapshot ?? null)}</Text>
+            <Text style={styles.detail}>جهة الاستلام: {contactText(assignment.order.pickup_address_snapshot ?? null)}</Text>
+            <Text style={styles.detail}>الغرض: {assignment.directDetails?.item_description ?? 'غير متاح'}</Text>
+            <Text style={styles.detail}>المستلم: {contactText(assignment.order.delivery_address_snapshot)}</Text>
+          </> : <>
+            <Text style={styles.detail}>المطعم: {assignment.restaurant?.name ?? 'غير متاح'}</Text>
+            <Text style={styles.detail}>عنوان المطعم: {assignment.restaurant?.address_line ?? 'غير متاح'}، {assignment.restaurant?.city ?? ''}</Text>
+          </>}
+          <Text style={styles.detail}>عنوان العميل: {addressText(assignment.order.delivery_address_snapshot)}</Text>
+          <Text style={styles.detail}>أجرة التوصيل: {formatSyp(Number(assignment.order.delivery_fee_minor ?? 0))}</Text>
+          {!!assignment.order.general_order_notes && <Text style={styles.note}>ملاحظة عامة للطلب: {assignment.order.general_order_notes}</Text>}
+           {!!assignment.order.driver_notes && <Text style={styles.note}>ملاحظات السائق: {assignment.order.driver_notes}</Text>}
+          <Text style={styles.deadline}>
+            {remaining === null ? 'مهلة الرد: غير محددة' : remaining > 0 ? `الوقت المتبقي للقبول: ${remaining} ثانية` : 'انتهت المهلة — يجري تحديث العرض'}
+          </Text>
+          <View style={styles.actions}>
+            <TouchableOpacity style={styles.acceptButton} disabled={busy || (remaining !== null && remaining <= 0)} onPress={() => respondToOffer(assignment.id, true)}>
+              <Text style={styles.actionText}>قبول الطلب</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.rejectButton} disabled={busy} onPress={() => respondToOffer(assignment.id, false)}>
+              <Text style={styles.rejectText}>رفض</Text>
+            </TouchableOpacity>
+          </View>
+        </View>;
+      })}
+    </ScrollView>
+  </SafeAreaView>;
+}
+
+function ActionButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
+  return <TouchableOpacity style={styles.primaryButton} disabled={disabled} onPress={onPress}>
+    <Text style={styles.primaryButtonText}>{label}</Text>
+  </TouchableOpacity>;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#f3f6fa' },
+  content: { padding: 18, paddingBottom: 36, gap: 14 },
+  loginCard: { margin: 20, backgroundColor: '#fff', padding: 24, borderRadius: 20, gap: 10 },
+  card: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#e5eaf1' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  kicker: { color: '#0f766e', fontWeight: '800', textAlign: 'right', marginBottom: 6 },
+  title: { fontSize: 26, fontWeight: '800', color: '#152238', textAlign: 'right' },
+  body: { color: '#64748b', fontSize: 14, lineHeight: 24, textAlign: 'right' },
+  label: { color: '#334155', fontWeight: '700', textAlign: 'right', fontSize: 13 },
+  input: { borderWidth: 1, borderColor: '#d8e0ea', borderRadius: 11, padding: 13, fontSize: 16, color: '#152238', marginBottom: 8 },
+  primaryButton: { backgroundColor: '#0f766e', padding: 14, borderRadius: 11, alignItems: 'center', marginTop: 6 },
+  primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  secondaryButton: { backgroundColor: '#eef2f7', borderRadius: 10, padding: 12, marginTop: 8 },
+  secondaryButtonText: { color: '#172033', fontWeight: '800', textAlign: 'center' },
+  preferenceTitle: { color: '#334155', fontWeight: '800', textAlign: 'right', marginTop: 10 },
+  preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#edf0f4', paddingTop: 8 },
+  preferenceLabel: { color: '#243247', fontWeight: '700', textAlign: 'right', flex: 1 },
+  driverNotificationRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: '#edf0f4', paddingTop: 10 },
+  driverNotificationContent: { flex: 1, gap: 4 },
+  pauseButton: { backgroundColor: '#475569' },
+  message: { color: '#b45309', textAlign: 'right', lineHeight: 22, backgroundColor: '#fff7ed', padding: 10, borderRadius: 10 },
+  sectionTitle: { color: '#152238', fontSize: 18, fontWeight: '800', textAlign: 'right' },
+  statusCard: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#dce7e7' },
+  statusValue: { color: '#0f766e', fontSize: 20, fontWeight: '800', textAlign: 'right' },
+  small: { color: '#64748b', fontSize: 12, textAlign: 'right', marginTop: 4 },
+  link: { color: '#0f766e', fontWeight: '800', padding: 8 },
+  orderNumber: { color: '#0f766e', fontSize: 19, fontWeight: '800', textAlign: 'right' },
+  detail: { color: '#334155', textAlign: 'right', lineHeight: 23, fontSize: 14 },
+  note: { color: '#7c2d12', backgroundColor: '#fff7ed', padding: 11, borderRadius: 10, textAlign: 'right', lineHeight: 22 },
+  item: { color: '#475569', textAlign: 'right', lineHeight: 22 },
+  progress: { backgroundColor: '#ecfeff', padding: 12, borderRadius: 10 },
+  progressText: { color: '#155e75', textAlign: 'right', fontWeight: '700' },
+  emptyCard: { backgroundColor: '#fff', padding: 20, borderRadius: 18, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#e5eaf1' },
+  contactCard: { backgroundColor: '#ecfdf5', borderRadius: 12, padding: 12, marginVertical: 10, gap: 8 },
+  offerCard: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#99d6cf' },
+  offerTag: { color: '#0f766e', fontWeight: '800', textAlign: 'right' },
+  deadline: { color: '#b45309', fontWeight: '800', textAlign: 'right', backgroundColor: '#fffbeb', padding: 10, borderRadius: 9 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  acceptButton: { flex: 1, backgroundColor: '#0f766e', padding: 13, borderRadius: 10, alignItems: 'center' },
+  rejectButton: { minWidth: 92, backgroundColor: '#f1f5f9', padding: 13, borderRadius: 10, alignItems: 'center' },
+  actionText: { color: '#fff', fontWeight: '800' },
+  rejectText: { color: '#334155', fontWeight: '800' },
+});

@@ -1,0 +1,71 @@
+{
+  "expo": {
+    "name": "MenuGo Driver",
+    "slug": "delivery-driver",
+    "scheme": "deliverydriver",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "نستخدم موقعك لإسناد الطلبات ومتابعة التوصيل أثناء العمل.",
+          "locationAlwaysAndWhenInUsePermission": "نستخدم موقعك في الخلفية أثناء تنفيذ طلب توصيل نشط فقط.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0d1f3a"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 36
+          },
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.delivery.driver",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0d1f3a"
+      },
+      "versionCode": 1
+    },
+    "ios": {
+      "bundleIdentifier": "com.delivery.driver",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location"
+        ]
+      },
+      "buildNumber": "1"
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0d1f3a"
+    }
+  }
+}

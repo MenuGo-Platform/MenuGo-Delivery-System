@@ -1,0 +1,20 @@
+{
+  "name": "@delivery/ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "typescript": "^5.7.2"
+  },
+  "scripts": {
+    "lint": "node ../../scripts/source-lint.mjs --workspace",
+    "typecheck": "tsc --noEmit"
+  }
+}

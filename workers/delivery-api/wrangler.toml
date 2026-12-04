@@ -1,0 +1,13 @@
+name = "delivery-direct-quote"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+APP_ENV = "production"
+# Replace with the exact customer web origin(s); comma-separated, no wildcard.
+CORS_ORIGIN = "https://your-customer-domain.example"
+# HTTPS URL of the OSRM-compatible road routing service.
+ROUTING_BASE_URL = "https://router.example.com"
+
+[triggers]
+crons = ["* * * * *"]

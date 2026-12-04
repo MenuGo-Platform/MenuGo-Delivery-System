@@ -1,0 +1,27 @@
+# Copy to services/api/.dev.vars and fill locally. Never commit .dev.vars.
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+# Local-only values used by the preflight and local Worker run; also configure the remote vars in wrangler.toml.
+CORS_ORIGIN=
+ROUTING_BASE_URL=
+DISPATCH_SECRET=
+NOTIFICATION_WORKER_SECRET=
+# Required when road routing provider needs authentication.
+ROUTING_API_KEY=
+# Browser Web Push; public key must match apps/customer-web VITE_WEB_PUSH_PUBLIC_KEY.
+WEB_PUSH_VAPID_PUBLIC_KEY=
+WEB_PUSH_VAPID_PRIVATE_KEY=
+WEB_PUSH_VAPID_SUBJECT=
+# Optional provider integrations. Configure complete groups only after provider approval.
+EXPO_ACCESS_TOKEN=
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM=
+SENDGRID_API_KEY=
+EMAIL_FROM=
+META_WHATSAPP_PHONE_NUMBER_ID=
+META_WHATSAPP_ACCESS_TOKEN=
+META_WHATSAPP_TEMPLATE_NAME=
+META_WHATSAPP_TEMPLATE_LANGUAGE=ar
+META_GRAPH_API_VERSION=

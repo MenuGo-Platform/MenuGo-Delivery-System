@@ -1,0 +1,191 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+:root{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#172033;background:#f6f8fb;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px}.shell{max-width:1180px;margin:auto;padding:24px 20px}header{display:flex;align-items:center;gap:12px;padding:12px 0}.mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#172033;color:#fff;font-weight:700}.header-spacer{flex:1}.cart-pill{background:#e8f2ee;color:#17634d;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}.hero{margin-top:42px;padding:42px;border-radius:24px;background:#fff;box-shadow:0 12px 45px #1720330b}.eyebrow{color:#26735e;font-weight:700;margin:0 0 8px}h1{font-size:clamp(30px,5vw,50px);line-height:1.35;margin:10px 0 16px}p{line-height:1.9;color:#647084}.auth-card{max-width:480px;margin:28px auto 0;padding:24px;border:1px solid #e7ebf1;border-radius:18px;background:#fbfcfe;display:grid;gap:12px;text-align:right}.auth-card h2{margin:0 0 8px;font-size:21px}.auth-card label{font-weight:600}.auth-card input{width:100%;padding:13px;border:1px solid #d5dce6;border-radius:10px;font:inherit;background:#fff}.auth-card button,.menu-product-body>button{padding:12px 16px;border:0;border-radius:10px;background:#172033;color:#fff;font:inherit;font-weight:700;cursor:pointer}.auth-card button:disabled{opacity:.6}.auth-card button.secondary,.secondary{background:#e9edf3;color:#172033;border:1px solid #d5dce6}.currency-note{text-align:center;font-weight:700;margin-bottom:0}.catalog,.menu-section,.cart-section{margin-top:34px;background:#fff;border:1px solid #e8ecf1;border-radius:20px;padding:24px}.catalog-heading,.menu-title{display:flex;align-items:center;justify-content:space-between;gap:16px}.catalog-heading h2,.menu-title h2{margin:0;font-size:26px}.catalog-heading>span{color:#647084}.restaurant-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin-top:18px}.restaurant-tile{padding:0 0 16px;text-align:right;overflow:hidden;border:1px solid #e7ebf1;border-radius:16px;background:#fff;color:inherit;font:inherit;cursor:pointer}.restaurant-tile.selected{border-color:#26735e;box-shadow:0 0 0 2px #26735e22}.restaurant-image{height:116px;background:#f0f3f5;display:grid;place-items:center;font-size:38px;overflow:hidden}.restaurant-image img,.menu-product-image img{width:100%;height:100%;object-fit:cover}.restaurant-tile strong,.restaurant-tile small,.tile-link{display:block;margin:9px 13px 0}.restaurant-tile small{color:#647084}.tile-link{color:#26735e;font-size:13px;font-weight:700}.empty-state{padding:22px;text-align:center;background:#f8fafb;border-radius:12px}.menu-title{align-items:flex-start}.menu-title .secondary{white-space:nowrap}.category-tabs{display:flex;gap:8px;overflow:auto;padding:18px 0}.category-tabs button{border:1px solid #dce2e8;background:#fff;border-radius:999px;padding:8px 16px;white-space:nowrap;font:inherit;cursor:pointer}.category-tabs button.active{background:#172033;color:#fff;border-color:#172033}.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:16px}.menu-product{border:1px solid #e7ebf1;border-radius:16px;overflow:hidden;background:#fff}.menu-product-image{height:165px;background:#f0f3f5;display:grid;place-items:center;font-size:38px;overflow:hidden}.menu-product-body{padding:15px;display:grid;gap:8px}.menu-product-body h3{margin:0;font-size:19px}.menu-product-body p{margin:0;font-size:13px}.menu-product-body>strong{color:#17634d}.option-preview{padding:8px 10px;background:#f7f9fa;border-radius:9px;font-size:12px}.option-preview small{display:block;color:#647084;line-height:1.8}.cart-line{display:grid;grid-template-columns:1fr auto auto;gap:20px;align-items:center;padding:12px 0;border-bottom:1px solid #edf0f3}.cart-line>div{display:flex;align-items:center;gap:10px}.cart-line button{width:30px;height:30px;border:0;border-radius:8px;background:#e9edf3;font-size:18px}.hint{font-size:13px}.secondary{border-radius:10px;padding:9px 13px;font:inherit;cursor:pointer}@media(max-width:650px){.shell{padding:14px}.hero{margin-top:25px;padding:25px 18px}.catalog,.menu-section,.cart-section{padding:17px}.menu-title{flex-direction:column}.cart-line{grid-template-columns:1fr auto;gap:8px}.cart-line>strong{grid-column:1/-1;text-align:left}}
+.option-preview{border:1px solid #e6ebef;display:grid;gap:7px}.option-preview legend{padding:0 5px}.option-choice{display:flex;align-items:center;gap:7px;font-size:12px}.option-choice input{accent-color:#17634d}.option-choice small{margin-right:auto;color:#17634d}.cart-options{display:block;color:#647084;font-size:12px;margin-top:3px}
+
+.checkout-panel{margin-top:22px;padding:20px;border:1px solid #e3e9ee;border-radius:16px;background:#fbfcfd;display:grid;gap:12px}.checkout-panel h3,.checkout-panel h4{margin:4px 0}.checkout-panel label{display:grid;gap:6px;font-weight:600;font-size:14px}.checkout-panel input,.checkout-panel select,.checkout-panel textarea{width:100%;padding:11px 12px;border:1px solid #d5dce6;border-radius:9px;background:#fff;font:inherit;min-width:0}.checkout-panel textarea{min-height:76px}.address-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.address-grid .wide{grid-column:1/-1}.place-order{padding:14px;border:0;border-radius:11px;background:#17634d;color:#fff;font:inherit;font-weight:700;cursor:pointer}.place-order:disabled{opacity:.55}@media(max-width:650px){.address-grid{grid-template-columns:1fr}.address-grid .wide{grid-column:auto}.checkout-panel{padding:14px}}
+
+.map-picker{grid-column:1/-1;display:grid;gap:10px;margin:8px 0;padding:14px;border:1px solid #dfe5ee;border-radius:14px;background:#fbfcff;min-width:0}
+.map-picker-tools{display:grid;grid-template-columns:minmax(180px,1fr) auto auto;gap:8px}
+.map-picker-tools input{min-width:0;padding:10px 12px;border:1px solid #d5dce6;border-radius:9px;font:inherit;background:white}
+.map-picker-tools button{padding:9px 12px;border:1px solid #d5dce6;border-radius:9px;background:#fff;color:#273449;font:inherit;cursor:pointer}
+.map-picker-canvas{height:330px;width:100%;border-radius:11px;overflow:hidden;background:#e8edf2;z-index:0}
+.map-picker-status{margin:0;color:#334155;font-size:13px}
+.map-picker>small{color:#647084;line-height:1.7}
+@media(max-width:650px){.map-picker-tools{grid-template-columns:1fr}.map-picker-canvas{height:270px}}
+
+.delivery-quote-panel{display:grid;gap:12px;padding:15px;border:1px solid #dfe4ec;border-radius:13px;background:#f8fafc;margin:14px 0}
+.quote-details{display:grid;gap:5px}.quote-details p{margin:0;color:#475467}.quote-details small{color:#778195}
+
+.order-contact-card { margin: 14px 0; padding: 16px; border: 1px solid #bbf7d0; border-radius: 14px; background: #f0fdf4; }
+.order-contact-card h3 { margin: 0 0 8px; }
+.driver-avatar { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; }
+.order-contact-card .button-link { display: inline-flex; margin-top: 8px; padding: 10px 14px; border-radius: 10px; background: #0f766e; color: white; text-decoration: none; font-weight: 700; }
+
+
+/* Session 15 — unified customer order tracking page */
+.order-tracking-page { display: grid; gap: 16px; }
+.tracking-status-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.tracking-status-grid article,.tracking-info-card { min-width:0; padding:16px; border:1px solid #e3e9ee; border-radius:14px; background:#fff; }
+.tracking-status-grid article { display:grid; gap:7px; background:#f8fbfa; }
+.tracking-status-grid small,.tracking-status-grid span,.tracking-info-card small { color:#647084; }
+.tracking-status-grid strong { color:#17634d; }
+.tracking-details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.tracking-info-card h3 { margin:0 0 12px; font-size:18px; }
+.tracking-info-card p { margin:7px 0; color:#475467; line-height:1.7; }
+.tracking-item-row { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:11px 0; border-bottom:1px solid #edf0f3; }
+.tracking-item-row>div { display:grid; gap:4px; }
+.tracking-money { margin-top:12px; padding-top:8px; border-top:1px solid #e8edf1; }
+.tracking-money p { display:flex; justify-content:space-between; gap:12px; }
+.tracking-grand-total { padding-top:12px; border-top:1px solid #dfe5eb; font-size:17px; color:#14251f!important; }
+.order-timeline { list-style:none; margin:0; padding:0 4px 0 0; display:grid; gap:0; }
+.order-timeline li { position:relative; display:grid; grid-template-columns:16px 1fr; gap:10px; padding-bottom:16px; }
+.order-timeline li:not(:last-child)::after { content:""; position:absolute; right:6px; top:15px; bottom:0; width:2px; background:#dce7e2; }
+.timeline-dot { position:relative; z-index:1; width:14px; height:14px; border-radius:50%; background:#17634d; border:3px solid #d9eee6; margin-top:2px; }
+.order-timeline li div { display:grid; gap:4px; }
+@media(max-width:650px) {
+  .tracking-status-grid,.tracking-details-grid { grid-template-columns:1fr; }
+  .tracking-item-row { gap:8px; }
+  .tracking-money p { font-size:14px; }
+}
+
+
+/* Session 16 — customer in-app notifications */
+.notification-count { color: #334155; font-size: .88rem; font-weight: 700; white-space: nowrap; }
+.notification-panel { margin: 0 auto 1.25rem; max-width: 1180px; padding: 1rem 1.2rem; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; }
+.notification-panel h2 { margin: 0 0 .7rem; font-size: 1.05rem; }
+.notification-panel ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; }
+.notification-panel li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem .8rem; border-radius: 12px; background: #f8fafc; }
+.notification-panel li.is-unread { border-right: 3px solid #2563eb; background: #eff6ff; }
+.notification-panel li p { margin: .25rem 0; }
+.notification-panel li small { color: #64748b; }
+@media (max-width: 640px) {
+  .notification-panel li { align-items: flex-start; flex-direction: column; }
+  .notification-count { font-size: .78rem; }
+}
+
+
+/* Session 17: explicit fulfillment choice and pickup checkout state. */
+.fulfillment-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 18px;
+}
+.fulfillment-choice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border, #d9dee7);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.fulfillment-choice input { accent-color: var(--accent, #2563eb); }
+.pickup-note {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-muted, #f3f5f8);
+}
+
+/* Session 31 — customer order history and safe reorder from the current catalogue. */
+.customer-order-history-panel{max-width:1180px;margin:0 auto 1.25rem;padding:1.05rem 1.2rem;border:1px solid #e2e8f0;border-radius:16px;background:#fff;display:grid;gap:13px}
+.customer-order-history-panel .catalog-heading{align-items:flex-start}
+.customer-order-history-panel .catalog-heading h2{margin:3px 0 6px}
+.customer-order-history-panel .catalog-heading .hint{max-width:800px;margin:0;line-height:1.7}
+.customer-history-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.customer-history-card{display:grid;align-content:start;gap:9px;min-width:0;padding:13px;border:1px solid #e7ebf1;border-radius:12px;background:#fcfcfd}
+.customer-history-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.customer-history-card-heading>div{display:grid;gap:4px;min-width:0}
+.customer-history-card-heading small{color:#68758a;font-size:11px;line-height:1.5}
+.customer-history-card>p{margin:0;color:#475467;font-size:13px;line-height:1.6}
+.customer-history-card details{border-top:1px dashed #e1e6ed;padding-top:8px}
+.customer-history-card summary{cursor:pointer;font-weight:700;font-size:13px}
+.customer-history-card ul{margin:8px 0 0;padding-inline-start:22px;color:#475467;font-size:12px;line-height:1.7}
+.customer-history-card>button{width:100%}
+@media(max-width:650px){.customer-order-history-panel{margin-inline:10px;padding:13px}.customer-order-history-panel .catalog-heading{align-items:stretch;flex-direction:column}.customer-history-card-heading{flex-direction:column}}
+
+/* Session 32 — customer ratings, complaint submission and support follow-up. */
+.customer-order-rating{display:grid;gap:9px;padding:12px;border:1px solid #e5e7eb;border-radius:11px;background:#fffdf7}.customer-order-rating h4{margin:0;color:#704f15}.customer-order-rating label{display:grid;gap:5px;font-size:13px;font-weight:700}.customer-order-rating select,.customer-order-rating textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid #d5dce6;border-radius:8px;background:#fff;font:inherit}.customer-order-rating textarea{resize:vertical}.customer-order-rating .wide{grid-column:1/-1}
+.customer-support-panel{max-width:1180px;margin:0 auto 1.25rem;padding:1.05rem 1.2rem;border:1px solid #e2e8f0;border-radius:16px;background:#fff;display:grid;gap:14px}.customer-support-panel .catalog-heading{align-items:flex-start}.customer-support-panel .catalog-heading h2{margin:3px 0 6px}.customer-support-panel .catalog-heading .hint{max-width:780px;margin:0;line-height:1.7}.customer-support-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:13px;border:1px solid #e8edf2;border-radius:12px;background:#fafbfc}.customer-support-form label,.customer-support-reply{display:grid;gap:6px;font-size:13px;font-weight:700}.customer-support-form input,.customer-support-form select,.customer-support-form textarea,.customer-support-reply textarea{width:100%;min-width:0;padding:10px 11px;border:1px solid #d5dce6;border-radius:9px;background:#fff;font:inherit}.customer-support-form textarea,.customer-support-form label:nth-last-of-type(1){grid-column:1/-1}.customer-support-form textarea,.customer-support-reply textarea{resize:vertical}.customer-support-form button{grid-column:1/-1}.customer-support-tickets{display:grid;gap:10px}.customer-support-tickets h3{margin:0}.customer-support-ticket{display:grid;gap:8px;padding:13px;border:1px solid #e7ebf1;border-radius:11px;background:#fcfcfd}.customer-support-ticket>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.customer-support-ticket>small{color:#647084}.customer-support-ticket>p{margin:0;line-height:1.7;white-space:pre-wrap}.customer-support-thread{display:grid;gap:7px}.customer-support-thread article{padding:9px;border-radius:9px;background:#f3f6f9}.customer-support-thread p{margin:4px 0;white-space:pre-wrap;line-height:1.6}.customer-support-thread small{color:#647084;font-size:11px}.customer-support-reply{grid-template-columns:minmax(0,1fr) auto;align-items:end}.customer-support-reply button{white-space:nowrap}
+@media(max-width:650px){.customer-support-panel{margin-inline:10px;padding:13px}.customer-support-panel .catalog-heading{align-items:stretch;flex-direction:column}.customer-support-form{grid-template-columns:1fr}.customer-support-form textarea,.customer-support-form label:nth-last-of-type(1),.customer-support-form button{grid-column:auto}.customer-support-reply{grid-template-columns:1fr}}
+
+/* Session 36 — nearby restaurant discovery and analytics privacy choices. */
+.catalog-heading .nearby-tools{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.nearby-tools>span{color:#647084;white-space:nowrap}
+.nearby-tools .text-button{border:0;background:transparent;color:#5145a5;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.nearby-message{margin:10px 0 0;padding:10px 12px;border-radius:9px;background:#f4f7fb;color:#475467;font-size:13px;line-height:1.7}
+.nearby-distance{color:#344054!important;font-weight:700}
+.nearby-eligible{color:#17643a!important;font-weight:700}
+.nearby-ineligible{color:#9a3412!important;font-weight:700}
+.analytics-consent{position:fixed;z-index:50;bottom:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:16px;max-width:1000px;margin-inline:auto;padding:14px 16px;border:1px solid #d7dee8;border-radius:14px;background:#fff;box-shadow:0 10px 35px #10182825}
+.analytics-consent>div:first-child{min-width:0}
+.analytics-consent strong{display:block;margin-bottom:4px}
+.analytics-consent p{margin:0;color:#667085;font-size:12px;line-height:1.7}
+.analytics-consent>div:last-child{display:flex;gap:8px;flex-shrink:0}
+.analytics-consent button{white-space:nowrap}
+.privacy-preferences{position:fixed;z-index:40;bottom:12px;left:12px;border:1px solid #d7dee8;border-radius:999px;background:#fff;color:#344054;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;box-shadow:0 5px 18px #10182818;cursor:pointer}
+@media(max-width:650px){.catalog-heading .nearby-tools{justify-content:flex-start}.analytics-consent{align-items:stretch;flex-direction:column;bottom:8px;left:8px;right:8px;padding:12px}.analytics-consent>div:last-child{display:grid;grid-template-columns:1fr 1fr}.analytics-consent button{width:100%}}
+
+/* Session 37 — explicit customer notification channel preferences. */
+.notification-preferences-panel{display:grid;gap:12px;margin:14px 0;padding:16px;border:1px solid #e4e9ef;border-radius:13px;background:#fff}
+.notification-preferences-panel h3{margin:0 0 5px}.notification-preferences-panel p{margin:0;color:#667085;line-height:1.7;font-size:13px}.notification-preference-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px}
+.notification-preference-option{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px;border:1px solid #e8ebf1;border-radius:10px;background:#fafbfc}
+.notification-preference-option span{display:grid;gap:4px}.notification-preference-option strong{font-size:13px}.notification-preference-option small{color:#667085;font-size:11px;line-height:1.6}.notification-preference-option input{width:18px;height:18px;flex:0 0 auto}.notification-preferences-panel>small{color:#667085;line-height:1.7}.notification-preferences-message{color:#0f766e!important;font-weight:700}
+
+/* Session 38 — shared polished feedback, dialogs and brand system. */
+:root{--menugo-navy:#0d1f3a;--menugo-blue:#145b82;--menugo-teal:#0f9b8e;--menugo-orange:#ff7a24;--menugo-soft:#f4f7fb;--menugo-border:#e3e9f1}
+.brand-mark{width:46px;height:46px;object-fit:contain;flex:0 0 auto;filter:drop-shadow(0 4px 8px #0d1f3a17)}
+.shell>header{min-height:66px;gap:12px;position:relative}
+.shell>header strong{font-size:18px;color:var(--menugo-navy);letter-spacing:-.2px}
+.app-toast-region{position:fixed;z-index:9998;top:18px;left:18px;display:grid;gap:10px;width:min(390px,calc(100vw - 36px));pointer-events:none}
+.app-toast{display:grid;grid-template-columns:36px minmax(0,1fr) 28px;align-items:start;gap:10px;padding:14px;border:1px solid var(--menugo-border);border-radius:16px;background:#fff;box-shadow:0 18px 50px #14253d1c;animation:menugo-toast-in .22s ease-out;pointer-events:auto}
+.app-toast-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#edf2f8;color:#31465f;font-size:17px;font-weight:800}
+.app-toast-success .app-toast-icon{background:#e6f7ef;color:#16804a}.app-toast-error .app-toast-icon{background:#fff0ef;color:#c2413a}.app-toast-warning .app-toast-icon{background:#fff6e5;color:#a5660c}.app-toast-info .app-toast-icon{background:#eaf4ff;color:#245eaa}
+.app-toast strong{display:block;margin:1px 0 3px;color:#14243b;font-size:13px}.app-toast p{margin:0;color:#5f6f83;font-size:12px;line-height:1.75;overflow-wrap:anywhere}
+.app-toast-close{border:0;background:transparent;color:#7a8797;font-size:22px;line-height:1;cursor:pointer;padding:0 2px}
+@keyframes menugo-toast-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.app-dialog-backdrop,.pwa-help-backdrop{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:#0d1f3a88;backdrop-filter:blur(5px);animation:menugo-fade-in .16s ease-out}
+.app-dialog,.pwa-help-card{position:relative;width:min(100%,460px);max-height:min(90vh,760px);overflow:auto;padding:26px;border:1px solid #e7edf4;border-radius:23px;background:#fff;box-shadow:0 30px 90px #09182b40;text-align:right;animation:menugo-dialog-in .2s ease-out}
+.app-dialog-symbol{display:grid;place-items:center;width:48px;height:48px;margin-bottom:16px;border-radius:16px;background:#edf4fa;color:#174f73;font-size:22px;font-weight:800}
+.app-dialog:has(.app-dialog-danger) .app-dialog-symbol{background:#fff0ef;color:#bd3b34}
+.app-dialog h2,.pwa-help-card h2{margin:0 0 8px;color:#12233d;font-size:21px}.app-dialog>p{margin:0;color:#65748a;font-size:14px;line-height:1.9}
+.app-dialog-field{display:grid;gap:8px;margin-top:18px;color:#34445a;font-size:13px;font-weight:700}.app-dialog-field input,.app-dialog-field textarea{width:100%;padding:12px 13px;border:1px solid #d8e0ea;border-radius:12px;background:#fbfcfe;color:#17243a;font:inherit;outline:none}.app-dialog-field input:focus,.app-dialog-field textarea:focus{border-color:#267c9a;box-shadow:0 0 0 3px #267c9a1c}.app-dialog-field textarea{resize:vertical;min-height:104px;line-height:1.8}
+.app-dialog-error{display:block;margin-top:8px;color:#b42318;font-size:12px}
+.app-dialog-actions{display:flex;gap:9px;justify-content:flex-start;margin-top:22px;flex-wrap:wrap}.app-dialog-actions button{min-width:110px;padding:11px 16px;border:0;border-radius:11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.app-dialog-cancel{background:#eef2f6;color:#34445a}.app-dialog-confirm{background:var(--menugo-navy);color:#fff}.app-dialog-danger{background:#b93832;color:#fff}
+@keyframes menugo-fade-in{from{opacity:0}to{opacity:1}}@keyframes menugo-dialog-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.pwa-install-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border:0;border-radius:12px;background:linear-gradient(135deg,#0d1f3a,#145b82);box-shadow:0 7px 18px #0d1f3a20;color:#fff;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.pwa-install-button span{font-size:17px}.pwa-install-button:disabled{opacity:.65;cursor:wait}
+.pwa-help-card{text-align:center}.pwa-help-card>img{width:82px;height:82px;object-fit:contain}.pwa-help-card .eyebrow{margin:7px 0 3px}.pwa-help-card ol{margin:18px 0;padding:15px 34px 15px 15px;border-radius:13px;background:#f5f8fb;text-align:right;color:#34445a;line-height:2.1;font-size:14px}.pwa-help-note{font-size:12px;line-height:1.8}.pwa-help-primary{width:100%;margin-top:8px;padding:12px;border:0;border-radius:12px;background:var(--menugo-navy);color:#fff;font:inherit;font-weight:700;cursor:pointer}.pwa-help-close{position:absolute;top:14px;left:14px;width:34px;height:34px;border:0;border-radius:50%;background:#f0f3f7;color:#647084;font-size:22px;cursor:pointer}
+.restaurant-brand-row{display:flex;align-items:center;gap:13px;min-width:0}.restaurant-brand-logo,.restaurant-brand-placeholder{width:64px;height:64px;flex:0 0 auto;border:1px solid #e4eaf1;border-radius:16px;object-fit:cover;background:#f3f6fa}.restaurant-brand-placeholder{display:grid;place-items:center;color:#174f73;font-size:24px;font-weight:800}.restaurant-brand-info{flex:1;min-width:0}.restaurant-brand-info p{margin:5px 0}.restaurant-card-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px}.restaurant-logo-upload{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px dashed #aebdcb;border-radius:10px;color:#174f73;background:#f7fafc;font-size:12px;font-weight:700;cursor:pointer}.restaurant-logo-upload input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+/* Keep inline status areas intentional; browser-native validity bubbles are intercepted by FeedbackProvider. */
+.notice,.global-message,p[role="status"],p[role="alert"]{border-radius:12px;line-height:1.8}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #2b82a5;outline-offset:2px}
+@media(max-width:620px){.app-toast-region{top:10px;left:10px;width:calc(100vw - 20px)}.app-toast{padding:11px;border-radius:13px}.shell>header{flex-wrap:wrap}.shell>header strong{font-size:16px}.brand-mark{width:40px;height:40px}.pwa-install-button{margin-inline-start:auto;padding:8px 10px;font-size:12px}.app-dialog,.pwa-help-card{padding:21px;border-radius:19px}.restaurant-brand-row{align-items:flex-start}.restaurant-brand-logo,.restaurant-brand-placeholder{width:54px;height:54px}.restaurant-card-actions{align-items:stretch}.restaurant-card-actions>*{flex:1}}
+@media(prefers-reduced-motion:reduce){.app-toast,.app-dialog-backdrop,.app-dialog,.pwa-help-backdrop,.pwa-help-card{animation:none}}
+.restaurant-tile-brand{display:flex;align-items:center;gap:10px;margin:11px 13px 0;text-align:right;min-width:0}.restaurant-tile-brand>img,.restaurant-tile-brand>span{width:42px;height:42px;flex:0 0 auto;border:1px solid #e5ebf1;border-radius:12px;object-fit:cover;background:#f3f6fa}.restaurant-tile-brand>span{display:grid;place-items:center;color:#174f73;font-weight:800;font-size:18px}.restaurant-tile-brand>div{display:grid;gap:3px;min-width:0}.restaurant-tile-brand strong,.restaurant-tile-brand small{display:block;margin:0;overflow-wrap:anywhere}.restaurant-tile-brand small{font-size:11px}
+
+/* Session 38 — application-owned status surfaces. */
+.global-message,.notice,p[role="status"]{margin:12px 0;padding:11px 14px;border:1px solid #dce6ef;border-radius:14px;background:#f5f9fc;color:#334b63;font-size:13px;line-height:1.85}
+p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-radius:14px;background:#fff5f3;color:#a8322c;font-size:13px;line-height:1.85}
+
+/* Session 39 — customer-facing advertising notices and campaign action. */
+.notification-panel li.is-campaign-notification{align-items:flex-start;background:#fffaf1;border:1px solid #f4dfb9}
+.notification-item-content{display:grid;gap:5px;min-width:0;flex:1}
+.notification-campaign-label{color:#935d12;font-weight:800;font-size:11px}
+.notification-campaign-image{display:block;width:min(100%,420px);max-height:190px;object-fit:cover;border-radius:10px;background:#f2f4f7}
+.notification-campaign-action{display:inline-flex;justify-self:start;align-items:center;margin-top:5px;padding:8px 13px;border-radius:9px;background:#203c7b;color:#fff;text-decoration:none;font-size:12px;font-weight:800}
+.notification-preference-option.notification-web-push-option{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #e3e8ef;border-radius:10px;background:#f8fafc}
+.notification-web-push-option>span{display:grid;gap:4px}
+.notification-web-push-option small,.notification-web-push-note{color:#667085;font-size:11px;line-height:1.65}
+.notification-web-push-option button{white-space:nowrap;flex-shrink:0}
+@media(max-width:640px){.notification-preference-option.notification-web-push-option{align-items:flex-start;flex-direction:column}.notification-web-push-option button{width:100%}.notification-panel li.is-campaign-notification{flex-direction:column}}
+
+
+.site-advertising-banner{position:relative;display:flex;align-items:center;gap:16px;margin:14px 0;padding:16px 48px 16px 16px;border:1px solid rgba(14,116,144,.22);border-radius:18px;background:linear-gradient(120deg,rgba(13,148,136,.09),rgba(249,115,22,.09));box-shadow:0 10px 28px rgba(15,23,42,.06)}
+.site-advertising-banner>img{width:92px;height:76px;object-fit:cover;border-radius:12px;flex:0 0 auto}
+.site-advertising-copy{display:grid;gap:5px;min-width:0}
+.site-advertising-copy>small{color:#0f766e;font-size:12px;font-weight:700}
+.site-advertising-copy>strong{font-size:17px;color:var(--text,#172033)}
+.site-advertising-copy>p{margin:0;color:var(--muted,#64748b);line-height:1.65}
+.site-advertising-action{display:inline-flex;width:max-content;max-width:100%;margin-top:4px;padding:7px 13px;border-radius:10px;background:#0f766e;color:#fff;text-decoration:none;font-weight:700}
+.site-advertising-dismiss{position:absolute;inset-inline-start:12px;top:10px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(15,23,42,.08);color:var(--text,#172033);font-size:21px;cursor:pointer}
+@media(max-width:560px){.site-advertising-banner{gap:10px;padding:13px 40px 13px 12px;align-items:flex-start}.site-advertising-banner>img{width:68px;height:68px}.site-advertising-copy>strong{font-size:15px}.site-advertising-copy>p{font-size:13px}}

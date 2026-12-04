@@ -1,0 +1,9 @@
+# Copy to workers/delivery-api/.dev.vars and fill locally. Never commit .dev.vars.
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+# Local-only values used by the preflight and local Worker run; also configure the remote vars in wrangler.toml.
+CORS_ORIGIN=
+ROUTING_BASE_URL=
+# Required only when the selected routing provider requires authentication.
+ROUTING_API_KEY=
