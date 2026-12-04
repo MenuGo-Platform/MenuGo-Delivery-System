@@ -1390,7 +1390,7 @@ export default function App() {
         <small>هذه مبالغ تقديرية للعرض؛ قاعدة البيانات تعيد التحقق من الأسعار والتوفر وأجرة الطريق عند إنشاء الطلب.</small>
       </div>
       <p className="hint">طريقة الدفع المتاحة حالياً: نقداً. يتم اعتماد الأسعار والتحقق منها مجدداً داخل قاعدة البيانات عند تأكيد الطلب.</p>
-      {enabledServices.restaurant_online_order && selectedRestaurant.online_orders_enabled && <button className="place-order" disabled={busy || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void placeOrder()}>{busy ? 'جارٍ تأكيد الطلب...' : fulfillmentType === 'pickup' ? 'تأكيد طلب الاستلام الذاتي' : 'تأكيد طلب التوصيل'}</button>}
+      {enabledServices.restaurant_online_order && selectedRestaurant && selectedRestaurant.online_orders_enabled && <button className="place-order" disabled={busy || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void placeOrder()}>{busy ? 'جارٍ تأكيد الطلب...' : fulfillmentType === 'pickup' ? 'تأكيد طلب الاستلام الذاتي' : 'تأكيد طلب التوصيل'}</button>}
       {enabledServices.whatsapp_order && selectedRestaurant.whatsapp_orders_enabled && <button className="secondary" disabled={busy || !selectedRestaurant || !selectedRestaurant.phone || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void sendWhatsAppOrder()}>{busy ? 'جارٍ تجهيز الطلب...' : 'تسجيل الطلب وفتحه عبر واتساب'}</button>}
       <p className="hint">سيُسجّل الطلب في المنصة أولاً، ثم يفتح واتساب برسالة جاهزة. يجب عليك الضغط على إرسال داخل واتساب؛ لا نعتبر فتح التطبيق دليلاً على إرسال الرسالة أو موافقة المطعم.</p>
     </div></section>}
