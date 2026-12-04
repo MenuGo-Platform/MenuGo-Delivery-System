@@ -68,7 +68,7 @@ export default function PwaInstallButton() {
     {helpOpen && <div className="pwa-help-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setHelpOpen(false); }}>
       <section className="pwa-help-card" role="dialog" aria-modal="true" aria-labelledby="pwa-help-title">
         <button type="button" className="pwa-help-close" aria-label="إغلاق" onClick={() => setHelpOpen(false)}>×</button>
-        <img src="/brand/menugo-mark.png" alt="" />
+        <img src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="" />
         <p className="eyebrow">تطبيق MenuGo</p>
         <h2 id="pwa-help-title">أضف MenuGo إلى جهازك</h2>
         {isAppleMobile ? <ol>
