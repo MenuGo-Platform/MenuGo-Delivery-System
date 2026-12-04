@@ -1,9 +1,11 @@
+
 name: Restore MenuGo Archive
 
 on:
   push:
     paths:
       - 'MenuGo-GitHub-Files.zip'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -66,11 +68,11 @@ jobs:
                   if not parts or ".git" in parts:
                       continue
 
-                  relative = Path(*parts)
-
-                  if relative.as_posix() == ".github/workflows/restore-archive.yml":
+                  # Keep existing GitHub Actions workflows unchanged
+                  if parts[:2] == (".github", "workflows"):
                       continue
 
+                  relative = Path(*parts)
                   destination = (root / relative).resolve()
 
                   if root not in destination.parents:
@@ -89,7 +91,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+
           if ! git diff --cached --quiet; then
             git commit -m "Restore MenuGo project files"
             git push
           fi
+          
