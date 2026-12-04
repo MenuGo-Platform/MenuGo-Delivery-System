@@ -11,6 +11,7 @@ on:
       - 'packages/ui/**'
       - 'pnpm-workspace.yaml'
       - 'package.json'
+      - 'tsconfig.base.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/deploy-customer-pages.yml'
   workflow_dispatch:
