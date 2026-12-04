@@ -855,43 +855,45 @@ export default function App() {
 
   async function placeOrder() {
     if (!enabledServices.restaurant_online_order) return setMessage('الطلب الإلكتروني من المطاعم متوقف حالياً.');
-    const activeCartRestaurant = restaurants.find(row => row.id === cart[0]?.product.restaurant_id);
+    const firstCartLine = cart[0];
+    if (!firstCartLine) return setMessage('السلة فارغة.');
+    const activeCartRestaurant = restaurants.find(row => row.id === firstCartLine.product.restaurant_id);
     if (!activeCartRestaurant?.online_orders_enabled) return setMessage('الطلب الإلكتروني غير متاح لهذا المطعم؛ استخدم قناة واتساب أو الهاتف المتاحة.');
     if (fulfillmentType === 'pickup' && !enabledServices.self_pickup) return setMessage('الاستلام الذاتي متوقف حالياً.');
 
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     const { data: sessionData } = await supabase.auth.getSession(); if (!sessionData.session) return setMessage('سجل الدخول أولاً لتأكيد الطلب.');
-    if (!cart.length) return setMessage('السلة فارغة.');
     if (fulfillmentType === 'delivery' && !selectedAddressId) return setMessage('أضف عنوان التسليم وحدده أولاً.');
     if (fulfillmentType === 'delivery' && (!deliveryQuote || new Date(deliveryQuote.expires_at).getTime() <= Date.now())) return setMessage('احسب أجرة التوصيل من مسافة الطريق قبل تأكيد الطلب.');
     const payload = cart.map(line => ({ product_id: line.product.id, quantity: line.quantity, option_value_ids: line.selectedOptions.map(x => x.id) }));
-    void trackCustomerAnalytics('checkout_start', cart[0].product.restaurant_id);
-    setBusy(true); const { data, error } = await supabase.rpc('create_customer_order_with_fulfillment_session23', { p_restaurant_id: cart[0].product.restaurant_id, p_fulfillment_type: fulfillmentType, p_address_id: fulfillmentType === 'delivery' ? selectedAddressId : null, p_items: payload, p_restaurant_notes: restaurantNotes, p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes : null, p_payment_method: 'cash', p_general_order_notes: generalOrderNotes }); setBusy(false);
+    void trackCustomerAnalytics('checkout_start', firstCartLine.product.restaurant_id);
+    setBusy(true); const { data, error } = await supabase.rpc('create_customer_order_with_fulfillment_session23', { p_restaurant_id: firstCartLine.product.restaurant_id, p_fulfillment_type: fulfillmentType, p_address_id: fulfillmentType === 'delivery' ? selectedAddressId : null, p_items: payload, p_restaurant_notes: restaurantNotes, p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes : null, p_payment_method: 'cash', p_general_order_notes: generalOrderNotes }); setBusy(false);
     if (error) setMessage(error.message); else { const result = Array.isArray(data) ? data[0] : data; const createdOrderId = result?.order_id ?? result?.id ?? ''; setCurrentOrderId(createdOrderId); setCurrentOrderNumber(Number(result?.order_number ?? 0) || null); if (createdOrderId) void trackCustomerOrderConversion(createdOrderId); setMessage(`تم تسجيل طلبك رقم ${result?.order_number ?? ''} بإجمالي ${formatSyp(Number(result?.total_syp ?? cartTotal))}. ${fulfillmentType === 'pickup' ? 'الطلب للاستلام الذاتي من المطعم، ولا حاجة إلى سائق.' : 'الدفع نقداً عند الاستلام.'}`); setCart([]); setDeliveryQuote(null); setRestaurantNotes(''); setDriverOrderNotes(''); setGeneralOrderNotes(''); setFulfillmentType('delivery'); }
   }
 
   async function sendWhatsAppOrder() {
+    const restaurant = selectedRestaurant;
     if (!enabledServices.whatsapp_order) return setMessage('الطلب عبر واتساب متوقف حالياً.');
-    if (!selectedRestaurant?.whatsapp_orders_enabled) return setMessage('الطلب عبر واتساب غير مفعل لهذا المطعم.');
+    if (!restaurant || !restaurant.whatsapp_orders_enabled) return setMessage('الطلب عبر واتساب غير مفعل لهذا المطعم.');
     if (fulfillmentType === 'pickup' && !enabledServices.self_pickup) return setMessage('الاستلام الذاتي متوقف حالياً.');
 
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     const { data: sessionData } = await supabase.auth.getSession();
     if (!sessionData.session) return setMessage('سجل الدخول أولاً لإرسال الطلب.');
-    if (!cart.length || !selectedRestaurant) return setMessage('اختر مطعماً وأضف المنتجات إلى السلة أولاً.');
-    if (cart.some(line => line.product.restaurant_id !== selectedRestaurant.id)) return setMessage('يجب أن تحتوي السلة على منتجات من مطعم واحد.');
-    if (!selectedRestaurant.phone) return setMessage('رقم واتساب المطعم غير متوفر حالياً.');
+    if (!cart.length) return setMessage('اختر مطعماً وأضف المنتجات إلى السلة أولاً.');
+    if (cart.some(line => line.product.restaurant_id !== restaurant.id)) return setMessage('يجب أن تحتوي السلة على منتجات من مطعم واحد.');
+    if (!restaurant.phone) return setMessage('رقم واتساب المطعم غير متوفر حالياً.');
     if (fulfillmentType === 'delivery' && !selectedAddressId) return setMessage('أضف عنوان التسليم وحدده أولاً.');
     if (fulfillmentType === 'delivery' && (!deliveryQuote || new Date(deliveryQuote.expires_at).getTime() <= Date.now())) return setMessage('احسب أجرة التوصيل قبل إرسال الطلب عبر واتساب.');
-    const phoneDigits = selectedRestaurant.phone.replace(/\D/g, '').replace(/^00/, '');
+    const phoneDigits = restaurant.phone.replace(/\D/g, '').replace(/^00/, '');
     if (phoneDigits.length < 8) return setMessage('رقم هاتف المطعم غير صالح لفتح واتساب.');
     const popup = window.open('about:blank', '_blank');
     if (!popup) return setMessage('اسمح بفتح النوافذ المنبثقة لإرسال الطلب عبر واتساب.');
     const payload = cart.map(line => ({ product_id: line.product.id, quantity: line.quantity, option_value_ids: line.selectedOptions.map(x => x.id) }));
-    void trackCustomerAnalytics('checkout_start', selectedRestaurant.id);
+    void trackCustomerAnalytics('checkout_start', restaurant.id);
     setBusy(true);
     const { data, error } = await supabase.rpc('create_customer_whatsapp_order_session23', {
-      p_restaurant_id: selectedRestaurant.id,
+      p_restaurant_id: restaurant.id,
       p_fulfillment_type: fulfillmentType,
       p_address_id: fulfillmentType === 'delivery' ? selectedAddressId : null,
       p_items: payload,
@@ -910,7 +912,7 @@ export default function App() {
     const orderId = result?.order_id ?? '';
     if (orderId) void trackCustomerOrderConversion(String(orderId));
     const orderNumber = Number(result?.order_number ?? 0) || null;
-    const restaurantPhone = String(result?.restaurant_phone || selectedRestaurant.phone).replace(/\D/g, '').replace(/^00/, '');
+    const restaurantPhone = String(result?.restaurant_phone || restaurant.phone).replace(/\D/g, '').replace(/^00/, '');
     const lines = cart.map(line => {
       const optionsText = line.selectedOptions.length ? ` (${line.selectedOptions.map(x => x.name).join('، ')})` : '';
       const unit = line.product.price_minor + line.selectedOptions.reduce((sum, option) => sum + option.price_delta_minor, 0);
@@ -920,7 +922,7 @@ export default function App() {
       ? addresses.find(item => item.id === selectedAddressId)
       : null;
     const messageLines = [
-      `مرحباً ${selectedRestaurant.name}، أرسل لكم طلباً عبر منصة التوصيل.`,
+      `مرحباً ${restaurant.name}، أرسل لكم طلباً عبر منصة التوصيل.`,
       `رقم الطلب: ${orderNumber ?? '—'}`,
       ...lines,
       `طريقة الاستلام: ${fulfillmentType === 'delivery' ? 'توصيل' : 'استلام ذاتي'}`,
@@ -956,12 +958,12 @@ export default function App() {
   }
 
   async function createPhoneOrder() {
+    const restaurant = selectedRestaurant;
     if (!enabledServices.phone_order) return setMessage('الطلب عبر الهاتف متوقف حالياً.');
-    if (!selectedRestaurant?.phone_orders_enabled) return setMessage('الطلب عبر الهاتف غير مفعل لهذا المطعم.');
+    if (!restaurant || !restaurant.phone_orders_enabled) return setMessage('الطلب عبر الهاتف غير مفعل لهذا المطعم.');
     if (phoneOrderMode === 'driver_calls' && !enabledServices.driver_order_restaurant) return setMessage('خدمة طلب السائق للطعام من المطعم متوقفة حالياً.');
 
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
-    if (!selectedRestaurant) return setMessage('اختر المطعم أولاً.');
     if (!selectedAddressId) return setMessage('اختر عنوان التسليم أولاً.');
     if (!deliveryQuote || new Date(deliveryQuote.expires_at).getTime() <= Date.now()) return setMessage('احسب أجرة التوصيل حسب الطريق أولاً.');
     if (phoneRequestDescription.trim().length < 3) return setMessage('اكتب تفاصيل الطعام أو الطلب الذي اتفقت عليه مع المطعم.');
@@ -972,10 +974,10 @@ export default function App() {
     if (phoneOrderMode === 'customer_called' && expected <= 0) return setMessage('أدخل السعر الذي اتفقت عليه مع المطعم.');
     const { data: sessionData } = await supabase.auth.getSession();
     if (!sessionData.session) return setMessage('سجل الدخول أولاً.');
-    void trackCustomerAnalytics('checkout_start', selectedRestaurant.id);
+    void trackCustomerAnalytics('checkout_start', restaurant.id);
     setBusy(true);
     const { data, error } = await supabase.rpc('create_customer_phone_order_session23', {
-      p_restaurant_id: selectedRestaurant.id,
+      p_restaurant_id: restaurant.id,
       p_address_id: selectedAddressId,
       p_route_quote_id: deliveryQuote.quote_id,
       p_contact_mode: phoneOrderMode,
@@ -1034,7 +1036,7 @@ export default function App() {
   const publicImage = (path: string | null) => path && supabase ? supabase.storage.from('restaurant-menu-images').getPublicUrl(path).data.publicUrl : null;
 
   return <main className="shell" dir="rtl">
-    <header><img className="brand-mark" src="/brand/menugo-mark.png" alt="MenuGo"/><strong>{APP_NAME}</strong><span className="header-spacer"/><PwaInstallButton />
+    <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME}</strong><span className="header-spacer"/><PwaInstallButton />
       {notifications.length > 0 && <span className="notification-count" aria-label={`${notificationUnread} إشعار غير مقروء`}>الإشعارات {notificationUnread > 0 ? `(${notificationUnread})` : ''}</span>}
       <span className="cart-pill">السلة: {cartCount} · {formatSyp(cartTotal)}</span></header>
     {!customerSignedIn && siteAdvertisingCampaigns.filter(campaign => !dismissedSiteCampaigns.includes(campaign.id)).slice(0, 1).map(campaign => {
@@ -1282,7 +1284,7 @@ export default function App() {
           </ol>
         </div>
       </>}
-      {orderTracking.fulfillment_type === 'delivery' && orderContact?.available && orderContact.driver && <div className="order-contact-card">
+      {orderTracking && orderTracking.fulfillment_type === 'delivery' && orderContact?.available && orderContact.driver && <div className="order-contact-card">
         <h3>التواصل مع السائق</h3>
         <p><strong>{orderContact.driver.name || 'السائق المكلّف'}</strong></p>
         {orderContact.driver.avatar_url && <img className="driver-avatar" src={orderContact.driver.avatar_url} alt="صورة السائق" />}
