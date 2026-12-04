@@ -36,7 +36,12 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [dialogValue, setDialogValue] = useState('');
   const [dialogError, setDialogError] = useState('');
   const toastTimers = useRef<Map<number, number>>(new Map());
-  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+
+  // إصلاح TypeScript: السماح بتعيين null أو عنصر HTML إلى current
+  const inputRef = useRef<
+    HTMLInputElement | HTMLTextAreaElement | null
+  >(null);
+
   const activeDialogRef = useRef<PendingDialog | null>(null);
 
   const notify = useCallback((message: string, kind: ToastKind = 'info', title?: string) => {
@@ -63,6 +68,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
   const confirm = useCallback((request: Omit<DialogRequest, 'kind'>) =>
     openDialog({ ...request, kind: 'confirm' }).then(value => value === true), [openDialog]);
+
   const prompt = useCallback((request: Omit<DialogRequest, 'kind'>) =>
     openDialog({ ...request, kind: 'prompt', required: request.required ?? true }).then(value => typeof value === 'string' ? value : null), [openDialog]);
 
@@ -76,33 +82,44 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const invalidForms = new WeakSet<HTMLFormElement>();
+
     const handleInvalid = (event: Event) => {
       const target = event.target;
       if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)) return;
       event.preventDefault();
       const form = target.form;
       if (form && invalidForms.has(form)) return;
-      if (form) { invalidForms.add(form); queueMicrotask(() => invalidForms.delete(form)); }
+      if (form) {
+        invalidForms.add(form);
+        queueMicrotask(() => invalidForms.delete(form));
+      }
+
       const label = target.labels?.[0]?.innerText?.replace(/\s+/g, ' ').trim();
       let message = 'يرجى مراجعة البيانات المدخلة.';
+
       if (target.validity.valueMissing) message = label ? `يرجى استكمال حقل «${label}».` : 'يرجى استكمال الحقل المطلوب.';
       else if (target.validity.typeMismatch) message = target.type === 'email' ? 'يرجى إدخال بريد إلكتروني صحيح.' : 'صيغة البيانات المدخلة غير صحيحة.';
       else if (target.validity.rangeUnderflow || target.validity.rangeOverflow) message = 'القيمة المدخلة خارج النطاق المسموح.';
       else if (target.validity.tooShort || target.validity.tooLong) message = 'طول النص المدخل غير مناسب.';
       else if (target.validity.patternMismatch) message = 'صيغة البيانات المدخلة لا تطابق المطلوب.';
+
       notify(message, 'warning', 'تحقق من البيانات');
       target.focus({ preventScroll: true });
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
+
     const handleOffline = () => notify('انقطع اتصال الإنترنت. بعض العمليات قد لا تعمل حتى عودة الاتصال.', 'warning', 'الاتصال غير متاح');
     const handleOnline = () => notify('عاد الاتصال بالإنترنت.', 'success', 'تم استعادة الاتصال');
+
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && dialog) closeDialog(null);
     };
+
     document.addEventListener('invalid', handleInvalid, true);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
     window.addEventListener('keydown', handleKey);
+
     return () => {
       document.removeEventListener('invalid', handleInvalid, true);
       window.removeEventListener('offline', handleOffline);
@@ -124,6 +141,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
   return <FeedbackContext.Provider value={value}>
     {children}
+
     <div className="app-toast-region" aria-live="polite" aria-relevant="additions text">
       {toasts.map(item => <article className={`app-toast app-toast-${item.kind}`} key={item.id} role={item.kind === 'error' ? 'alert' : 'status'}>
         <span className="app-toast-icon" aria-hidden="true">{item.kind === 'success' ? '✓' : item.kind === 'error' ? '!' : item.kind === 'warning' ? '⚠' : 'i'}</span>
@@ -131,25 +149,34 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
         <button type="button" className="app-toast-close" aria-label="إغلاق التنبيه" onClick={() => setToasts(current => current.filter(toast => toast.id !== item.id))}>×</button>
       </article>)}
     </div>
+
     {dialog && <div className="app-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeDialog(null); }}>
       <section className="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title">
         <div className="app-dialog-symbol" aria-hidden="true">{dialog.danger ? '!' : dialog.kind === 'prompt' ? '✎' : '?'}</div>
         <h2 id="app-dialog-title">{dialog.title}</h2>
         <p>{dialog.message}</p>
+
         {dialog.kind === 'prompt' && <label className="app-dialog-field">
           <span>التفاصيل</span>
           {dialog.multiline
             ? <textarea ref={node => { inputRef.current = node; }} rows={4} value={dialogValue} placeholder={dialog.placeholder} onChange={event => setDialogValue(event.target.value)} />
             : <input ref={node => { inputRef.current = node; }} value={dialogValue} placeholder={dialog.placeholder} onChange={event => setDialogValue(event.target.value)} />}
         </label>}
+
         {dialogError && <small className="app-dialog-error">{dialogError}</small>}
+
         <div className="app-dialog-actions">
           <button type="button" className="app-dialog-cancel" onClick={() => closeDialog(null)}>{dialog.cancelLabel || 'إلغاء'}</button>
           <button type="button" className={dialog.danger ? 'app-dialog-danger' : 'app-dialog-confirm'} onClick={() => {
             if (dialog.kind === 'prompt') {
-              if (dialog.required && !dialogValue.trim()) { setDialogError('هذا الحقل مطلوب لإكمال العملية.'); return; }
+              if (dialog.required && !dialogValue.trim()) {
+                setDialogError('هذا الحقل مطلوب لإكمال العملية.');
+                return;
+              }
               closeDialog(dialogValue.trim());
-            } else closeDialog(true);
+            } else {
+              closeDialog(true);
+            }
           }}>{dialog.confirmLabel || (dialog.kind === 'prompt' ? 'حفظ ومتابعة' : 'تأكيد')}</button>
         </div>
       </section>
