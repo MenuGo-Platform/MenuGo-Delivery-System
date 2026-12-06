@@ -176,8 +176,8 @@ function operationAddressText(address: Record<string, unknown> | null) {
 export default function App() {
   const { prompt: requestText, confirm: requestConfirm, notify } = useAppFeedback();
   const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
@@ -614,7 +614,7 @@ export default function App() {
     direct_delivery: { title: 'الدليفري المباشر', description: 'طلب استلام وتسليم من أي موقع دون اشتراط مطعم مسجل.' },
     self_pickup: { title: 'الاستلام الذاتي بدون توصيل', description: 'السماح للعميل باستلام طلبه بنفسه دون إنشاء مهمة سائق.' },
     driver_order_restaurant: { title: 'طلب السائق للطعام من المطعم', description: 'السماح للسائق بالاتصال بالمطعم وطلب الطعام نيابة عن العميل.' },
-    sms_phone_verification: { title: 'التحقق من رقم الهاتف عبر SMS', description: 'سياسة طلب التحقق عبر SMS في مسار تسجيل العميل؛ يتطلب إعداد مزود SMS في Supabase Auth واختباره قبل الإنتاج.' },
+    sms_phone_verification: { title: 'التحقق من رقم الهاتف عبر SMS لجميع الحسابات', description: 'إعداد مركزي لتفعيل أو إلغاء سياسة رمز التحقق. يبدأ معطلاً؛ لا تفعّله قبل إعداد مزود SMS واختباره في Supabase Auth.' },
   };
 
   const loadDrivers = useCallback(async () => {
@@ -797,21 +797,26 @@ export default function App() {
 
   useEffect(() => { if (signedIn && accessReady && !supportOnly) void loadAll(); }, [signedIn, accessReady, supportOnly, loadAll]);
 
-  async function send() {
+  async function signInAdminWithPassword(identifier: 'phone' | 'email') {
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
-    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('أدخل رقم الهاتف بالصيغة الدولية.');
-    setBusy(true);
-    const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
+    if (password.length < 8) return setMessage('أدخل كلمة المرور الصحيحة.');
+    if (identifier === 'email' && email.trim().toLowerCase() !== 'imis13syou@gmail.com') return setMessage('هذا البريد غير مصرح له بالدخول إلى لوحة المدير.');
+    if (identifier === 'phone' && !/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('أدخل رقم الهاتف بالصيغة الدولية.');
+    setBusy(true); setMessage('');
+    const { error } = identifier === 'email'
+      ? await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+      : await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
     setBusy(false);
     if (error) setMessage(error.message);
-    else { setSent(true); setMessage('تم إرسال رمز SMS. يجب أن يكون الحساب مخولاً بالدخول إلى لوحة الإدارة.'); }
+    else setMessage('تم تسجيل الدخول؛ يجري التحقق من صلاحية المدير.');
   }
 
-  async function verify() {
-    if (!supabase) return;
+  async function signInAdminWithGoogle() {
+    if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     setBusy(true);
-    const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: code.trim(), type: 'sms' });
-    setBusy(false); setMessage(error ? error.message : 'تم التحقق من الدخول.');
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+    setBusy(false);
+    if (error) setMessage(error.message);
   }
 
   async function signOut() {
@@ -970,10 +975,13 @@ export default function App() {
     {!signedIn ? <section className="hero">
       <p className="eyebrow">بوابة الإدارة والعمليات</p><h1>إدارة السائقين بأمان</h1>
       <p>لا يتم إنشاء صلاحية إدارية من صفحة الدخول؛ تُمنح الأدوار من داخل النظام بواسطة المالك.</p>
-      <div className="auth-card"><h2>الدخول برقم الهاتف</h2><label>رقم الهاتف الدولي</label>
-        <input dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+963..." />
-        {sent && <><label>رمز SMS</label><input dir="ltr" value={code} onChange={e => setCode(e.target.value)} /></>}
-        <button disabled={busy} onClick={sent ? verify : send}>{busy ? 'يرجى الانتظار...' : sent ? 'تأكيد الرمز' : 'إرسال رمز الدخول'}</button>
+      <div className="auth-card"><h2>دخول المدير — رابط خاص</h2>
+        <label>البريد الإلكتروني المعتمد</label><input dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="imis13syou@gmail.com" autoComplete="username" />
+        <label>رقم هاتف المدير (للدخول البديل)</label><input dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+963..." autoComplete="tel" />
+        <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="كلمة المرور" autoComplete="current-password" />
+        <button disabled={busy} onClick={() => void signInAdminWithPassword('email')}>الدخول بالبريد وكلمة المرور</button>
+        <button className="secondary" disabled={busy} onClick={() => void signInAdminWithPassword('phone')}>الدخول بالهاتف وكلمة المرور</button>
+        <button className="secondary" disabled={busy} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
         {message && <p role="status">{message}</p>}
       </div>
     </section> : <section className="operations">
