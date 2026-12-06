@@ -24,7 +24,7 @@ const emptyProduct = { name: '', description: '', category_id: '', price: '', so
 export default function App() {
   const { notify } = useAppFeedback();
   const [session, setSession] = useState<Session | null>(null);
-  const [phone, setPhone] = useState(''); const [password, setPassword] = useState(''); const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [phone, setPhone] = useState(''); const [code, setCode] = useState(''); const [sent, setSent] = useState(false);
   const [links, setLinks] = useState<RestaurantLink[]>([]); const [selectedId, setSelectedId] = useState('');
   const [categories, setCategories] = useState<Category[]>([]); const [products, setProducts] = useState<Product[]>([]);
   const [options, setOptions] = useState<ProductOption[]>([]); const [values, setValues] = useState<OptionValue[]>([]);
@@ -136,17 +136,14 @@ export default function App() {
   useEffect(() => { if (selectedId) void loadMenu(selectedId); }, [selectedId]);
   useEffect(() => { if (selectedId) void loadOrders(selectedId); else { setOrders([]); setOrderItems([]); } }, [selectedId]);
 
-  async function authenticateRestaurant() {
+  async function sendCode() {
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
-    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('أدخل رقم الهاتف بالصيغة الدولية.');
-    if (password.length < 8) return setMessage('كلمة المرور يجب ألا تقل عن 8 أحرف.');
-    setBusy(true);
-    const result = authMode === 'register'
-      ? await supabase.auth.signUp({ phone: phone.trim(), password })
-      : await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
-    setBusy(false);
-    if (result.error) setMessage(result.error.message);
-    else setMessage(result.data.session ? (authMode === 'register' ? 'تم إنشاء الحساب. قدّم طلب تسجيل المطعم ليُراجع من الإدارة.' : 'تم تسجيل الدخول.') : 'تم إنشاء الحساب. عطّل تأكيد الهاتف في Supabase Auth للسماح بالدخول دون SMS.');
+    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('أدخل رقم الهاتف بالصيغة الدولية، مثال: +963...');
+    setBusy(true); const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() }); setBusy(false);
+    if (error) setMessage(error.message); else { setSent(true); setMessage('أرسلنا رمز التحقق إذا كان مزود SMS مفعّلاً.'); }
+  }
+  async function verifyCode() {
+    if (!supabase) return; setBusy(true); const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: code.trim(), type: 'sms' }); setBusy(false); setMessage(error ? error.message : 'تم تسجيل الدخول.');
   }
   async function submitApplication(event: FormEvent) {
     event.preventDefault(); if (!supabase) return; setBusy(true); setMessage('');
@@ -221,7 +218,7 @@ export default function App() {
 
   return <main className="shell" dir="rtl">
     <header><img className="brand-mark" src="/brand/menugo-mark.png" alt="MenuGo"/><strong>{APP_NAME} — بوابة المطاعم</strong><span className="spacer" />{session && <button className="secondary" onClick={signOut}>تسجيل الخروج</button>}</header>
-    {!session ? <section className="hero"><p className="eyebrow">بوابة المطعم</p><h1>إدارة مطعمك وطلباتك</h1><p>سجّل الدخول برقم هاتفك، أو أنشئ حساباً ثم قدّم طلب ربط مطعمك بالمنصة.</p><div className="auth-card"><h2>{authMode === 'register' ? 'إنشاء حساب مطعم' : 'الدخول برقم الهاتف'}</h2><label>رقم الهاتف الدولي</label><input dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+963..." /><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button disabled={busy} onClick={authenticateRestaurant}>{busy ? 'يرجى الانتظار' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button><button className="secondary" onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'تسجيل مطعم جديد'}</button>{message && <p role="status">{message}</p>}</div></section> : <section className="dashboard">
+    {!session ? <section className="hero"><p className="eyebrow">بوابة المطعم</p><h1>إدارة مطعمك وطلباتك</h1><p>سجّل الدخول برقم هاتفك، أو أنشئ حساباً ثم قدّم طلب ربط مطعمك بالمنصة.</p><div className="auth-card"><h2>الدخول برقم الهاتف</h2><label>رقم الهاتف الدولي</label><input dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+963..." />{sent && <><label>رمز SMS</label><input dir="ltr" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} /></>}<button disabled={busy} onClick={sent ? verifyCode : sendCode}>{busy ? 'يرجى الانتظار' : sent ? 'تأكيد الرمز' : 'إرسال رمز الدخول'}</button>{message && <p role="status">{message}</p>}</div></section> : <section className="dashboard">
       <div className="section-head"><div><p className="eyebrow">حساب المطعم</p><h1>مطاعمي</h1><p>إدارة بيانات المطعم وقائمة الطعام. المطاعم غير المعتمدة لا يمكنها نشر المنتجات.</p></div></div>
       {notifications.length > 0 && <section className="restaurant-notification-inbox" aria-label="إشعارات المطعم">
         <div className="restaurant-notification-heading"><h2>إشعارات المطعم</h2><span>{notifications.filter(item => !item.read_at).length} غير مقروء</span></div>
