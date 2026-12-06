@@ -125,8 +125,8 @@ export default function App() {
   const [nearbyMode, setNearbyMode] = useState(false);
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyMessage, setNearbyMessage] = useState('');
-  const [phone, setPhone] = useState(''); const [name, setName] = useState(''); const [code, setCode] = useState('');
-  const [step, setStep] = useState<'phone' | 'code'>('phone'); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
+  const [phone, setPhone] = useState(''); const [name, setName] = useState(''); const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login'); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]); const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
   const [categories, setCategories] = useState<Category[]>([]); const [products, setProducts] = useState<Product[]>([]); const [options, setOptions] = useState<Option[]>([]); const [optionValues, setOptionValues] = useState<OptionValue[]>([]);
   const [activeCategory, setActiveCategory] = useState('all'); const [cart, setCart] = useState<CartLine[]>([]);
@@ -1022,15 +1022,18 @@ export default function App() {
     setMessage(approve ? 'وافقت على السعر؛ أصبح بإمكان السائق شراء الطلب.' : 'رفضت السعر؛ تم إلغاء الطلب ومهمة السائق.');
   }
 
-  async function sendCode() {
+  async function authenticateCustomer() {
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('اكتب رقم الهاتف مع رمز الدولة، مثال: +9639XXXXXXXX.');
-    setBusy(true); setMessage(''); const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim(), options: { data: { full_name: name.trim() } } }); setBusy(false);
-    if (error) setMessage(error.message); else { setStep('code'); setMessage('أرسلنا رمز التحقق برسالة SMS.'); }
-  }
-  async function verifyCode() {
-    if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.'); setBusy(true); setMessage('');
-    const { error } = await supabase.auth.verifyOtp({ phone: phone.trim(), token: code.trim(), type: 'sms' }); setBusy(false); setMessage(error ? error.message : 'تم تسجيل الدخول بنجاح.');
+    if (password.length < 8) return setMessage('كلمة المرور يجب ألا تقل عن 8 أحرف.');
+    setBusy(true); setMessage('');
+    const result = authMode === 'register'
+      ? await supabase.auth.signUp({ phone: phone.trim(), password, options: { data: { full_name: name.trim() } } })
+      : await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
+    setBusy(false);
+    if (result.error) setMessage(result.error.message);
+    else if (!result.data.session) setMessage('تم إنشاء الحساب. إذا كان تأكيد الهاتف مفعلاً في Supabase، عطّله لاستخدام الدخول دون SMS.');
+    else setMessage(authMode === 'register' ? 'تم إنشاء حساب العميل.' : 'تم تسجيل الدخول بنجاح.');
   }
   async function signOut() { if (supabase) await supabase.auth.signOut(); setMessage('تم تسجيل الخروج.'); }
   const publicImage = (path: string | null) => path && supabase ? supabase.storage.from('restaurant-menu-images').getPublicUrl(path).data.publicUrl : null;
@@ -1112,7 +1115,7 @@ export default function App() {
     </section>}
     {customerSignedIn && <NotificationPreferences />}
     <section className="hero"><p className="eyebrow">منصة طلب الطعام والتوصيل</p><h1>مطاعمك المفضلة، وطلبك حتى باب البيت</h1><p>تصفح المطاعم وقوائم الطعام دون تسجيل. تسجيل الدخول مطلوب عند تأكيد الطلب.</p>
-      <div className="auth-card"><h2>تسجيل الدخول برقم الهاتف</h2>{step === 'phone' ? <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/><label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+9639XXXXXXXX" inputMode="tel"/><button disabled={busy} onClick={sendCode}>{busy ? 'جارٍ الإرسال...' : 'إرسال رمز التحقق'}</button></> : <><label>رمز SMS</label><input dir="ltr" value={code} onChange={e=>setCode(e.target.value)} placeholder="رمز التحقق" inputMode="numeric"/><button disabled={busy} onClick={verifyCode}>{busy ? 'جارٍ التحقق...' : 'تأكيد الرمز'}</button><button className="secondary" onClick={()=>setStep('phone')}>تغيير رقم الهاتف</button></>}{message && <p role="status">{message}</p>}<button className="secondary" onClick={signOut}>تسجيل الخروج</button></div>
+      <div className="auth-card"><h2>{authMode === 'register' ? 'إنشاء حساب عميل' : 'الدخول برقم الهاتف'}</h2>{authMode === 'register' && <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/></>}<label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+9639XXXXXXXX" inputMode="tel"/><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button disabled={busy} onClick={authenticateCustomer}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button><button className="secondary" onClick={()=>setAuthMode(authMode === 'register' ? 'login' : 'register')}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'إنشاء حساب عميل جديد'}</button>{message && <p role="status">{message}</p>}<button className="secondary" onClick={signOut}>تسجيل الخروج</button></div>
       <p className="currency-note">جميع الأسعار والحسابات بالليرة السورية ({PLATFORM_CURRENCY_LABEL}) حصراً.</p>
     </section>
 
