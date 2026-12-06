@@ -175,8 +175,8 @@ function operationAddressText(address: Record<string, unknown> | null) {
 
 export default function App() {
   const { prompt: requestText, confirm: requestConfirm, notify } = useAppFeedback();
-  const [phone, setPhone] = useState('+963995842861');
-  const [email, setEmail] = useState('imis13syou@gmail.com');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -614,7 +614,7 @@ export default function App() {
     direct_delivery: { title: 'الدليفري المباشر', description: 'طلب استلام وتسليم من أي موقع دون اشتراط مطعم مسجل.' },
     self_pickup: { title: 'الاستلام الذاتي بدون توصيل', description: 'السماح للعميل باستلام طلبه بنفسه دون إنشاء مهمة سائق.' },
     driver_order_restaurant: { title: 'طلب السائق للطعام من المطعم', description: 'السماح للسائق بالاتصال بالمطعم وطلب الطعام نيابة عن العميل.' },
-    sms_phone_verification: { title: 'التحقق من رقم الهاتف عبر SMS', description: 'سياسة طلب التحقق عبر SMS في مسار تسجيل العميل؛ يتطلب إعداد مزود SMS في Supabase Auth واختباره قبل الإنتاج.' },
+    sms_phone_verification: { title: 'التحقق من رقم الهاتف عبر SMS لجميع الحسابات', description: 'إعداد مركزي لتفعيل أو إلغاء سياسة رمز التحقق. يبدأ معطلاً؛ لا تفعّله قبل إعداد مزود SMS واختباره في Supabase Auth.' },
   };
 
   const loadDrivers = useCallback(async () => {
@@ -811,6 +811,14 @@ export default function App() {
     else setMessage('تم تسجيل الدخول؛ يجري التحقق من صلاحية المدير.');
   }
 
+  async function signInAdminWithGoogle() {
+    if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+    setBusy(false);
+    if (error) setMessage(error.message);
+  }
+
   async function signOut() {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -973,6 +981,7 @@ export default function App() {
         <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="كلمة المرور" autoComplete="current-password" />
         <button disabled={busy} onClick={() => void signInAdminWithPassword('email')}>الدخول بالبريد وكلمة المرور</button>
         <button className="secondary" disabled={busy} onClick={() => void signInAdminWithPassword('phone')}>الدخول بالهاتف وكلمة المرور</button>
+        <button className="secondary" disabled={busy} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
         {message && <p role="status">{message}</p>}
       </div>
     </section> : <section className="operations">
