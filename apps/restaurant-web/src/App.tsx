@@ -214,7 +214,7 @@ export default function App() {
   const restaurantLogoUrl = (path: string | null | undefined) => path && supabase
     ? supabase.storage.from('restaurant-menu-images').getPublicUrl(path).data.publicUrl : null;
 
-  async function signOut() { await supabase?.auth.signOut(); setLinks([]); setCategories([]); setProducts([]); setOptions([]); setValues([]); setOrders([]); setOrderItems([]); setNotifications([]); setSelectedId(''); setSent(false); setCode(''); }
+  async function signOut() { await supabase?.auth.signOut(); setLinks([]); setCategories([]); setProducts([]); setOptions([]); setValues([]); setOrders([]); setOrderItems([]); setNotifications([]); setSelectedId(''); }
 
   return <main className="shell" dir="rtl">
     <header><img className="brand-mark" src="/brand/menugo-mark.png" alt="MenuGo"/><strong>{APP_NAME} — بوابة المطاعم</strong><span className="spacer" />{session && <button className="secondary" onClick={signOut}>تسجيل الخروج</button>}</header>
