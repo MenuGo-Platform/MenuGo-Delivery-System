@@ -121,8 +121,10 @@ function vehicleText(vehicle: DriverRecord['vehicles']): string {
 export default function HomeScreen() {
   const [session, setSession] = useState<Session | null>(null);
   const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [city, setCity] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
@@ -522,37 +524,25 @@ export default function HomeScreen() {
     }
   }
 
-  async function sendCode() {
+  async function authenticateDriver() {
     if (!supabase) { setMessage('إعدادات Supabase غير مكتملة.'); return; }
-    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) {
-      setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...');
+    if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) { setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...'); return; }
+    if (password.length < 8) { setMessage('كلمة المرور يجب ألا تقل عن 8 أحرف.'); return; }
+    if (authMode === 'register' && (!fullName.trim() || !city.trim())) { setMessage('أدخل الاسم الكامل والمدينة لتقديم طلب الانضمام.'); return; }
+    setBusy(true); setMessage('');
+    if (authMode === 'login') {
+      const { error } = await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
+      setBusy(false); setMessage(error ? error.message : 'تم تسجيل الدخول. يبقى استقبال المهام مشروطاً بموافقة الإدارة.');
       return;
     }
-    setBusy(true);
-    setMessage('');
-    const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() });
-    setBusy(false);
-    if (error) setMessage(error.message);
-    else {
-      setSent(true);
-      setMessage('أرسلنا رمز التحقق إلى هاتفك.');
-    }
-  }
-
-  async function verifyCode() {
-    if (!supabase) return;
-    if (!/^\d{4,8}$/.test(code.trim())) {
-      setMessage('أدخل رمز التحقق الصحيح.');
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.auth.verifyOtp({
-      phone: phone.trim(),
-      token: code.trim(),
-      type: 'sms',
+    const { data, error } = await supabase.auth.signUp({ phone: phone.trim(), password, options: { data: { full_name: fullName.trim() } } });
+    if (error || !data.user) { setBusy(false); setMessage(error?.message ?? 'تعذر إنشاء الحساب.'); return; }
+    if (!data.session) { setBusy(false); setMessage('الحساب أُنشئ لكن Supabase يطلب تأكيد الهاتف. عطّل Confirm phone من إعدادات Auth لاستخدام النظام دون SMS.'); return; }
+    const { error: applicationError } = await supabase.from('driver_applications').insert({
+      user_id: data.user.id, full_name: fullName.trim(), phone: phone.trim(), city: city.trim()
     });
     setBusy(false);
-    setMessage(error ? error.message : 'تم التحقق من رقم الهاتف.');
+    setMessage(applicationError ? `تم إنشاء الحساب لكن تعذر إرسال طلب الانضمام: ${applicationError.message}` : 'تم إرسال طلب انضمامك. لن تتمكن من استقبال المهام قبل موافقة المدير.');
   }
 
   async function signOut() {
@@ -566,8 +556,6 @@ export default function HomeScreen() {
     setBusy(false);
     if (error) setMessage(error.message);
     else {
-      setSent(false);
-      setCode('');
       setMessage('تم تسجيل الخروج.');
     }
   }
@@ -683,29 +671,21 @@ export default function HomeScreen() {
         <Text style={styles.kicker}>منصة شركة التوصيل</Text>
         <Text style={styles.title}>تطبيق السائقين</Text>
         <Text style={styles.body}>سجّل الدخول برقم هاتفك. لا يمكن استقبال عروض التوصيل قبل اعتماد حسابك من الإدارة.</Text>
-        <Text style={styles.label}>رقم الهاتف مع رمز الدولة</Text>
-        <TextInput
-          style={styles.input}
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="+963..."
-          keyboardType="phone-pad"
-          textAlign="left"
-          autoCapitalize="none"
-        />
-        {sent && <>
-          <Text style={styles.label}>رمز SMS</Text>
-          <TextInput
-            style={styles.input}
-            value={code}
-            onChangeText={setCode}
-            placeholder="أدخل رمز التحقق"
-            keyboardType="number-pad"
-            textAlign="left"
-          />
+        {authMode === 'register' && <>
+          <Text style={styles.label}>الاسم الكامل</Text>
+          <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder="الاسم الكامل" />
+          <Text style={styles.label}>المدينة</Text>
+          <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="المدينة" />
         </>}
-        <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={sent ? verifyCode : sendCode}>
-          <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : sent ? 'تأكيد الرمز' : 'إرسال رمز التحقق'}</Text>
+        <Text style={styles.label}>رقم الهاتف مع رمز الدولة</Text>
+        <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" autoCapitalize="none" />
+        <Text style={styles.label}>كلمة المرور</Text>
+        <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoCapitalize="none" />
+        <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={authenticateDriver}>
+          <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء حساب وإرسال طلب انضمام' : 'تسجيل الدخول'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
+          <Text style={styles.link}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'التسجيل كسائق جديد'}</Text>
         </TouchableOpacity>
         {!!message && <Text style={styles.message}>{message}</Text>}
       </View>
