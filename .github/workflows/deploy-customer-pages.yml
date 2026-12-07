@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout latest restored project
+      - name: Checkout latest project
         uses: actions/checkout@v4
         with:
           ref: main
@@ -58,7 +58,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
@@ -70,14 +69,17 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
-          test -n "$VITE_SUPABASE_URL" || {
-            echo "Missing VITE_SUPABASE_URL"
+
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            echo "ERROR: VITE_SUPABASE_URL is missing"
             exit 1
-          }
-          test -n "$VITE_SUPABASE_ANON_KEY" || {
-            echo "Missing VITE_SUPABASE_ANON_KEY"
+          fi
+
+          if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "ERROR: VITE_SUPABASE_ANON_KEY is missing"
             exit 1
-          }
+          fi
+
           echo "Supabase variables verified."
 
       - name: Build customer website
@@ -93,12 +95,14 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Verify build outputs
+        shell: bash
         run: |
           set -euo pipefail
           test -d apps/customer-web/dist
           test -d apps/admin-web/dist
 
       - name: Combine customer and admin websites
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p apps/customer-web/dist/admin-login
@@ -113,16 +117,15 @@ jobs:
           path: apps/customer-web/dist
 
   deploy:
-    if: success()
+    needs: build
+    runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
 
-    runs-on: ubuntu-latest
-    needs: build
-
     steps:
-      - name: Deploy website to GitHub Pages
+      - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
         
