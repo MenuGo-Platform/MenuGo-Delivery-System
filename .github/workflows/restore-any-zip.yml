@@ -1,4 +1,3 @@
-
 name: Restore MenuGo v54 from uploaded ZIP
 
 on:
@@ -84,7 +83,6 @@ jobs:
               )
 
               wrapper = next(iter(roots)) if strip_wrapper else None
-
               extracted = 0
 
               for info, path in entries:
@@ -94,13 +92,10 @@ jobs:
                       else path.parts
                   )
 
-                  if not parts:
+                  if not parts or ".git" in parts:
                       continue
 
-                  if ".git" in parts:
-                      continue
-
-                  # Preserve existing GitHub workflows.
+                  # Preserve existing GitHub Actions workflows.
                   if parts[:2] == (".github", "workflows"):
                       continue
 
@@ -131,7 +126,7 @@ jobs:
 
           archive.unlink()
 
-          print("Uploaded ZIP removed after successful extraction.")
+          print("MenuGo v54 ZIP removed after extraction.")
           PY
 
       - name: Commit restored project
@@ -151,12 +146,12 @@ jobs:
           fi
 
           git commit -m "Restore MenuGo project from v54 archive"
-
           git push origin HEAD:main
 
       - name: Confirm restoration
         shell: bash
         run: |
-          echo "MenuGo v54 restoration workflow completed."
+          set -euo pipefail
+          echo "MenuGo v54 restoration completed."
           git log -1 --oneline
           
