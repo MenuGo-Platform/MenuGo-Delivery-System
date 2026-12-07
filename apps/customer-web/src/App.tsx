@@ -107,6 +107,7 @@ export default function App() {
   const [siteAdvertisingCampaigns, setSiteAdvertisingCampaigns] = useState<SiteAdvertisingCampaign[]>([]);
   const [dismissedSiteCampaigns, setDismissedSiteCampaigns] = useState<string[]>([]);
   const [customerSignedIn, setCustomerSignedIn] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
   const [customerOrderHistory, setCustomerOrderHistory] = useState<CustomerHistoryOrder[]>([]);
   const [customerHistoryLoading, setCustomerHistoryLoading] = useState(false);
   const [customerOrderRatings, setCustomerOrderRatings] = useState<Record<string, CustomerOrderRatings>>({});
@@ -770,6 +771,20 @@ export default function App() {
     setBusy(true); const { data, error } = await supabase.rpc('save_customer_address', { p_label: addressLabel, p_recipient_name: recipientName, p_recipient_phone: recipientPhone, p_address_line: addressLine, p_building: building, p_floor: floor, p_apartment: apartment, p_delivery_notes: deliveryNotes, p_latitude: lat, p_longitude: lon, p_is_default: addresses.length === 0 }); setBusy(false);
     if (error) setMessage(error.message); else { setDeliveryQuote(null); setMessage('تم حفظ عنوان التسليم.'); setAddressLine(''); await loadAddresses(); if (data) setSelectedAddressId(data as string); }
   }
+  async function requireCustomerSession(prompt = 'سجّل الدخول أو أنشئ حساباً قبل تأكيد الطلب.') {
+    if (!supabase) {
+      setMessage('إعدادات Supabase غير مكتملة.');
+      return null;
+    }
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session) {
+      setMessage(prompt);
+      setAuthOpen(true);
+      return null;
+    }
+    return data.session;
+  }
+
   async function calculateDirectDeliveryQuote() {
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     const values = [directPickupLatitude,directPickupLongitude,directDropoffLatitude,directDropoffLongitude].map(Number);
@@ -779,12 +794,12 @@ export default function App() {
     }
     const apiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
     if (!apiUrl) return setMessage('خدمة الدليفري المباشر غير مضبوطة؛ يرجى إعداد عنوان Worker الخاص بالدليفري المباشر.');
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return setMessage('سجل الدخول أولاً.');
+    const session = await requireCustomerSession();
+    if (!session) return;
     setBusy(true); setDirectDeliveryQuote(null); setMessage('جارٍ حساب مسافة الطريق للدليفري المباشر...');
     try {
       const response = await fetch(`${apiUrl.replace(/\/$/, '')}/delivery/direct-quote`, {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionData.session.access_token}` },
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ pickup: { latitude: values[0], longitude: values[1] }, dropoff: { latitude: values[2], longitude: values[3] } })
       });
       const result = await response.json();
@@ -801,8 +816,8 @@ export default function App() {
 
     if (!supabase || !directDeliveryQuote) return setMessage('احسب أجرة الطريق أولاً.');
     if (new Date(directDeliveryQuote.expires_at).getTime() <= Date.now()) return setMessage('انتهت صلاحية عرض السعر؛ أعد الحساب.');
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return setMessage('سجل الدخول أولاً.');
+    const session = await requireCustomerSession();
+    if (!session) return;
     void trackCustomerAnalytics('checkout_start');
     setBusy(true);
     const { data, error } = await supabase.rpc('create_customer_direct_delivery_order_session23', {
@@ -834,13 +849,13 @@ export default function App() {
     if ((!cart.length && !selectedRestaurant) || !selectedAddressId) return setMessage('اختر المطعم وعنوان التسليم أولاً.');
     const apiUrl = import.meta.env.VITE_RESTAURANT_DELIVERY_API_URL as string | undefined;
     if (!apiUrl) return setMessage('خدمة أجرة توصيل المطاعم غير مضبوطة؛ يرجى إعداد عنوان Worker الخاص بطلبات المطاعم.');
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return setMessage('سجل الدخول أولاً لحساب أجرة التوصيل.');
+    const session = await requireCustomerSession('سجّل الدخول لحساب أجرة التوصيل ومتابعة إتمام طلبك.');
+    if (!session) return;
     setBusy(true); setMessage('جارٍ حساب مسافة الطريق وأجرة التوصيل...');
     try {
       const response = await fetch(`${apiUrl.replace(/\/$/, '')}/delivery/quote`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionData.session.access_token}` },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ restaurant_id: selectedRestaurant?.id ?? cart[0]?.product.restaurant_id, address_id: selectedAddressId }),
       });
       const result = await response.json();
@@ -862,7 +877,7 @@ export default function App() {
     if (fulfillmentType === 'pickup' && !enabledServices.self_pickup) return setMessage('الاستلام الذاتي متوقف حالياً.');
 
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
-    const { data: sessionData } = await supabase.auth.getSession(); if (!sessionData.session) return setMessage('سجل الدخول أولاً لتأكيد الطلب.');
+    const session = await requireCustomerSession('سجّل الدخول أو أنشئ حساباً قبل تأكيد طلب المطعم.'); if (!session) return;
     if (fulfillmentType === 'delivery' && !selectedAddressId) return setMessage('أضف عنوان التسليم وحدده أولاً.');
     if (fulfillmentType === 'delivery' && (!deliveryQuote || new Date(deliveryQuote.expires_at).getTime() <= Date.now())) return setMessage('احسب أجرة التوصيل من مسافة الطريق قبل تأكيد الطلب.');
     const payload = cart.map(line => ({ product_id: line.product.id, quantity: line.quantity, option_value_ids: line.selectedOptions.map(x => x.id) }));
@@ -878,8 +893,8 @@ export default function App() {
     if (fulfillmentType === 'pickup' && !enabledServices.self_pickup) return setMessage('الاستلام الذاتي متوقف حالياً.');
 
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return setMessage('سجل الدخول أولاً لإرسال الطلب.');
+    const session = await requireCustomerSession('سجّل الدخول أو أنشئ حساباً قبل إرسال طلب واتساب.');
+    if (!session) return;
     if (!cart.length) return setMessage('اختر مطعماً وأضف المنتجات إلى السلة أولاً.');
     if (cart.some(line => line.product.restaurant_id !== restaurant.id)) return setMessage('يجب أن تحتوي السلة على منتجات من مطعم واحد.');
     if (!restaurant.phone) return setMessage('رقم واتساب المطعم غير متوفر حالياً.');
@@ -972,8 +987,8 @@ export default function App() {
       : parseSypAmount(phoneExpectedAmount);
     if (expected === null) return setMessage('أدخل مبلغاً صحيحاً بالليرة السورية دون كسور.');
     if (phoneOrderMode === 'customer_called' && expected <= 0) return setMessage('أدخل السعر الذي اتفقت عليه مع المطعم.');
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return setMessage('سجل الدخول أولاً.');
+    const session = await requireCustomerSession('سجّل الدخول أو أنشئ حساباً قبل إنشاء الطلب الهاتفي.');
+    if (!session) return;
     void trackCustomerAnalytics('checkout_start', restaurant.id);
     setBusy(true);
     const { data, error } = await supabase.rpc('create_customer_phone_order_session23', {
@@ -1033,13 +1048,15 @@ export default function App() {
     setBusy(false);
     if (result.error) setMessage(result.error.message);
     else if (!result.data.session) setMessage('تم إنشاء الحساب. إذا كان تأكيد الهاتف مفعلاً في Supabase، عطّله لاستخدام الدخول دون SMS.');
-    else setMessage(authMode === 'register' ? 'تم إنشاء حساب العميل.' : 'تم تسجيل الدخول بنجاح.');
+    else { setMessage(authMode === 'register' ? 'تم إنشاء حساب العميل.' : 'تم تسجيل الدخول بنجاح.'); setAuthOpen(false); }
   }
   async function signOut() { if (supabase) await supabase.auth.signOut(); setMessage('تم تسجيل الخروج.'); }
   const publicImage = (path: string | null) => path && supabase ? supabase.storage.from('restaurant-menu-images').getPublicUrl(path).data.publicUrl : null;
 
   return <main className="shell" dir="rtl">
-    <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME}</strong><span className="header-spacer"/><PwaInstallButton />
+    <header className="menugo-glass-header"><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME}</strong><span className="header-spacer"/>
+      <button type="button" className="header-auth-trigger" onClick={() => { setMessage(''); setAuthOpen(true); }}>{customerSignedIn ? 'حسابي' : 'تسجيل الدخول'}</button>
+      <PwaInstallButton />
       {notifications.length > 0 && <span className="notification-count" aria-label={`${notificationUnread} إشعار غير مقروء`}>الإشعارات {notificationUnread > 0 ? `(${notificationUnread})` : ''}</span>}
       <span className="cart-pill">السلة: {cartCount} · {formatSyp(cartTotal)}</span></header>
     {!customerSignedIn && siteAdvertisingCampaigns.filter(campaign => !dismissedSiteCampaigns.includes(campaign.id)).slice(0, 1).map(campaign => {
@@ -1076,10 +1093,13 @@ export default function App() {
           <label>هاتف المستلم<input dir="ltr" value={directDropoffContactPhone} onChange={e=>setDirectDropoffContactPhone(normalizeDigits(e.target.value))} /></label>
         </div>
         <label>وصف الغرض أو الطلب<textarea value={directItemDescription} onChange={e=>setDirectItemDescription(e.target.value)} placeholder="مثلاً: استلام طرد من المتجر، أو شراء غرض محدد..."/></label>
-        <label className="fulfillment-choice"><input type="checkbox" checked={directPurchaseRequired} onChange={e=>{setDirectPurchaseRequired(e.target.checked);setDirectDeliveryQuote(null);}}/> السائق سيشتري الغرض نيابةً عني</label>
-        {directPurchaseRequired && <p className="hint">سيطلب السائق موافقتك على قيمة الشراء قبل الدفع. لا يتم الشراء قبل موافقتك.</p>}
-        <label>ملاحظات للسائق<textarea value={directDriverNotes} onChange={e=>setDirectDriverNotes(e.target.value)}/></label>
-        <label>ملاحظة عامة للطلب<textarea value={directCustomerNotes} onChange={e=>setDirectCustomerNotes(e.target.value)} maxLength={1500} placeholder="ملاحظة عامة للطلب"/></label>
+        <details className="direct-delivery-extra">
+          <summary>خيارات إضافية (اختيارية)</summary>
+          <label className="fulfillment-choice"><input type="checkbox" checked={directPurchaseRequired} onChange={e=>{setDirectPurchaseRequired(e.target.checked);setDirectDeliveryQuote(null);}}/> السائق سيشتري الغرض نيابةً عني</label>
+          {directPurchaseRequired && <p className="hint">سيطلب السائق موافقتك على قيمة الشراء قبل الدفع، ولن يشتري قبل موافقتك.</p>}
+          <label>ملاحظات للسائق<textarea value={directDriverNotes} onChange={e=>setDirectDriverNotes(e.target.value)} placeholder="تعليمات تساعد السائق (اختياري)"/></label>
+          <label>ملاحظة عامة للطلب<textarea value={directCustomerNotes} onChange={e=>setDirectCustomerNotes(e.target.value)} maxLength={1500} placeholder="أي تفاصيل إضافية (اختياري)"/></label>
+        </details>
         <button className="secondary" disabled={busy} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
         {directDeliveryQuote && <div className="quote-details">
           <p>مسافة الطريق: <strong>{(directDeliveryQuote.distance_meters/1000).toFixed(2)} كم</strong> · الزمن التقديري: <strong>{Math.ceil(directDeliveryQuote.duration_seconds/60)} دقيقة</strong></p>
@@ -1114,10 +1134,17 @@ export default function App() {
       })}</ul>
     </section>}
     {customerSignedIn && <NotificationPreferences />}
-    <section className="hero"><p className="eyebrow">منصة طلب الطعام والتوصيل</p><h1>مطاعمك المفضلة، وطلبك حتى باب البيت</h1><p>تصفح المطاعم وقوائم الطعام دون تسجيل. تسجيل الدخول مطلوب عند تأكيد الطلب.</p>
-      <div className="auth-card"><h2>{authMode === 'register' ? 'إنشاء حساب عميل' : 'الدخول برقم الهاتف'}</h2>{authMode === 'register' && <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/></>}<label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(normalizeDigits(e.target.value))} placeholder="+9639XXXXXXXX" inputMode="tel"/><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button disabled={busy} onClick={authenticateCustomer}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button><button className="secondary" onClick={()=>setAuthMode(authMode === 'register' ? 'login' : 'register')}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'إنشاء حساب عميل جديد'}</button>{message && <p role="status">{message}</p>}<button className="secondary" onClick={signOut}>تسجيل الخروج</button></div>
+    <section className="hero menugo-crystal-hero"><p className="eyebrow">منصة طلب الطعام والتوصيل</p><h1>مطاعمك المفضلة، وطلبك حتى باب البيت</h1><p>تصفح المطاعم وقوائم الطعام بحرية. سجّل الدخول عند تأكيد طلبك لتتابع طلباتك بأمان.</p>
+      <div className="hero-highlights"><span>مطاعم متنوعة</span><span>طلب سهل وآمن</span><span>حتى باب البيت</span></div>
       <p className="currency-note">جميع الأسعار والحسابات بالليرة السورية ({PLATFORM_CURRENCY_LABEL}) حصراً.</p>
     </section>
+
+    {authOpen && <div className="auth-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuthOpen(false); }}>
+      <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-dialog-title">
+        <button type="button" className="auth-dialog-close" aria-label="إغلاق" onClick={() => setAuthOpen(false)}>×</button>
+        {customerSignedIn ? <><p className="eyebrow">حساب MenuGo</p><h2 id="auth-dialog-title">أهلاً بك في حسابك</h2><p>أنت مسجل الدخول ويمكنك متابعة طلباتك وإدارة حسابك.</p><button className="auth-dialog-primary" onClick={() => setAuthOpen(false)}>متابعة التصفح</button><button className="secondary" onClick={() => { void signOut(); setAuthOpen(false); }}>تسجيل الخروج</button></> : <div className="auth-card"><p className="eyebrow">حساب العميل</p><h2 id="auth-dialog-title">{authMode === 'register' ? 'إنشاء حساب عميل جديد' : 'تسجيل الدخول'}</h2><p className="auth-dialog-caption">{authMode === 'register' ? 'أنشئ حسابك لتأكيد الطلبات ومتابعتها.' : 'سجّل الدخول لمتابعة طلباتك وتأكيد مشترياتك.'}</p>{authMode === 'register' && <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/></>}<label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(normalizeDigits(e.target.value))} placeholder="+9639XXXXXXXX" inputMode="tel"/><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button className="auth-dialog-primary" disabled={busy} onClick={authenticateCustomer}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button><button className="secondary" onClick={()=>{setAuthMode(authMode === 'register' ? 'login' : 'register');setMessage('');}}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'إنشاء حساب عميل جديد'}</button>{message && <p role="status">{message}</p>}</div>}
+      </section>
+    </div>}
 
     {customerSignedIn && <section className="customer-order-history-panel">
       <div className="catalog-heading"><div><p className="eyebrow">حساب العميل</p><h2>طلباتي السابقة</h2><p className="hint">يمكنك مراجعة الطلبات وإعادة طلب المنتجات التي ما زالت متوفرة. ستُستخدم الأسعار والخيارات الحالية، ولن يُرسل طلب جديد قبل تأكيدك.</p></div>
@@ -1397,6 +1424,6 @@ export default function App() {
       {enabledServices.whatsapp_order && selectedRestaurant && selectedRestaurant.whatsapp_orders_enabled && <button className="secondary" disabled={busy || !selectedRestaurant || !selectedRestaurant.phone || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void sendWhatsAppOrder()}>{busy ? 'جارٍ تجهيز الطلب...' : 'تسجيل الطلب وفتحه عبر واتساب'}</button>}
       <p className="hint">سيُسجّل الطلب في المنصة أولاً، ثم يفتح واتساب برسالة جاهزة. يجب عليك الضغط على إرسال داخل واتساب؛ لا نعتبر فتح التطبيق دليلاً على إرسال الرسالة أو موافقة المطعم.</p>
     </div></section>}
-    {analyticsConsent === null ? <aside className="analytics-consent" role="dialog" aria-label="تفضيلات التحليلات"><div><strong>تحسين المنصة</strong><p>نستخدم تحليلات اختيارية ومجمعة لفهم الزيارات وتحسين تجربة الموقع. يسجل QR الرئيسي إجمالي المسحات ومصدر الرمز أو الحملة بصورة مجمعة دون عنوان IP أو هوية زائر؛ أما معرفات الجلسات وفئات الجهاز والمتصفح وتحليلات التصفح فتُسجل فقط بعد الموافقة. لا نخزن الاسم أو رقم الهاتف ضمن سجل التحليلات، ويمكنك الرفض ومتابعة استخدام المنصة.</p></div><div><button className="secondary" onClick={() => { saveAnalyticsConsent('rejected'); setAnalyticsConsent('rejected'); }}>رفض التحليلات</button><button className="place-order" onClick={() => { saveAnalyticsConsent('accepted'); setAnalyticsConsent('accepted'); }}>موافقة</button></div></aside> : <button className="privacy-preferences" onClick={() => setAnalyticsConsent(null)}>تفضيلات الخصوصية</button>}
+    {analyticsConsent === null && <aside className="analytics-consent" role="dialog" aria-label="موافقة التحليلات الاختيارية"><div><strong>تحسين المنصة</strong><p>نستخدم تحليلات اختيارية ومجمعة لفهم الزيارات وتحسين تجربة الموقع. يسجل QR الرئيسي إجمالي المسحات ومصدر الرمز أو الحملة بصورة مجمعة دون عنوان IP أو هوية زائر؛ أما معرفات الجلسات وفئات الجهاز والمتصفح وتحليلات التصفح فتُسجل فقط بعد الموافقة. لا نخزن الاسم أو رقم الهاتف ضمن سجل التحليلات، ويمكنك الرفض ومتابعة استخدام المنصة.</p></div><div><button className="secondary" onClick={() => { saveAnalyticsConsent('rejected'); setAnalyticsConsent('rejected'); }}>رفض التحليلات</button><button className="place-order" onClick={() => { saveAnalyticsConsent('accepted'); setAnalyticsConsent('accepted'); }}>موافقة</button></div></aside>}
   </main>;
 }

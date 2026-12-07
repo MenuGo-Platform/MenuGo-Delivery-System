@@ -985,8 +985,18 @@ export default function App() {
   if (!sessionReady) return <main className="shell"><p>جارٍ التحقق من الجلسة...</p></main>;
   if (signedIn && !accessReady) return <main className="shell"><p>جارٍ التحقق من صلاحيات الحساب...</p></main>;
 
+  const managerBasePath = import.meta.env.BASE_URL;
+  const customerSiteHref = managerBasePath.endsWith('/admin-login/')
+    ? managerBasePath.replace(/admin-login\/$/, '')
+    : '/';
+
   return <main className="shell" dir="rtl">
-    <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong></header>
+    <header className="admin-shell-header"><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong>
+      <nav className="admin-route-switch" aria-label="التنقل بين الموقع ولوحة التحكم">
+        <a href={customerSiteHref}>الموقع</a>
+        <a href={`${managerBasePath}`} aria-current="page">لوحة التحكم</a>
+      </nav>
+    </header>
     {hasPortalAccess && staffNotifications.length > 0 && <section className="staff-notifications">
       <h2>تنبيهات العمليات</h2>
       {staffNotifications.slice(0,6).map(item=><article key={item.id}>

@@ -442,3 +442,12 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 .advertising-empty{padding:14px;border:1px dashed #d0d5dd;border-radius:10px;color:#667085;font-size:13px}
 @media(max-width:780px){.advertising-editor-grid{grid-template-columns:1fr}.advertising-two-fields{grid-template-columns:1fr}.advertising-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.advertising-heading,.advertising-campaign-card-heading{flex-direction:column}.advertising-actions{display:grid;grid-template-columns:1fr}.advertising-actions button{width:100%}.advertising-campaign-actions{display:grid;grid-template-columns:1fr}.advertising-campaign-actions button{width:100%}}
+
+
+/* Session 54 — manager-only switch between the public site and admin portal. */
+.admin-shell-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.admin-shell-header>strong{min-width:0}
+.admin-route-switch{display:flex;align-items:center;gap:7px;margin-inline-start:auto;padding:5px;border:1px solid #d9d2ed;border-radius:14px;background:linear-gradient(135deg,#ffffffd9,#f1edffcc);box-shadow:0 8px 24px #30205b12;backdrop-filter:blur(14px)}
+.admin-route-switch a{display:inline-flex;align-items:center;justify-content:center;padding:8px 15px;border-radius:10px;color:#46327d;text-decoration:none;font-weight:700;white-space:nowrap}
+.admin-route-switch a[aria-current="page"]{background:linear-gradient(135deg,#47327e,#7256a8);color:#fff;box-shadow:0 5px 14px #47327e30}
+@media(max-width:620px){.admin-shell-header{align-items:center}.admin-route-switch{width:100%;margin-inline-start:0}.admin-route-switch a{flex:1}.admin-shell-header>strong{font-size:15px}}

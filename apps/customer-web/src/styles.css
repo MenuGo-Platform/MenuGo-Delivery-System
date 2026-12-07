@@ -189,3 +189,66 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 .site-advertising-action{display:inline-flex;width:max-content;max-width:100%;margin-top:4px;padding:7px 13px;border-radius:10px;background:#0f766e;color:#fff;text-decoration:none;font-weight:700}
 .site-advertising-dismiss{position:absolute;inset-inline-start:12px;top:10px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(15,23,42,.08);color:var(--text,#172033);font-size:21px;cursor:pointer}
 @media(max-width:560px){.site-advertising-banner{gap:10px;padding:13px 40px 13px 12px;align-items:flex-start}.site-advertising-banner>img{width:68px;height:68px}.site-advertising-copy>strong{font-size:15px}.site-advertising-copy>p{font-size:13px}}
+
+/* Session 53 — MenuGo crystal-glass visual refresh (customer storefront). */
+:root{
+  --mg-ink:#252039;
+  --mg-muted:#77718b;
+  --mg-primary:#6550a5;
+  --mg-primary-deep:#43336f;
+  --mg-accent:#c18a58;
+  --mg-glass-border:rgba(255,255,255,.78);
+  --mg-glass:rgba(255,255,255,.76);
+  --mg-shadow:0 18px 48px rgba(48,35,82,.10);
+  --mg-shadow-soft:0 8px 26px rgba(48,35,82,.07);
+}
+html{background:#f2eff8}
+body{color:var(--mg-ink);background:radial-gradient(ellipse at 12% 0%,rgba(193,138,88,.13),transparent 33%),radial-gradient(ellipse at 92% 18%,rgba(101,80,165,.13),transparent 36%),linear-gradient(150deg,#faf9fc 0%,#f0edf7 52%,#f8f5f0 100%);background-attachment:fixed}
+.shell{max-width:1160px;padding-top:16px}
+.shell>header.menugo-glass-header{position:sticky;top:8px;z-index:40;min-height:68px;margin:0 0 18px;padding:10px 14px;border:1px solid var(--mg-glass-border);border-radius:22px;background:rgba(255,255,255,.72);box-shadow:0 12px 34px rgba(48,35,82,.09),inset 0 1px 0 rgba(255,255,255,.95);backdrop-filter:blur(20px) saturate(1.35);-webkit-backdrop-filter:blur(20px) saturate(1.35)}
+.shell>header strong{color:var(--mg-primary-deep)}
+.brand-mark{filter:drop-shadow(0 5px 10px rgba(75,54,125,.18))}
+.header-auth-trigger{min-height:40px;padding:9px 17px;border:1px solid rgba(101,80,165,.2);border-radius:13px;background:linear-gradient(135deg,#6c57ad,#493777);box-shadow:0 7px 18px rgba(76,57,126,.2),inset 0 1px 0 rgba(255,255,255,.28);color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+.cart-pill{background:rgba(241,237,249,.9);border:1px solid rgba(101,80,165,.13);color:#51417d}
+.hero,.catalog,.menu-section,.cart-section,.notification-panel,.customer-order-history-panel,.customer-support-panel{border:1px solid rgba(255,255,255,.88)!important;border-radius:25px!important;background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(255,255,255,.66))!important;box-shadow:var(--mg-shadow),inset 0 1px 0 rgba(255,255,255,.95)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.hero.menugo-crystal-hero{position:relative;isolation:isolate;overflow:hidden;margin-top:18px;padding:clamp(26px,5vw,54px);background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(247,243,253,.76))!important}
+.menugo-crystal-hero:before,.menugo-crystal-hero:after{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none;filter:blur(2px)}
+.menugo-crystal-hero:before{width:310px;height:310px;top:-170px;left:-80px;background:radial-gradient(circle,rgba(193,138,88,.22),rgba(193,138,88,0) 70%)}
+.menugo-crystal-hero:after{width:380px;height:380px;right:-190px;bottom:-250px;background:radial-gradient(circle,rgba(101,80,165,.20),rgba(101,80,165,0) 70%)}
+.eyebrow{color:var(--mg-accent)!important;letter-spacing:.1px}
+h1,h2,h3{color:var(--mg-ink)}
+.hero h1{max-width:850px;font-size:clamp(31px,5.5vw,56px);line-height:1.28;letter-spacing:-.8px}
+.hero>p:not(.eyebrow):not(.currency-note){max-width:760px;color:var(--mg-muted);font-size:clamp(15px,2vw,19px);line-height:2}
+.hero-highlights{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.hero-highlights span{padding:9px 14px;border:1px solid rgba(101,80,165,.14);border-radius:999px;background:rgba(255,255,255,.66);box-shadow:inset 0 1px 0 #fff;color:#5b4b87;font-size:12px;font-weight:800}
+.currency-note{color:#766d88}
+.catalog-heading h2,.menu-title h2{color:var(--mg-primary-deep)}
+.restaurant-tile,.menu-product,.customer-history-card,.tracking-info-card,.tracking-status-grid article,.checkout-panel,.map-picker,.delivery-quote-panel{border:1px solid rgba(255,255,255,.9)!important;border-radius:19px!important;background:rgba(255,255,255,.74)!important;box-shadow:var(--mg-shadow-soft)!important}
+.restaurant-tile.selected{border-color:rgba(101,80,165,.55)!important;box-shadow:0 0 0 3px rgba(101,80,165,.12),var(--mg-shadow-soft)!important}
+.restaurant-image,.menu-product-image{background:linear-gradient(135deg,#f4f0fa,#f9f4ee)}
+.tile-link,.price,.tracking-status-grid strong{color:var(--mg-primary)!important}
+button,.secondary,.place-order,.menu-product-body>button{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+button:not(:disabled):active{transform:translateY(1px)}
+.secondary{border:1px solid rgba(101,80,165,.13)!important;background:rgba(239,235,247,.88)!important;color:#51417d!important}
+.place-order,.primary,.menu-product-body>button{background:linear-gradient(135deg,#6e58b0,#493675)!important;color:#fff!important;box-shadow:0 8px 20px rgba(76,57,126,.18)}
+input,select,textarea,.checkout-panel input,.checkout-panel select,.checkout-panel textarea{border:1px solid rgba(111,96,150,.20)!important;border-radius:13px!important;background:rgba(255,255,255,.9)!important;color:var(--mg-ink)!important}
+input:focus,select:focus,textarea:focus{border-color:#9b88c9!important;box-shadow:0 0 0 4px rgba(101,80,165,.11)!important}
+.auth-dialog-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:rgba(31,24,49,.48);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);animation:mg-auth-fade .18s ease-out}
+.auth-dialog{position:relative;width:min(100%,470px);max-height:min(90vh,760px);overflow:auto;padding:30px 26px 25px;border:1px solid rgba(255,255,255,.86);border-radius:26px;background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(246,242,252,.94));box-shadow:0 28px 90px rgba(24,16,48,.28),inset 0 1px 0 #fff;animation:mg-auth-pop .2s ease-out}
+.auth-dialog-close{position:absolute;top:13px;left:13px;width:36px;height:36px;border:1px solid rgba(101,80,165,.12);border-radius:50%;background:#f1edf8;color:#574783;font-size:24px;line-height:1;cursor:pointer}
+.auth-dialog .auth-card{max-width:none;margin:0;padding:8px 0 0;border:0;background:transparent;box-shadow:none}
+.auth-dialog .auth-card h2,.auth-dialog h2{margin:0;color:var(--mg-primary-deep);font-size:25px}
+.auth-dialog-caption,.auth-dialog>p:not(.eyebrow){margin:0 0 10px;color:var(--mg-muted);line-height:1.85}
+.auth-dialog .auth-card label{color:#51476a}
+.auth-dialog .auth-card button,.auth-dialog-primary{min-height:46px;border:0;border-radius:14px;background:linear-gradient(135deg,#6e58b0,#493675);color:#fff;font:inherit;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(76,57,126,.17)}
+.auth-dialog .auth-card button.secondary,.auth-dialog>button.secondary{background:#efebf6!important;color:#51417d!important;border:1px solid rgba(101,80,165,.14)!important;box-shadow:none}
+.auth-dialog>button{width:100%;margin-top:10px;padding:12px;border-radius:13px;font:inherit;font-weight:800;cursor:pointer}
+@keyframes mg-auth-fade{from{opacity:0}to{opacity:1}}@keyframes mg-auth-pop{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:650px){.shell{padding:10px 12px 90px}.shell>header.menugo-glass-header{top:5px;gap:8px;min-height:60px;padding:8px 9px;border-radius:18px}.shell>header strong{font-size:15px}.brand-mark{width:38px;height:38px}.header-auth-trigger{min-height:37px;padding:8px 11px;font-size:12px}.shell>header .cart-pill{font-size:11px;padding:7px 9px}.hero.menugo-crystal-hero{margin-top:12px;padding:27px 20px;border-radius:22px!important}.hero-highlights{gap:7px}.hero-highlights span{padding:7px 10px;font-size:11px}.auth-dialog{padding:28px 20px 21px;border-radius:22px}}
+@media(prefers-reduced-motion:reduce){.auth-dialog-backdrop,.auth-dialog{animation:none}}
+
+
+/* Session 54 — compact optional controls for direct delivery. */
+.direct-delivery-extra{display:grid;gap:10px;margin:12px 0;padding:12px 14px;border:1px solid #ded8ee;border-radius:14px;background:#ffffffa8}
+.direct-delivery-extra summary{cursor:pointer;color:#59428d;font-weight:700}
+.direct-delivery-extra[open] summary{margin-bottom:5px}
