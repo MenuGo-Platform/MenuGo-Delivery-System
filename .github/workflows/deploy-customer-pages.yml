@@ -1,5 +1,4 @@
-
-name: Deploy MenuGo Customer Website
+name: Deploy MenuGo Customer Website and Admin Portal
 
 on:
   push:
@@ -7,6 +6,7 @@ on:
       - main
     paths:
       - 'apps/customer-web/**'
+      - 'apps/admin-web/**'
       - 'packages/shared/**'
       - 'packages/ui/**'
       - 'pnpm-workspace.yaml'
@@ -42,6 +42,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
@@ -67,6 +68,17 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
+      - name: Build admin portal
+        run: pnpm --filter @delivery/admin-web build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Combine customer and admin websites
+        run: |
+          mkdir -p apps/customer-web/dist/admin-login
+          cp -R apps/admin-web/dist/. apps/customer-web/dist/admin-login/
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
@@ -87,4 +99,3 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
-        
