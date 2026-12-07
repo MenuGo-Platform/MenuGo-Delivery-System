@@ -1,3 +1,4 @@
+
 name: Deploy MenuGo Customer Website and Admin Portal
 
 on:
@@ -14,6 +15,15 @@ on:
       - 'tsconfig.base.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/deploy-customer-pages.yml'
+
+  workflow_run:
+    workflows:
+      - Restore project from uploaded ZIP
+    types:
+      - completed
+    branches:
+      - main
+
   workflow_dispatch:
 
 permissions:
@@ -27,11 +37,14 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -98,3 +111,4 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+        
