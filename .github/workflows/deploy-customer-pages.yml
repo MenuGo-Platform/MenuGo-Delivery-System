@@ -18,7 +18,7 @@ on:
 
   workflow_run:
     workflows:
-      - Restore project from uploaded ZIP
+      - Restore MenuGo v54 from uploaded ZIP
     types:
       - completed
     branches:
@@ -32,16 +32,19 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: menugo-pages-deployment
+  cancel-in-progress: false
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout latest restored project
         uses: actions/checkout@v4
         with:
           ref: main
@@ -55,24 +58,27 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Check Supabase environment variables
-        run: |
-          if [ -z "$VITE_SUPABASE_URL" ]; then
-            echo "ERROR: VITE_SUPABASE_URL is missing"
-            exit 1
-          fi
-          if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
-            echo "ERROR: VITE_SUPABASE_ANON_KEY is missing"
-            exit 1
-          fi
-          echo "SUCCESS: Both Supabase variables are present"
+      - name: Verify Supabase variables
+        shell: bash
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$VITE_SUPABASE_URL" || {
+            echo "Missing VITE_SUPABASE_URL"
+            exit 1
+          }
+          test -n "$VITE_SUPABASE_ANON_KEY" || {
+            echo "Missing VITE_SUPABASE_ANON_KEY"
+            exit 1
+          }
+          echo "Supabase variables verified."
 
       - name: Build customer website
         run: pnpm --filter @delivery/customer-web build
@@ -86,20 +92,28 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
+      - name: Verify build outputs
+        run: |
+          set -euo pipefail
+          test -d apps/customer-web/dist
+          test -d apps/admin-web/dist
+
       - name: Combine customer and admin websites
         run: |
+          set -euo pipefail
           mkdir -p apps/customer-web/dist/admin-login
           cp -R apps/admin-web/dist/. apps/customer-web/dist/admin-login/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload website files
+      - name: Upload website artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: apps/customer-web/dist
 
   deploy:
+    if: success()
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -108,7 +122,7 @@ jobs:
     needs: build
 
     steps:
-      - name: Deploy website
+      - name: Deploy website to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
         
