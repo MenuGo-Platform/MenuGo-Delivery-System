@@ -814,7 +814,7 @@ export default function App() {
   async function signInAdminWithGoogle() {
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     setBusy(true);
-    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString() } });
     setBusy(false);
     if (error) setMessage(error.message);
   }
@@ -964,7 +964,7 @@ export default function App() {
   if (signedIn && !accessReady) return <main className="shell"><p>جارٍ التحقق من صلاحيات الحساب...</p></main>;
 
   return <main className="shell" dir="rtl">
-    <header><img className="brand-mark" src="/brand/menugo-mark.png" alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong><span className="session-tag">الجلسة 38</span></header>
+    <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong><span className="session-tag">الجلسة 38</span></header>
     {signedIn && staffNotifications.length > 0 && <section className="staff-notifications">
       <h2>تنبيهات العمليات</h2>
       {staffNotifications.slice(0,6).map(item=><article key={item.id}>
