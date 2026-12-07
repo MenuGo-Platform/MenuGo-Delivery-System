@@ -1,31 +1,37 @@
-name: Restore project from uploaded ZIP
+
+name: Restore MenuGo v54 from uploaded ZIP
 
 on:
   push:
+    branches:
+      - main
     paths:
-      - '*.zip'
+      - 'MenuGo-Delivery-System-v54-NO-SUPABASE.zip'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: restore-uploaded-zip
+  group: restore-menugo-v54
   cancel-in-progress: false
 
 jobs:
   restore:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
-      - name: Extract uploaded ZIP safely
+      - name: Extract MenuGo v54 safely
         shell: bash
         run: |
           set -euo pipefail
+
           python - <<'PY'
           import shutil
           import stat
@@ -33,59 +39,124 @@ jobs:
           from pathlib import Path, PurePosixPath
 
           root = Path.cwd().resolve()
-          archives = sorted(p for p in root.glob('*.zip') if p.is_file())
-          if len(archives) != 1:
-              raise SystemExit(f'Expected exactly one ZIP in repository root; found {len(archives)}')
-          archive = archives[0]
+          archive = root / "MenuGo-Delivery-System-v54-NO-SUPABASE.zip"
+
+          if not archive.is_file():
+              raise SystemExit("ERROR: MenuGo v54 ZIP was not found.")
 
           with zipfile.ZipFile(archive) as z:
               entries = []
+
               for info in z.infolist():
                   if info.is_dir():
                       continue
-                  path = PurePosixPath(info.filename.replace('\\', '/'))
-                  if path.is_absolute() or '..' in path.parts or (path.parts and ':' in path.parts[0]):
-                      raise SystemExit(f'Unsafe archive path: {info.filename}')
+
+                  path = PurePosixPath(
+                      info.filename.replace("\\", "/")
+                  )
+
+                  if (
+                      path.is_absolute()
+                      or ".." in path.parts
+                      or (path.parts and ":" in path.parts[0])
+                  ):
+                      raise SystemExit(
+                          f"Unsafe archive path: {info.filename}"
+                      )
+
                   mode = info.external_attr >> 16
+
                   if stat.S_ISLNK(mode):
-                      raise SystemExit(f'Symbolic links are not allowed: {info.filename}')
+                      raise SystemExit(
+                          f"Symbolic links are not allowed: {info.filename}"
+                      )
+
                   entries.append((info, path))
 
               if not entries:
-                  raise SystemExit('Uploaded ZIP is empty')
+                  raise SystemExit("ERROR: ZIP archive is empty.")
 
-              roots = {p.parts[0] for _, p in entries}
-              strip_wrapper = len(roots) == 1 and all(len(p.parts) > 1 for _, p in entries)
+              roots = {path.parts[0] for _, path in entries}
+
+              strip_wrapper = (
+                  len(roots) == 1
+                  and all(len(path.parts) > 1 for _, path in entries)
+              )
+
               wrapper = next(iter(roots)) if strip_wrapper else None
 
+              extracted = 0
+
               for info, path in entries:
-                  parts = path.parts[1:] if wrapper and path.parts[0] == wrapper else path.parts
-                  if not parts or '.git' in parts:
+                  parts = (
+                      path.parts[1:]
+                      if wrapper and path.parts[0] == wrapper
+                      else path.parts
+                  )
+
+                  if not parts:
                       continue
-                  # Keep the repository's existing workflows; do not let an archive replace them.
-                  if parts[:2] == ('.github', 'workflows'):
+
+                  if ".git" in parts:
                       continue
-                  destination = (root / Path(*parts)).resolve()
+
+                  # Preserve existing GitHub workflows.
+                  if parts[:2] == (".github", "workflows"):
+                      continue
+
+                  destination = (
+                      root / Path(*parts)
+                  ).resolve()
+
                   if root not in destination.parents:
-                      raise SystemExit(f'Unsafe destination: {info.filename}')
-                  destination.parent.mkdir(parents=True, exist_ok=True)
-                  with z.open(info) as source, destination.open('wb') as target:
-                      shutil.copyfileobj(source, target)
+                      raise SystemExit(
+                          f"Unsafe destination: {info.filename}"
+                      )
+
+                  destination.parent.mkdir(
+                      parents=True,
+                      exist_ok=True
+                  )
+
+                  with z.open(info) as source:
+                      with destination.open("wb") as target:
+                          shutil.copyfileobj(source, target)
+
+                  extracted += 1
+
+          if extracted == 0:
+              raise SystemExit("ERROR: No project files were extracted.")
+
+          print(f"Successfully extracted {extracted} files.")
 
           archive.unlink()
-          print(f'Restored project files from {archive.name}')
+
+          print("Uploaded ZIP removed after successful extraction.")
           PY
 
-      - name: Commit restored project files
+      - name: Commit restored project
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A
+
           if git diff --cached --quiet; then
-            echo 'No project changes were found in the ZIP.'
-          else
-            git commit -m 'Restore project files from uploaded ZIP'
-            git push
+            echo "No project changes detected."
+            exit 0
           fi
+
+          git commit -m "Restore MenuGo project from v54 archive"
+
+          git push origin HEAD:main
+
+      - name: Confirm restoration
+        shell: bash
+        run: |
+          echo "MenuGo v54 restoration workflow completed."
+          git log -1 --oneline
+          
