@@ -94,6 +94,14 @@ function addressDraft(address: CustomerAddress): AddressDraft {
   };
 }
 
+function emptyAddressDraft(): AddressDraft {
+  return {
+    label: '', recipient_name: '', recipient_phone: '', address_line: '',
+    building: '', floor: '', apartment: '', delivery_notes: '',
+    latitude: '', longitude: '', is_default: false, reason: '',
+  };
+}
+
 export default function CustomerManagement() {
   const { confirm: requestConfirm } = useAppFeedback();
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
@@ -204,7 +212,10 @@ export default function CustomerManagement() {
   }
 
   function updateAddressDraft(addressId: string, patch: Partial<AddressDraft>) {
-    setAddressDrafts(current => ({ ...current, [addressId]: { ...current[addressId], ...patch } }));
+    setAddressDrafts(current => ({
+      ...current,
+      [addressId]: { ...emptyAddressDraft(), ...current[addressId], ...patch },
+    }));
   }
 
   return <section className="panel customer-management-panel">
