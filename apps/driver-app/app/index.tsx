@@ -17,7 +17,7 @@ import {
   View,
 } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
-import { formatSyp, parseSypAmount } from '@delivery/shared';
+import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
 import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 
@@ -389,7 +389,7 @@ export default function HomeScreen() {
             p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
             p_recorded_at: new Date(position.timestamp).toISOString(),
           });
-          if (!cancelled) setLiveTrackingStatus(error ? 'تعذر إرسال الموقع — تحقق من الاتصال' : `آخر إرسال: ${new Date().toLocaleTimeString('ar')}`);
+          if (!cancelled) setLiveTrackingStatus(error ? 'تعذر إرسال الموقع — تحقق من الاتصال' : `آخر إرسال: ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
         };
         const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         await publish(initial);
@@ -678,7 +678,7 @@ export default function HomeScreen() {
           <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="المدينة" />
         </>}
         <Text style={styles.label}>رقم الهاتف مع رمز الدولة</Text>
-        <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" autoCapitalize="none" />
+        <TextInput style={styles.input} value={phone} onChangeText={(value) => setPhone(normalizeDigits(value))} placeholder="+963..." keyboardType="phone-pad" textAlign="left" autoCapitalize="none" />
         <Text style={styles.label}>كلمة المرور</Text>
         <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoCapitalize="none" />
         <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={authenticateDriver}>
@@ -786,7 +786,7 @@ export default function HomeScreen() {
       {driverNotifications.length > 0 && <View style={styles.card}>
         <Text style={styles.sectionTitle}>صندوق إشعارات السائق</Text>
         {driverNotifications.slice(0,8).map(item => <View key={item.id} style={styles.driverNotificationRow}>
-          <View style={styles.driverNotificationContent}><Text style={styles.preferenceLabel}>{item.title}</Text><Text style={styles.body}>{item.body}</Text><Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY')}</Text></View>
+          <View style={styles.driverNotificationContent}><Text style={styles.preferenceLabel}>{item.title}</Text><Text style={styles.body}>{item.body}</Text><Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text></View>
           {!item.read_at && <TouchableOpacity style={styles.secondaryButton} onPress={() => void markDriverNotificationRead(item.id)}><Text style={styles.secondaryButtonText}>مقروء</Text></TouchableOpacity>}
         </View>)}
       </View>}
@@ -810,7 +810,7 @@ export default function HomeScreen() {
             {activeAssignment.phoneDetails.workflow_status === 'awaiting_driver_call' && <>
               <ActionButton label="المطعم غير متاح" disabled={busy} onPress={() => void markPhoneRestaurantUnavailable(activeAssignment.order.id)} />
               <Text style={styles.label}>السعر الذي أكده المطعم (ل.س)</Text>
-              <TextInput style={styles.input} value={phoneQuoteAmount} onChangeText={setPhoneQuoteAmount} keyboardType="number-pad" placeholder="مثال: 75000"/>
+              <TextInput style={styles.input} value={phoneQuoteAmount} onChangeText={(value) => setPhoneQuoteAmount(normalizeDigits(value))} keyboardType="number-pad" placeholder="مثال: 75000"/>
               <ActionButton label="إرسال السعر للعميل" disabled={busy || phoneQuoteAmount.trim()===''} onPress={() => void submitPhoneQuote(activeAssignment.order.id)} />
             </>}
             {activeAssignment.phoneDetails.workflow_status === 'awaiting_customer_approval' && <Text style={styles.note}>تم إرسال السعر للعميل. انتظر موافقته ولا تشترِ الطعام بعد.</Text>}

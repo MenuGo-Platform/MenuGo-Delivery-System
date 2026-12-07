@@ -153,7 +153,7 @@ export default function NotificationCenter() {
 
   return <section className="notification-center panel">
     <div className="notification-center-heading">
-      <div><p className="eyebrow">الجلسة 37</p><h2>مركز الإشعارات والتكاملات</h2>
+      <div><h2>مركز الإشعارات والتكاملات</h2>
         <p className="muted">إدارة قنوات الإرسال والقوالب وسجل المحاولات. تظهر الأسرار في إعدادات Cloudflare فقط ولا تُعرض هنا.</p></div>
       <button className="secondary" disabled={loading || saving} onClick={() => void load()}>{loading ? 'جارٍ التحديث...' : 'تحديث المركز'}</button>
     </div>
@@ -172,7 +172,7 @@ export default function NotificationCenter() {
               <option value="not_configured">غير مضبوط</option><option value="sandbox">بيئة تجريبية</option><option value="verified">تم التحقق</option><option value="disabled">معطّل</option>
             </select></label>
             <label className="notification-enable-toggle"><input type="checkbox" checked={draft.is_enabled} disabled={draft.integration_status !== 'verified'} onChange={event => setDrafts(current => ({ ...current, [channel]: { ...current[channel], is_enabled: event.target.checked } }))} /> تفعيل القناة</label>
-            <small>الحالة الحالية: {statusLabels[setting?.integration_status ?? 'not_configured'] ?? 'غير مضبوط'}{setting?.last_verified_at ? ` · آخر تحقق: ${new Date(setting.last_verified_at).toLocaleString('ar-SY')}` : ''}</small>
+            <small>الحالة الحالية: {statusLabels[setting?.integration_status ?? 'not_configured'] ?? 'غير مضبوط'}{setting?.last_verified_at ? ` · آخر تحقق: ${new Date(setting.last_verified_at).toLocaleString('ar-SY-u-nu-latn')}` : ''}</small>
             {channel === 'push' && <div className="notification-test-token">
               <label>رمز جهاز اختبار تابع للشركة<input dir="ltr" autoComplete="off" value={pushTestToken} onChange={event => setPushTestToken(event.target.value)} placeholder="ExponentPushToken[...]" /></label>
               <button className="secondary" disabled={registeringPushToken || !pushTestToken.trim()} onClick={() => void registerPushTestToken()}>{registeringPushToken ? 'جارٍ الحفظ...' : 'ربط الجهاز بحساب المدير'}</button>
@@ -208,7 +208,7 @@ export default function NotificationCenter() {
     <section className="notification-center-section">
       <div className="section-heading"><div><h3>سجل الإرسال الأخير</h3><p className="muted">يعرض آخر 100 إشعار خارجي وسجل كل محاولة دون عرض أرقام الهواتف أو عناوين البريد أو رموز الأجهزة. «قبله مزود الخدمة» لا يعني بالضرورة أن الجهاز عرض الرسالة للمستخدم.</p></div></div>
       {!payload.deliveries.length ? <p className="empty">لا توجد محاولات إرسال خارجية حتى الآن. ستظهر السجلات بعد تفعيل قناة والتحقق من مزودها وموافقة المستخدم على استقبالها.</p> : <div className="table-wrap"><table className="notification-delivery-table"><thead><tr><th>القناة</th><th>الرسالة</th><th>الحالة</th><th>المحاولات</th><th>المزود</th><th>الوقت</th><th>إجراء</th></tr></thead><tbody>
-        {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
+        {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY-u-nu-latn')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
       </tbody></table></div>}
     </section>
     <AdvertisingCampaigns />

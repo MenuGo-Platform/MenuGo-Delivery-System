@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { APP_NAME, formatSyp, parseSypAmount } from '@delivery/shared';
+import { APP_NAME, formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from './lib/supabase';
 import AdminLiveMap, { type AdminLiveDriver } from './LiveDriverMap';
 import OperationsMap, { type OperationsMapDriver } from './OperationsMap';
@@ -182,6 +182,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [hasPortalAccess, setHasPortalAccess] = useState(false);
   const [accessReady, setAccessReady] = useState(false);
   const [financeAccess, setFinanceAccess] = useState(false);
   const [restaurantAccess, setRestaurantAccess] = useState(false);
@@ -257,7 +258,7 @@ export default function App() {
   const [expandedOperationOrders, setExpandedOperationOrders] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (!supabase || !signedIn || tab !== 'tracking') return;
+    if (!supabase || !hasPortalAccess || tab !== 'tracking') return;
     let active = true;
     const refresh = async () => {
       const { data, error } = await supabase!.rpc('get_staff_live_driver_locations');
@@ -271,7 +272,7 @@ export default function App() {
       .subscribe();
     const poll = window.setInterval(() => { void refresh(); }, 20000);
     return () => { active = false; window.clearInterval(poll); void supabase!.removeChannel(channel); };
-  }, [signedIn, tab]);
+  }, [hasPortalAccess, tab]);
 
   const loadDashboardData = useCallback(async () => {
     if (!supabase) return;
@@ -302,7 +303,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!supabase || !signedIn || !operationsAccess || tab !== 'operations') return;
+    if (!supabase || !hasPortalAccess || !operationsAccess || tab !== 'operations') return;
     let active = true;
     const refresh = () => { if (active) void loadOperationsCenter(); };
     refresh();
@@ -316,15 +317,15 @@ export default function App() {
       .subscribe();
     const poll = window.setInterval(refresh, 15000);
     return () => { active = false; window.clearInterval(poll); void supabase!.removeChannel(channel); };
-  }, [signedIn, operationsAccess, tab, loadOperationsCenter]);
+  }, [hasPortalAccess, operationsAccess, tab, loadOperationsCenter]);
 
 
   useEffect(() => {
-    if (!signedIn || !financeAccess || tab !== 'dashboard') return;
+    if (!hasPortalAccess || !financeAccess || tab !== 'dashboard') return;
     void loadDashboardData();
     const refresh = window.setInterval(() => { void loadDashboardData(); }, 60000);
     return () => window.clearInterval(refresh);
-  }, [signedIn, financeAccess, tab, loadDashboardData]);
+  }, [hasPortalAccess, financeAccess, tab, loadDashboardData]);
 
   const loadSystemSettings = useCallback(async () => {
     if (!supabase) return;
@@ -346,8 +347,8 @@ export default function App() {
   }, [loadSystemSettings]);
 
   useEffect(() => {
-    if (signedIn && tab === 'settings') void loadSystemSettings();
-  }, [signedIn, tab, loadSystemSettings]);
+    if (hasPortalAccess && tab === 'settings') void loadSystemSettings();
+  }, [hasPortalAccess, tab, loadSystemSettings]);
 
   const loadRevenueData = useCallback(async () => {
     if (!supabase) return;
@@ -376,8 +377,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (signedIn && tab === 'revenue') void loadRevenueData();
-  }, [signedIn, tab, loadRevenueData]);
+    if (hasPortalAccess && tab === 'revenue') void loadRevenueData();
+  }, [hasPortalAccess, tab, loadRevenueData]);
 
   const loadFinancialData = useCallback(async () => {
     if (!supabase) return;
@@ -436,21 +437,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (signedIn && financeAccess && tab === 'payments') void loadPaymentCollection();
-  }, [signedIn, financeAccess, tab, loadPaymentCollection]);
+    if (hasPortalAccess && financeAccess && tab === 'payments') void loadPaymentCollection();
+  }, [hasPortalAccess, financeAccess, tab, loadPaymentCollection]);
 
   useEffect(() => {
-    if (signedIn && financeAccess && tab === 'finance') void loadFinancialData();
-  }, [signedIn, financeAccess, tab, loadFinancialData]);
+    if (hasPortalAccess && financeAccess && tab === 'finance') void loadFinancialData();
+  }, [hasPortalAccess, financeAccess, tab, loadFinancialData]);
 
   useEffect(() => {
-    if (signedIn && financeAccess && tab === 'finance' && selectedFinancialAccount) {
+    if (hasPortalAccess && financeAccess && tab === 'finance' && selectedFinancialAccount) {
       void loadFinancialAccountDetail(selectedFinancialAccount);
     } else {
       setFinancialStatement([]);
       setFinancialEntityOrders([]);
     }
-  }, [signedIn, financeAccess, tab, selectedFinancialAccount, loadFinancialAccountDetail]);
+  }, [hasPortalAccess, financeAccess, tab, selectedFinancialAccount, loadFinancialAccountDetail]);
 
   async function recordOrderCashCollection(order: PaymentCollectionOrder) {
     if (!supabase) return;
@@ -728,10 +729,23 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase || !signedIn) {
-      setFinanceAccess(false); setOperationsAccess(false); setRestaurantAccess(false); setCustomerAccess(false); setSupportAccess(false); setNotificationAccess(false); setSupportOnly(false); setTab('drivers'); setAccessReady(true); return;
+      setHasPortalAccess(false);
+      setFinanceAccess(false); setOperationsAccess(false); setRestaurantAccess(false); setCustomerAccess(false);
+      setSupportAccess(false); setNotificationAccess(false); setSupportOnly(false); setTab('drivers'); setAccessReady(true);
+      return;
     }
     setAccessReady(false);
+    setHasPortalAccess(false);
     let active = true;
+    const denyAccess = async () => {
+      if (!active) return;
+      setHasPortalAccess(false);
+      setFinanceAccess(false); setOperationsAccess(false); setRestaurantAccess(false); setCustomerAccess(false);
+      setSupportAccess(false); setNotificationAccess(false); setSupportOnly(false); setTab('drivers');
+      setMessage('هذا الحساب لا يملك صلاحية الدخول إلى بوابة MenuGo الإدارية.');
+      await supabase!.auth.signOut();
+      if (active) setAccessReady(true);
+    };
     const checkAccess = async () => {
       const [owner, admin, accountant, operations, support] = await Promise.all([
         supabase!.rpc('has_role', { role_code: 'owner' }),
@@ -741,11 +755,21 @@ export default function App() {
         supabase!.rpc('has_role', { role_code: 'support' }),
       ]);
       if (!active) return;
-      const isOwnerOrAdmin = Boolean(owner.data || admin.data);
-      const financeAllowed = Boolean(isOwnerOrAdmin || accountant.data);
-      const operationsAllowed = Boolean(isOwnerOrAdmin || operations.data);
-      const supportAllowed = Boolean(isOwnerOrAdmin || operations.data || support.data);
-      const onlySupport = Boolean(support.data && !isOwnerOrAdmin && !operations.data && !accountant.data);
+      // Fail closed: an RPC error must never be interpreted as a successful role check.
+      if ([owner, admin, accountant, operations, support].some(result => result.error)) {
+        await denyAccess();
+        return;
+      }
+      const isOwnerOrAdmin = owner.data === true || admin.data === true;
+      const hasRecognizedRole = isOwnerOrAdmin || accountant.data === true || operations.data === true || support.data === true;
+      if (!hasRecognizedRole) {
+        await denyAccess();
+        return;
+      }
+      const financeAllowed = Boolean(isOwnerOrAdmin || accountant.data === true);
+      const operationsAllowed = Boolean(isOwnerOrAdmin || operations.data === true);
+      const supportAllowed = Boolean(isOwnerOrAdmin || operations.data === true || support.data === true);
+      const onlySupport = Boolean(support.data === true && !isOwnerOrAdmin && operations.data !== true && accountant.data !== true);
       setRestaurantAccess(isOwnerOrAdmin);
       setCustomerAccess(isOwnerOrAdmin);
       setFinanceAccess(financeAllowed);
@@ -754,16 +778,15 @@ export default function App() {
       setNotificationAccess(isOwnerOrAdmin);
       setSupportOnly(onlySupport);
       setTab(onlySupport ? 'support' : financeAllowed ? 'dashboard' : operationsAllowed ? 'operations' : 'drivers');
+      setHasPortalAccess(true);
       setAccessReady(true);
     };
-    void checkAccess().catch(() => {
-      if (active) { setFinanceAccess(false); setOperationsAccess(false); setRestaurantAccess(false); setCustomerAccess(false); setSupportAccess(false); setNotificationAccess(false); setSupportOnly(false); setTab('drivers'); setAccessReady(true); }
-    });
+    void checkAccess().catch(() => { void denyAccess(); });
     return () => { active = false; };
   }, [signedIn]);
 
   useEffect(() => {
-    if (!supabase || !signedIn) { setStaffNotifications([]); return; }
+    if (!supabase || !hasPortalAccess) { setStaffNotifications([]); return; }
     let active = true;
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
     const connect = async () => {
@@ -784,7 +807,7 @@ export default function App() {
     };
     void connect();
     return () => { active = false; if (channel) void supabase!.removeChannel(channel); };
-  }, [signedIn]);
+  }, [hasPortalAccess]);
 
   async function markStaffNotificationRead(id: string) {
     if (!supabase) return;
@@ -795,12 +818,11 @@ export default function App() {
     if (!error) setStaffNotifications(rows=>rows.map(row=>row.id===id?{...row,read_at:new Date().toISOString()}:row));
   }
 
-  useEffect(() => { if (signedIn && accessReady && !supportOnly) void loadAll(); }, [signedIn, accessReady, supportOnly, loadAll]);
+  useEffect(() => { if (hasPortalAccess && accessReady && !supportOnly) void loadAll(); }, [hasPortalAccess, accessReady, supportOnly, loadAll]);
 
   async function signInAdminWithPassword(identifier: 'phone' | 'email') {
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     if (password.length < 8) return setMessage('أدخل كلمة المرور الصحيحة.');
-    if (identifier === 'email' && email.trim().toLowerCase() !== 'imis13syou@gmail.com') return setMessage('هذا البريد غير مصرح له بالدخول إلى لوحة المدير.');
     if (identifier === 'phone' && !/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('أدخل رقم الهاتف بالصيغة الدولية.');
     setBusy(true); setMessage('');
     const { error } = identifier === 'email'
@@ -964,21 +986,21 @@ export default function App() {
   if (signedIn && !accessReady) return <main className="shell"><p>جارٍ التحقق من صلاحيات الحساب...</p></main>;
 
   return <main className="shell" dir="rtl">
-    <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong><span className="session-tag">الجلسة 38</span></header>
-    {signedIn && staffNotifications.length > 0 && <section className="staff-notifications">
+    <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong></header>
+    {hasPortalAccess && staffNotifications.length > 0 && <section className="staff-notifications">
       <h2>تنبيهات العمليات</h2>
       {staffNotifications.slice(0,6).map(item=><article key={item.id}>
-        <div><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY')}</small></div>
+        <div><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>
         {!item.read_at && <button className="secondary" onClick={()=>void markStaffNotificationRead(item.id)}>مقروء</button>}
       </article>)}
     </section>}
-    {!signedIn ? <section className="hero">
+    {!hasPortalAccess ? <section className="hero">
       <p className="eyebrow">بوابة الإدارة والعمليات</p><h1>إدارة السائقين بأمان</h1>
       <p>لا يتم إنشاء صلاحية إدارية من صفحة الدخول؛ تُمنح الأدوار من داخل النظام بواسطة المالك.</p>
       <div className="auth-card"><h2>دخول المدير — رابط خاص</h2>
-        <label>البريد الإلكتروني المعتمد</label><input dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="imis13syou@gmail.com" autoComplete="username" />
-        <label>رقم هاتف المدير (للدخول البديل)</label><input dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+963..." autoComplete="tel" />
-        <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="كلمة المرور" autoComplete="current-password" />
+        <label>البريد الإلكتروني</label><input dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" />
+        <label>رقم الهاتف</label><input dir="ltr" value={phone} onChange={e => setPhone(normalizeDigits(e.target.value))} autoComplete="off" />
+        <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
         <button disabled={busy} onClick={() => void signInAdminWithPassword('email')}>الدخول بالبريد وكلمة المرور</button>
         <button className="secondary" disabled={busy} onClick={() => void signInAdminWithPassword('phone')}>الدخول بالهاتف وكلمة المرور</button>
         <button className="secondary" disabled={busy} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
@@ -986,7 +1008,7 @@ export default function App() {
       </div>
     </section> : <section className="operations">
       <div className="operations-heading">
-        <div><p className="eyebrow">لوحة الإدارة — الجلسة 37</p><h1>إدارة الشركة والعمليات</h1>
+        <div><p className="eyebrow">لوحة الإدارة</p><h1>إدارة الشركة والعمليات</h1>
           <p>إدارة الشركة ومركز العمليات والطلبات والسائقين والإيرادات والمستحقات.</p></div>
         <div className="toolbar">{!supportOnly && <button onClick={() => void loadAll()} disabled={loading}>{loading ? 'جارٍ التحديث...' : 'تحديث البيانات'}</button>}<button className="secondary" onClick={signOut}>تسجيل الخروج</button></div>
       </div>
@@ -1028,7 +1050,7 @@ export default function App() {
         <div className="section-heading">
           <div><p className="eyebrow">المراقبة والتدخل المباشر</p><h2>مركز العمليات</h2>
             <p className="muted">متابعة موحدة للطلبات والسائقين عبر المنصة وواتساب والهاتف والدليفري المباشر. يتحدث المركز تلقائياً كل 15 ثانية.</p>
-            {operationsSnapshot?.generated_at && <small className="muted">آخر تحديث: {new Date(operationsSnapshot.generated_at).toLocaleString('ar-SY')}</small>}
+            {operationsSnapshot?.generated_at && <small className="muted">آخر تحديث: {new Date(operationsSnapshot.generated_at).toLocaleString('ar-SY-u-nu-latn')}</small>}
           </div>
           <button className="secondary" disabled={operationsLoading} onClick={() => void loadOperationsCenter()}>{operationsLoading ? 'جارٍ التحديث...' : 'تحديث المركز'}</button>
         </div>
@@ -1049,7 +1071,7 @@ export default function App() {
             {(operationsSnapshot?.drivers ?? []).map(driver => <article key={driver.driver_id}>
               <div><strong>{driver.driver_name || 'سائق'}</strong><small>{driver.active_order_number ? `الطلب #${driver.active_order_number}` : 'لا توجد مهمة فعالة'}</small></div>
               <span className={`pill ${driver.availability_status === 'available' ? 'active' : ''}`}>{availabilityLabel[driver.availability_status] ?? driver.availability_status}</span>
-              <small>{driver.location_fresh ? `موقع حديث · ${new Date(driver.location_received_at!).toLocaleTimeString('ar-SY')}` : 'لا يوجد موقع حديث'}</small>
+              <small>{driver.location_fresh ? `موقع حديث · ${new Date(driver.location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn')}` : 'لا يوجد موقع حديث'}</small>
               {driver.driver_phone && <a href={`tel:${driver.driver_phone}`}>{driver.driver_phone}</a>}
             </article>)}
             {!(operationsSnapshot?.drivers.length) && <p className="empty-state">لا توجد حسابات سائقين معتمدة ونشطة حالياً.</p>}
@@ -1082,7 +1104,7 @@ export default function App() {
               return <article className={`ops-order-card ${order.attention_reason ? 'ops-order-attention' : ''}`} key={order.order_id}>
                 <div className="ops-order-title">
                   <div><strong>طلب #{order.order_number}</strong><span className="pill">{operationChannelLabel[order.order_channel] ?? order.order_channel}</span><span className="pill">{order.fulfillment_type === 'pickup' ? 'استلام ذاتي' : 'توصيل'}</span></div>
-                  <div><strong>{operationStatusLabel[order.status] ?? order.status}</strong><small>{new Date(order.created_at).toLocaleString('ar-SY')}</small></div>
+                  <div><strong>{operationStatusLabel[order.status] ?? order.status}</strong><small>{new Date(order.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>
                 </div>
                 {order.attention_reason && <p className="ops-attention-reason">{order.attention_reason}</p>}
                 <div className="ops-order-facts">
@@ -1100,7 +1122,7 @@ export default function App() {
                   {order.driver_notes && <p><strong>ملاحظة السائق:</strong> {order.driver_notes}</p>}
                 </div>
                 {order.dispatch_last_error && <p className="ops-error-note">تعثر الإسناد التلقائي: {order.dispatch_last_error} · المحاولات: {order.dispatch_attempt_count ?? 0}</p>}
-                {order.driver_location_fresh && <p className="ops-location-note">موقع السائق محدث: {new Date(order.driver_location_received_at!).toLocaleTimeString('ar-SY')}</p>}
+                {order.driver_location_fresh && <p className="ops-location-note">موقع السائق محدث: {new Date(order.driver_location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn')}</p>}
 
                 {canAssign && <section className="ops-assignment-box">
                   <strong>{order.assignment_id ? 'إعادة إسناد الطلب' : 'تعيين سائق للطلب'}</strong>
@@ -1132,7 +1154,7 @@ export default function App() {
                   {!order.history?.length ? <p className="muted">لا توجد تغييرات إسناد أو تدخلات مسجلة لهذا الطلب بعد.</p> : <div className="ops-history-list">
                     {order.history.map((event, index) => <article key={`${event.event_type}-${event.created_at}-${index}`}>
                       <strong>{operationEventLabel[event.event_type] ?? event.event_type}</strong>
-                      <small>{new Date(event.created_at).toLocaleString('ar-SY')} · بواسطة: {event.actor_name || (event.source === 'automatic_dispatch' ? 'النظام الآلي' : 'غير متاح')}</small>
+                      <small>{new Date(event.created_at).toLocaleString('ar-SY-u-nu-latn')} · بواسطة: {event.actor_name || (event.source === 'automatic_dispatch' ? 'النظام الآلي' : 'غير متاح')}</small>
                       {event.driver_name && <small>السائق: {event.driver_name}</small>}
                       {event.assignment_status && <small>حالة الإسناد: {operationAssignmentLabel[event.assignment_status] ?? event.assignment_status}</small>}
                       {event.reason && <p>{event.reason}</p>}
@@ -1148,7 +1170,7 @@ export default function App() {
         <div className="detail-heading dashboard-heading">
           <div><p className="eyebrow">نظرة عامة على الشركة</p><h2>لوحة الإدارة الرئيسية</h2>
             <p>مؤشرات اليوم حسب توقيت دمشق، مع أرصدة المستحقات الحالية.</p>
-            {dashboardSummary && <small className="muted">تاريخ التقرير: {dashboardSummary.report_date} · آخر تحديث: {new Date(dashboardSummary.generated_at).toLocaleString('ar-SY', { timeZone: dashboardSummary.timezone_name })}</small>}
+            {dashboardSummary && <small className="muted">تاريخ التقرير: {dashboardSummary.report_date} · آخر تحديث: {new Date(dashboardSummary.generated_at).toLocaleString('ar-SY-u-nu-latn', { timeZone: dashboardSummary.timezone_name })}</small>}
           </div>
           <button className="secondary" disabled={dashboardLoading} onClick={() => void loadDashboardData()}>{dashboardLoading ? 'جارٍ التحديث...' : 'تحديث المؤشرات'}</button>
         </div>
@@ -1156,18 +1178,18 @@ export default function App() {
           <section className="dashboard-section">
             <h3>الطلبات والعمليات اليوم</h3>
             <div className="dashboard-metric-grid">
-              <article><small>عدد الطلبات اليوم</small><strong>{Number(dashboardSummary.today_orders).toLocaleString('ar-SY')}</strong></article>
-              <article><small>الطلبات النشطة</small><strong>{Number(dashboardSummary.active_orders).toLocaleString('ar-SY')}</strong></article>
-              <article className={Number(dashboardSummary.delayed_orders) > 0 ? 'dashboard-warning' : ''}><small>الطلبات المتأخرة في التحضير</small><strong>{Number(dashboardSummary.delayed_orders).toLocaleString('ar-SY')}</strong><em>بعد زمن التحضير + 10 دقائق</em></article>
-              <article><small>الطلبات الملغاة اليوم</small><strong>{Number(dashboardSummary.cancelled_orders).toLocaleString('ar-SY')}</strong></article>
+              <article><small>عدد الطلبات اليوم</small><strong>{Number(dashboardSummary.today_orders).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+              <article><small>الطلبات النشطة</small><strong>{Number(dashboardSummary.active_orders).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+              <article className={Number(dashboardSummary.delayed_orders) > 0 ? 'dashboard-warning' : ''}><small>الطلبات المتأخرة في التحضير</small><strong>{Number(dashboardSummary.delayed_orders).toLocaleString('ar-SY-u-nu-latn')}</strong><em>بعد زمن التحضير + 10 دقائق</em></article>
+              <article><small>الطلبات الملغاة اليوم</small><strong>{Number(dashboardSummary.cancelled_orders).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
             </div>
           </section>
           <section className="dashboard-section">
             <h3>السائقون والمطاعم</h3>
             <div className="dashboard-metric-grid">
-              <article><small>السائقون المتاحون</small><strong>{Number(dashboardSummary.available_drivers).toLocaleString('ar-SY')}</strong></article>
-              <article><small>السائقون المشغولون</small><strong>{Number(dashboardSummary.busy_drivers).toLocaleString('ar-SY')}</strong></article>
-              <article><small>المطاعم النشطة</small><strong>{Number(dashboardSummary.active_restaurants).toLocaleString('ar-SY')}</strong></article>
+              <article><small>السائقون المتاحون</small><strong>{Number(dashboardSummary.available_drivers).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+              <article><small>السائقون المشغولون</small><strong>{Number(dashboardSummary.busy_drivers).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+              <article><small>المطاعم النشطة</small><strong>{Number(dashboardSummary.active_restaurants).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
             </div>
           </section>
           <section className="dashboard-section">
@@ -1190,7 +1212,7 @@ export default function App() {
           <section className="dashboard-section">
             <div className="section-heading"><h3>الطلبات حسب نوع الخدمة</h3><span className="pill">طلبات اليوم</span></div>
             {!dashboardSummary.service_breakdown?.length ? <p className="empty">لا توجد طلبات خلال اليوم حتى الآن.</p> : <div className="table-wrap"><table className="revenue-table dashboard-services-table"><thead><tr><th>قناة الطلب</th><th>طريقة الاستلام</th><th>عدد الطلبات</th></tr></thead><tbody>
-              {dashboardSummary.service_breakdown.map((row, index) => <tr key={`${row.order_channel}-${row.fulfillment_type}-${index}`}><td>{({platform:'الطلب الإلكتروني',whatsapp:'واتساب',phone:'الهاتف',direct:'الدليفري المباشر'} as Record<string,string>)[row.order_channel] ?? row.order_channel}</td><td>{row.fulfillment_type === 'pickup' ? 'استلام ذاتي' : 'مع التوصيل'}</td><td>{Number(row.orders_count).toLocaleString('ar-SY')}</td></tr>)}
+              {dashboardSummary.service_breakdown.map((row, index) => <tr key={`${row.order_channel}-${row.fulfillment_type}-${index}`}><td>{({platform:'الطلب الإلكتروني',whatsapp:'واتساب',phone:'الهاتف',direct:'الدليفري المباشر'} as Record<string,string>)[row.order_channel] ?? row.order_channel}</td><td>{row.fulfillment_type === 'pickup' ? 'استلام ذاتي' : 'مع التوصيل'}</td><td>{Number(row.orders_count).toLocaleString('ar-SY-u-nu-latn')}</td></tr>)}
             </tbody></table></div>}
           </section>
           <p className="dashboard-footnote">تُحتسب إيرادات اليوم من الطلبات التي سُجلت «تم التسليم» اليوم فقط. مؤشر التأخير الحالي يقيس تجاوز وقت التحضير المحدد للمطعم بعشر دقائق، ولا يقيس تأخر الطريق لعدم وجود موعد وصول متوقع محفوظ في النظام. العملة المعتمدة: الليرة السورية حصراً.</p>
@@ -1229,7 +1251,7 @@ export default function App() {
                   <option value="">إزالة منطقة الخدمة</option>{zones.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
                 </select>
               </div>
-              <div><small>تاريخ التسجيل</small><strong>{new Date(selected.created_at).toLocaleDateString('ar-SY')}</strong></div>
+              <div><small>تاريخ التسجيل</small><strong>{new Date(selected.created_at).toLocaleDateString('ar-SY-u-nu-latn')}</strong></div>
             </div>
             {selected.termination_reason && <p className="warning-note">سبب الفصل السابق: {selected.termination_reason}</p>}
             {selected.suspension_reason && <p className="warning-note">سبب الإيقاف: {selected.suspension_reason}</p>}
@@ -1248,14 +1270,14 @@ export default function App() {
               </div>)}
             <h3>سجل الطلبات والتوصيلات</h3>
             {assignments.length === 0 ? <p className="muted">لا توجد مهام مسجلة.</p> : assignments.map(job =>
-              <div className="record" key={job.id}><strong>طلب #{job.orders?.order_number ?? '—'}</strong><small>{job.orders?.restaurants?.name ?? 'مطعم غير محدد'} · {job.orders?.status ?? '—'} · حالة الإسناد: {job.status}</small><small>{new Date(job.created_at).toLocaleString('ar-SY')}</small></div>)}
+              <div className="record" key={job.id}><strong>طلب #{job.orders?.order_number ?? '—'}</strong><small>{job.orders?.restaurants?.name ?? 'مطعم غير محدد'} · {job.orders?.status ?? '—'} · حالة الإسناد: {job.status}</small><small>{new Date(job.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>)}
             <h3>تقييمات السائق</h3>
-            {ratings.length === 0 ? <p className="muted">لا توجد تقييمات مسجلة لهذا السائق.</p> : ratings.map(item => <div className="record" key={item.id}><strong>{'★'.repeat(item.rating)}{'☆'.repeat(5-item.rating)} · طلب #{item.order_id.slice(0,8)}</strong>{item.comment && <small>{item.comment}</small>}<small>{new Date(item.created_at).toLocaleString('ar-SY')}</small></div>)}
+            {ratings.length === 0 ? <p className="muted">لا توجد تقييمات مسجلة لهذا السائق.</p> : ratings.map(item => <div className="record" key={item.id}><strong>{'★'.repeat(item.rating)}{'☆'.repeat(5-item.rating)} · طلب #{item.order_id.slice(0,8)}</strong>{item.comment && <small>{item.comment}</small>}<small>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>)}
             <h3>الشكاوى المرتبطة بالسائق</h3>
-            {tickets.length === 0 ? <p className="muted">لا توجد شكاوى مرتبطة مباشرة بهذا السائق.</p> : tickets.map(item => <div className="record" key={item.id}><strong>{item.subject}</strong><small>{item.description}</small><small>الحالة: {item.status} · {new Date(item.created_at).toLocaleString('ar-SY')}</small></div>)}
+            {tickets.length === 0 ? <p className="muted">لا توجد شكاوى مرتبطة مباشرة بهذا السائق.</p> : tickets.map(item => <div className="record" key={item.id}><strong>{item.subject}</strong><small>{item.description}</small><small>الحالة: {item.status} · {new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>)}
             <h3>السجل الإداري التاريخي</h3>
             {history.length === 0 ? <p className="muted">لا توجد إجراءات تاريخية مسجلة بعد.</p> : history.map(event =>
-              <div className="record" key={event.id}><strong>{actionLabel[event.action] ?? event.action}</strong><small>{event.previous_status ?? '—'} ← {event.new_status ?? '—'} · {new Date(event.created_at).toLocaleString('ar-SY')}</small>{event.reason && <small>السبب: {event.reason}</small>}<small>منفذ الإجراء: {event.actor_user_id ?? 'غير متاح'}</small></div>)}
+              <div className="record" key={event.id}><strong>{actionLabel[event.action] ?? event.action}</strong><small>{event.previous_status ?? '—'} ← {event.new_status ?? '—'} · {new Date(event.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>{event.reason && <small>السبب: {event.reason}</small>}<small>منفذ الإجراء: {event.actor_user_id ?? 'غير متاح'}</small></div>)}
           </>}
         </div>
       </div>}
@@ -1264,7 +1286,7 @@ export default function App() {
         <h2>طلبات انضمام السائقين</h2>
         {applications.length === 0 ? <div className="empty">لا توجد طلبات جديدة بانتظار المراجعة.</div> : applications.map(item =>
           <article className="application-card" key={item.id}>
-            <div><strong>{item.full_name}</strong><p>{item.phone} · {item.city}</p><small>تاريخ التقديم: {new Date(item.created_at).toLocaleString('ar-SY')}</small>
+            <div><strong>{item.full_name}</strong><p>{item.phone} · {item.city}</p><small>تاريخ التقديم: {new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
               {item.experience_notes && <p>الخبرة: {item.experience_notes}</p>}</div>
             <div className="compact-actions"><button onClick={() => void reviewApplication(item, 'approved')}>قبول واعتماد</button><button className="danger" onClick={() => void reviewApplication(item, 'rejected')}>رفض</button><button className="secondary" onClick={() => void reviewApplication(item, 'under_review')}>قيد المراجعة</button></div>
           </article>)}
@@ -1297,7 +1319,7 @@ export default function App() {
             return <article className="tracking-driver" key={item.assignment_id}>
               <strong>{item.driver_name || 'سائق'}</strong><span>الطلب #{item.order_number}</span>
               <span>{fresh ? 'موقع حديث' : 'تعذر تحديث الموقع'}</span>
-              <small>{new Date(item.received_at).toLocaleString('ar-SY')}</small>
+              <small>{new Date(item.received_at).toLocaleString('ar-SY-u-nu-latn')}</small>
               {item.phone && <a href={`tel:${item.phone}`}>{item.phone}</a>}
             </article>;
           })}
@@ -1312,9 +1334,9 @@ export default function App() {
             <div><strong>طلب #{order.order_number} · {order.restaurants?.name || 'مطعم غير محدد'}</strong>
               <p>طريقة الاستلام: {order.fulfillment_type === 'delivery' ? 'توصيل' : 'استلام ذاتي'}</p>
               <p>حالة الطلب: {order.status} · حالة واتساب: {order.whatsapp_status || 'غير محددة'}</p>
-              <small>التسجيل: {new Date(order.created_at).toLocaleString('ar-SY')}</small>
-              {order.whatsapp_opened_at && <small>فتح واتساب: {new Date(order.whatsapp_opened_at).toLocaleString('ar-SY')}</small>}
-              {order.whatsapp_response_at && <small>رد المطعم: {new Date(order.whatsapp_response_at).toLocaleString('ar-SY')}</small>}
+              <small>التسجيل: {new Date(order.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
+              {order.whatsapp_opened_at && <small>فتح واتساب: {new Date(order.whatsapp_opened_at).toLocaleString('ar-SY-u-nu-latn')}</small>}
+              {order.whatsapp_response_at && <small>رد المطعم: {new Date(order.whatsapp_response_at).toLocaleString('ar-SY-u-nu-latn')}</small>}
                {order.general_order_notes && <p>ملاحظة عامة: {order.general_order_notes}</p>}
             </div>
           </article>)}
@@ -1335,7 +1357,7 @@ export default function App() {
               <p>السعر المتوقع: {formatSyp(Number(detail?.expected_restaurant_amount_syp ?? 0))} · السعر المؤكد: {detail?.quoted_restaurant_amount_syp == null ? 'بانتظار عرض السعر' : formatSyp(Number(detail.quoted_restaurant_amount_syp))}</p>
               <p>توفر المطعم: {detail?.restaurant_availability || 'غير محدد'} · موافقة العميل: {detail?.approval_status || 'غير متاحة'} · إسناد السائق: {order.delivery_assignments?.[0]?.status || 'بانتظار الإسناد'}</p>
               <p>المجموع: {formatSyp(Number(order.total_minor))} (يشمل التوصيل والخدمة)</p>
-              <small>{new Date(order.created_at).toLocaleString('ar-SY')}</small>
+              <small>{new Date(order.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
             </div>
           </article>;
         })}
@@ -1356,7 +1378,7 @@ export default function App() {
             <p>حالة الطلب: {order.status} · حالة السائق: {order.delivery_assignments?.[0]?.status || 'بانتظار الإسناد'}</p>
             <p>الشراء: {detail?.purchase_required ? `${detail.purchase_status} · موافقة العميل: ${detail.purchase_approval_status} · القيمة: ${detail.purchase_amount_syp == null ? 'لم تحدد' : formatSyp(Number(detail.purchase_amount_syp))}` : 'لا يتطلب شراء'}</p>
             <p>أجرة التوصيل: {formatSyp(Number(order.delivery_fee_minor))} · رسوم الخدمة: {formatSyp(Number(order.service_fee_minor))} · الإجمالي: {formatSyp(Number(order.total_minor))}</p>
-            <small>{new Date(order.created_at).toLocaleString('ar-SY')}</small>
+            <small>{new Date(order.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
           </article>;
         })}
         <button className="secondary" onClick={() => void loadDirectOrders()}>تحديث الطلبات المباشرة</button>
@@ -1374,7 +1396,7 @@ export default function App() {
               if (!setting) return null;
               return <article className="settings-row" key={key}>
                 <div className="settings-copy"><strong>{systemSettingLabels[key].title}</strong><p>{systemSettingLabels[key].description}</p>
-                  <small>آخر تحديث: {new Date(setting.updated_at).toLocaleString('ar-SY')}</small>
+                  <small>آخر تحديث: {new Date(setting.updated_at).toLocaleString('ar-SY-u-nu-latn')}</small>
                 </div>
                 <div className="compact-actions"><span className={`pill ${setting.enabled ? 'active' : ''}`}>{setting.enabled ? 'مفعّلة' : 'متوقفة'}</span>
                   <button disabled={busy} className={setting.enabled ? 'secondary' : ''} onClick={() => void changeSystemSetting(key, !setting.enabled)}>{setting.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>
@@ -1387,7 +1409,7 @@ export default function App() {
             {systemSettings.audit.map(entry => <article key={entry.id}>
               <strong>{systemSettingLabels[entry.setting_key]?.title ?? entry.setting_key}</strong>
               <span>{entry.old_enabled ? 'مفعّلة' : 'متوقفة'} ← {entry.new_enabled ? 'مفعّلة' : 'متوقفة'}</span>
-              <small>بواسطة: {entry.actor_name || 'حساب غير متاح'} · {new Date(entry.changed_at).toLocaleString('ar-SY')}</small>
+              <small>بواسطة: {entry.actor_name || 'حساب غير متاح'} · {new Date(entry.changed_at).toLocaleString('ar-SY-u-nu-latn')}</small>
             </article>)}
           </div>}
           <div className="notice"><strong>تنبيه تكامل SMS:</strong> هذا المفتاح يحفظ سياسة التحقق ويسجل تغييرها. إرسال SMS والتحقق من الرمز يعتمدان على إعداد مزود الهاتف في Supabase Auth. لا تعتبر الرسائل جاهزة للإنتاج قبل ضبط المزود ومفاتيحه واختبار الرمز الصحيح والخاطئ والمنتهي وحدود المحاولات وإعادة الإرسال. لا يوجد مزود خارجي أو مفتاح إنتاجي مرفق في هذه النسخة.</div>
@@ -1423,7 +1445,7 @@ export default function App() {
             {!revenueSummary.length && <tr><td colSpan={8}>لا توجد طلبات مسلّمة ضمن البيانات المتاحة.</td></tr>}
           </tbody></table></div>
           <h3>سجل تغييرات إعدادات الإيرادات</h3>
-          {!revenueSettings.audit.length ? <p className="empty">لا توجد تغييرات مسجلة بعد.</p> : <div className="settings-audit">{revenueSettings.audit.map(entry=><article key={entry.id}><strong>تحديث إعدادات مصادر الدخل</strong><span>العمولة: {Number(entry.old_settings.default_restaurant_commission_basis_points ?? 0)/100}% ← {Number(entry.new_settings.default_restaurant_commission_basis_points ?? 0)/100}%</span><small>بواسطة: {entry.actor_name || 'حساب غير متاح'} · {new Date(entry.changed_at).toLocaleString('ar-SY')}</small></article>)}</div>}
+          {!revenueSettings.audit.length ? <p className="empty">لا توجد تغييرات مسجلة بعد.</p> : <div className="settings-audit">{revenueSettings.audit.map(entry=><article key={entry.id}><strong>تحديث إعدادات مصادر الدخل</strong><span>العمولة: {Number(entry.old_settings.default_restaurant_commission_basis_points ?? 0)/100}% ← {Number(entry.new_settings.default_restaurant_commission_basis_points ?? 0)/100}%</span><small>بواسطة: {entry.actor_name || 'حساب غير متاح'} · {new Date(entry.changed_at).toLocaleString('ar-SY-u-nu-latn')}</small></article>)}</div>}
         </>}
       </div>}
 
@@ -1434,7 +1456,7 @@ export default function App() {
         </div>
         <div className="notice"><strong>طريقة العمل:</strong> رحّل الطلب المسلّم مرة واحدة، ثم سجّل التحصيل والتسليمات والدفعات الفعلية. دفعة الشركة للمطعم مستقلة عن تحويل المطعم عمولته للشركة، والأرصدة تُحسب من القيود ولا تُعدّل يدوياً.</div>
         {financialTotals && <div className="finance-total-grid">
-          <article><small>طلبات رُحّلت مالياً</small><strong>{Number(financialTotals.posted_orders).toLocaleString('ar-SY')}</strong></article>
+          <article><small>طلبات رُحّلت مالياً</small><strong>{Number(financialTotals.posted_orders).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
           <article><small>عمولات الشركة المسجلة</small><strong>{formatSyp(Number(financialTotals.platform_commission_syp))}</strong></article>
           <article><small>مستحقات المطاعم القائمة</small><strong>{formatSyp(Number(financialTotals.restaurant_payable_syp))}</strong></article>
           <article><small>عمولات مستحقة للشركة من المطاعم</small><strong>{formatSyp(Number(financialTotals.restaurant_commission_due_syp))}</strong></article>
@@ -1449,7 +1471,7 @@ export default function App() {
               const draft = financialOrderDrafts[order.order_id] ?? { driver_earning: '0', cash_collected: '0', note: '' };
               const cannotRecordDriverAmounts = order.fulfillment_type === 'pickup' || !order.driver_id;
               return <tr key={order.order_id}>
-                <td><strong>#{order.order_number}</strong><small>{new Date(order.delivered_at ?? '').toLocaleString('ar-SY')}</small></td>
+                <td><strong>#{order.order_number}</strong><small>{new Date(order.delivered_at ?? '').toLocaleString('ar-SY-u-nu-latn')}</small></td>
                 <td>{order.restaurant_name ?? 'دليفري مباشر'}<small>{({platform:'المنصة',whatsapp:'واتساب',phone:'الهاتف',direct:'دليفري مباشر'} as Record<string,string>)[order.order_channel] ?? order.order_channel} · {order.fulfillment_type === 'pickup' ? 'استلام ذاتي' : 'توصيل'}</small></td>
                 <td>{order.driver_name ?? (order.fulfillment_type === 'pickup' ? 'لا يحتاج سائقاً' : 'لا يوجد سائق مرتبط')}</td>
                 <td><strong>{formatSyp(Number(order.total_syp))}</strong></td>
@@ -1484,12 +1506,12 @@ export default function App() {
                 <div><small>النقد الذي يجب تسليمه للشركة</small><strong>{formatSyp(Number(selectedFinancialAccount.cash_due_to_company_syp))}</strong></div>
                 <div><small>مستحق السائق من الشركة</small><strong>{formatSyp(Number(selectedFinancialAccount.earnings_due_to_driver_syp))}</strong></div>
                 <div><small>صافي الفرق (نقد السائق − مستحقه)</small><strong>{formatSyp(Number(selectedFinancialAccount.net_balance_syp))}</strong></div>
-                <div><small>آخر حركة مالية</small><strong>{selectedFinancialAccount.last_entry_at ? new Date(selectedFinancialAccount.last_entry_at).toLocaleString('ar-SY') : 'لا توجد حركات'}</strong></div>
+                <div><small>آخر حركة مالية</small><strong>{selectedFinancialAccount.last_entry_at ? new Date(selectedFinancialAccount.last_entry_at).toLocaleString('ar-SY-u-nu-latn') : 'لا توجد حركات'}</strong></div>
               </div> : <div className="facts finance-facts">
                 <div><small>المبلغ المستحق للمطعم من الشركة</small><strong>{formatSyp(Number(selectedFinancialAccount.payable_to_restaurant_syp))}</strong></div>
                 <div><small>عمولة مستحقة للشركة من المطعم</small><strong>{formatSyp(Number(selectedFinancialAccount.commission_due_from_restaurant_syp))}</strong></div>
                 <div><small>الصافي التقريبي (مستحق المطعم − عمولة الشركة)</small><strong>{formatSyp(Number(selectedFinancialAccount.net_balance_syp))}</strong></div>
-                <div><small>آخر حركة مالية</small><strong>{selectedFinancialAccount.last_entry_at ? new Date(selectedFinancialAccount.last_entry_at).toLocaleString('ar-SY') : 'لا توجد حركات'}</strong></div>
+                <div><small>آخر حركة مالية</small><strong>{selectedFinancialAccount.last_entry_at ? new Date(selectedFinancialAccount.last_entry_at).toLocaleString('ar-SY-u-nu-latn') : 'لا توجد حركات'}</strong></div>
               </div>}
 
               <h3>تسجيل حركة مالية / تسوية</h3>
@@ -1528,7 +1550,7 @@ export default function App() {
 
               <h3>سجل الحركات والقيود</h3>
               {!financialStatement.length ? <p className="empty">لا توجد حركات مسجلة لهذا الحساب حتى الآن.</p> : <div className="table-wrap"><table className="revenue-table finance-statement-table"><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>الحساب</th><th>الطلب</th><th>المبلغ</th><th>أثر الحركة على الرصيد</th><th>الرصيد بعد الحركة</th><th>السبب / الملاحظة</th><th>المنفذ</th></tr></thead><tbody>
-                {financialStatement.map(entry=><tr key={entry.entry_id}><td>{new Date(entry.created_at).toLocaleString('ar-SY')}</td><td>{({order_cash_collected:'تحصيل نقدي من العميل',order_driver_earning:'استحقاق السائق',order_restaurant_payable:'مستحق مبيعات المطعم',order_restaurant_commission_due:'عمولة مستحقة من المطعم للشركة',order_platform_commission:'عمولة الشركة',cash_handover:'تسليم نقد للشركة',driver_paid_restaurant:'دفع السائق للمطعم',driver_payment:'دفع مستحق السائق',restaurant_payment:'دفع مستحق المطعم',restaurant_remittance:'تحويل عمولة المطعم للشركة',adjustment:'قيد تصحيح'} as Record<string,string>)[entry.entry_type] ?? entry.entry_type}</td><td>{({driver_cash_due:'نقد بعهدة السائق',driver_earnings_due:'مستحق السائق',restaurant_payable:'مستحق المطعم',restaurant_commission_due:'عمولة مستحقة من المطعم للشركة',platform_commission_earned:'عمولة الشركة'} as Record<string,string>)[entry.account_code] ?? entry.account_code}</td><td>{entry.order_number ? `#${entry.order_number}` : '—'}</td><td>{formatSyp(Number(entry.amount_syp))}</td><td className={entry.balance_delta_syp < 0 ? 'finance-negative' : 'finance-positive'}>{entry.balance_delta_syp > 0 ? '+' : ''}{formatSyp(Number(entry.balance_delta_syp))}</td><td>{formatSyp(Number(entry.running_balance_syp))}</td><td>{entry.note}{entry.reference ? <small>مرجع: {entry.reference}</small> : null}</td><td>{entry.actor_name ?? 'حساب غير متاح'}</td></tr>)}
+                {financialStatement.map(entry=><tr key={entry.entry_id}><td>{new Date(entry.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{({order_cash_collected:'تحصيل نقدي من العميل',order_driver_earning:'استحقاق السائق',order_restaurant_payable:'مستحق مبيعات المطعم',order_restaurant_commission_due:'عمولة مستحقة من المطعم للشركة',order_platform_commission:'عمولة الشركة',cash_handover:'تسليم نقد للشركة',driver_paid_restaurant:'دفع السائق للمطعم',driver_payment:'دفع مستحق السائق',restaurant_payment:'دفع مستحق المطعم',restaurant_remittance:'تحويل عمولة المطعم للشركة',adjustment:'قيد تصحيح'} as Record<string,string>)[entry.entry_type] ?? entry.entry_type}</td><td>{({driver_cash_due:'نقد بعهدة السائق',driver_earnings_due:'مستحق السائق',restaurant_payable:'مستحق المطعم',restaurant_commission_due:'عمولة مستحقة من المطعم للشركة',platform_commission_earned:'عمولة الشركة'} as Record<string,string>)[entry.account_code] ?? entry.account_code}</td><td>{entry.order_number ? `#${entry.order_number}` : '—'}</td><td>{formatSyp(Number(entry.amount_syp))}</td><td className={entry.balance_delta_syp < 0 ? 'finance-negative' : 'finance-positive'}>{entry.balance_delta_syp > 0 ? '+' : ''}{formatSyp(Number(entry.balance_delta_syp))}</td><td>{formatSyp(Number(entry.running_balance_syp))}</td><td>{entry.note}{entry.reference ? <small>مرجع: {entry.reference}</small> : null}</td><td>{entry.actor_name ?? 'حساب غير متاح'}</td></tr>)}
               </tbody></table></div>}
             </>}
           </section>
@@ -1542,10 +1564,10 @@ export default function App() {
         </div>
         <div className="notice"><strong>الدفع الحالي:</strong> الدفع النقدي عند الاستلام فقط. لا يوجد مزود دفع إلكتروني مفعّل حالياً. بنية ربط مزود مستقبلي محفوظة دون تشغيل الدفع الإلكتروني قبل التحقق من ملاءمة المزود ودعمه لليرة السورية وبلد التشغيل.</div>
         <div className="finance-total-grid">
-          <article><small>عدد الطلبات المسجلة</small><strong>{paymentOrders.length.toLocaleString('ar-SY')}</strong></article>
+          <article><small>عدد الطلبات المسجلة</small><strong>{paymentOrders.length.toLocaleString('ar-SY-u-nu-latn')}</strong></article>
           <article><small>إجمالي ما دفعه العملاء</small><strong>{formatSyp(paymentOrders.reduce((sum,row)=>sum+Number(row.amount_paid_syp),0))}</strong></article>
           <article><small>إجمالي المتبقي على العملاء</small><strong>{formatSyp(paymentOrders.reduce((sum,row)=>sum+Number(row.remaining_due_syp),0))}</strong></article>
-          <article><small>طلبات مدفوعة بالكامل</small><strong>{paymentOrders.filter(row=>row.collection_status==='paid').length.toLocaleString('ar-SY')}</strong></article>
+          <article><small>طلبات مدفوعة بالكامل</small><strong>{paymentOrders.filter(row=>row.collection_status==='paid').length.toLocaleString('ar-SY-u-nu-latn')}</strong></article>
         </div>
         <div className="payment-toolbar">
           <label>عرض الطلبات<select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value as 'all'|'outstanding'|'paid')}>
@@ -1562,14 +1584,14 @@ export default function App() {
               const isPickup = order.fulfillment_type === 'pickup';
               const statusLabel = order.collection_status === 'paid' ? 'مدفوع بالكامل' : order.collection_status === 'partial' ? 'مدفوع جزئياً' : 'غير مدفوع';
               return <tr key={order.order_id}>
-                <td><strong>#{order.order_number}</strong><small>{order.delivered_at ? new Date(order.delivered_at).toLocaleString('ar-SY') : '—'}</small></td>
+                <td><strong>#{order.order_number}</strong><small>{order.delivered_at ? new Date(order.delivered_at).toLocaleString('ar-SY-u-nu-latn') : '—'}</small></td>
                 <td>{order.customer_name || 'عميل'}<small>{order.customer_phone || 'لا يوجد رقم'}</small></td>
                 <td>{order.restaurant_name || 'دليفري مباشر'}<small>{isPickup ? 'استلام ذاتي' : 'توصيل'}</small></td>
                 <td>{isPickup ? 'المطعم' : (order.driver_name || 'لا يوجد سائق')}<small>{!isPickup ? (order.driver_phone || 'لا يوجد رقم') : 'تحصيل لدى المطعم'}</small></td>
                 <td>{formatSyp(Number(order.order_total_syp))}</td>
                 <td className="finance-positive">{formatSyp(Number(order.amount_paid_syp))}</td>
                 <td className={Number(order.remaining_due_syp)>0?'finance-negative':'finance-positive'}>{formatSyp(Number(order.remaining_due_syp))}</td>
-                <td><span className={`pill ${order.collection_status==='paid'?'':'suspended'}`}>{statusLabel}</span><small>{order.last_payment_at ? `آخر تحصيل: ${new Date(order.last_payment_at).toLocaleString('ar-SY')}` : 'لم يسجل تحصيل'}</small></td>
+                <td><span className={`pill ${order.collection_status==='paid'?'':'suspended'}`}>{statusLabel}</span><small>{order.last_payment_at ? `آخر تحصيل: ${new Date(order.last_payment_at).toLocaleString('ar-SY-u-nu-latn')}` : 'لم يسجل تحصيل'}</small></td>
                 <td>{Number(order.remaining_due_syp)>0 ? <div className="payment-row-form">
                   <input aria-label={`مبلغ التحصيل للطلب ${order.order_number}`} type="number" min="1" max={Number(order.remaining_due_syp)} step="1" value={draft.amount} onChange={e=>setPaymentDrafts(current=>({...current,[order.order_id]:{...draft,amount:e.target.value}}))} placeholder="المبلغ بالليرة" />
                   <input aria-label={`مرجع التحصيل للطلب ${order.order_number}`} value={draft.reference} onChange={e=>setPaymentDrafts(current=>({...current,[order.order_id]:{...draft,reference:e.target.value}}))} placeholder="رقم إيصال (اختياري)" />

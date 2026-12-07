@@ -53,7 +53,7 @@ export default function OperationsMap({ drivers }: { drivers: OperationsMapDrive
           radius: 9, color, weight: 2, fillColor: color, fillOpacity: 0.85,
         }).addTo(map.current);
         const order = driver.active_order_number ? ` · الطلب #${driver.active_order_number}` : '';
-        marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>آخر تحديث: ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY'))}</small>`);
+        marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>آخر تحديث: ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn'))}</small>`);
         markers.current.push(marker);
       });
       if (markers.current.length === 1) map.current.setView(markers.current[0].getLatLng(), 13);
@@ -116,7 +116,7 @@ export default function OperationsMap({ drivers }: { drivers: OperationsMapDrive
         radius: 9, color, weight: 2, fillColor: color, fillOpacity: 0.85,
       }).addTo(map.current);
       const order = driver.active_order_number ? ` · الطلب #${driver.active_order_number}` : '';
-      marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>آخر تحديث: ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY'))}</small>`);
+      marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>آخر تحديث: ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn'))}</small>`);
       markers.current.push(marker);
     });
     if (markers.current.length === 1) map.current.setView(markers.current[0].getLatLng(), 13);

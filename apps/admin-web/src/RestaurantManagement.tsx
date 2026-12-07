@@ -1,3 +1,4 @@
+import { normalizeDigits } from '@delivery/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import QRCode from 'qrcode';
@@ -333,7 +334,7 @@ export default function RestaurantManagement() {
       <div className="form-grid">
         <label>اسم المطعم<input required value={createForm.name} onChange={e => setCreateForm(v => ({ ...v, name: e.target.value }))}/></label>
         <label>معرّف الرابط (بالإنجليزية)<input required dir="ltr" value={createForm.slug} onChange={e => setCreateForm(v => ({ ...v, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))} placeholder="restaurant-name"/></label>
-        <label>رقم الهاتف / واتساب<input required dir="ltr" value={createForm.phone} onChange={e => setCreateForm(v => ({ ...v, phone: e.target.value }))} placeholder="+963..."/></label>
+        <label>رقم الهاتف / واتساب<input required dir="ltr" value={createForm.phone} onChange={e => setCreateForm(v => ({ ...v, phone: normalizeDigits(e.target.value) }))} placeholder="+963..."/></label>
         <label>المدينة<input required value={createForm.city} onChange={e => setCreateForm(v => ({ ...v, city: e.target.value }))}/></label>
         <label className="wide">العنوان التفصيلي<input required value={createForm.address_line} onChange={e => setCreateForm(v => ({ ...v, address_line: e.target.value }))}/></label>
         <label className="wide">وصف المطعم<textarea rows={2} value={createForm.description} onChange={e => setCreateForm(v => ({ ...v, description: e.target.value }))}/></label>
@@ -382,7 +383,7 @@ export default function RestaurantManagement() {
           <div className="form-grid">
             <label>اسم المطعم<input required value={form.name} onChange={e => setForm(v => ({ ...v, name: e.target.value }))}/></label>
             <label>معرّف الرابط<input required dir="ltr" value={form.slug} onChange={e => setForm(v => ({ ...v, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') }))}/></label>
-            <label>رقم الهاتف<input required dir="ltr" value={form.phone} onChange={e => setForm(v => ({ ...v, phone: e.target.value }))}/></label>
+            <label>رقم الهاتف<input required dir="ltr" value={form.phone} onChange={e => setForm(v => ({ ...v, phone: normalizeDigits(e.target.value) }))}/></label>
             <label>المدينة<input required value={form.city} onChange={e => setForm(v => ({ ...v, city: e.target.value }))}/></label>
             <label className="wide">العنوان التفصيلي<input required value={form.address_line} onChange={e => setForm(v => ({ ...v, address_line: e.target.value }))}/></label>
             <label className="wide">وصف المطعم<textarea rows={2} value={form.description} onChange={e => setForm(v => ({ ...v, description: e.target.value }))}/></label>
@@ -453,9 +454,9 @@ export default function RestaurantManagement() {
           <div className="restaurant-qr-content">
             {qrImage ? <img className="restaurant-qr-image" src={qrImage} alt={`QR ${selected.name}`}/> : <div className="restaurant-qr-placeholder">{customerBaseUrl ? 'جارٍ تجهيز QR...' : 'اضبط VITE_CUSTOMER_APP_URL لعنوان موقع العملاء حتى يصبح QR صالحاً للطباعة'}</div>}
             <div className="restaurant-qr-stats">
-              <article><small>إجمالي مرات المسح</small><strong>{Number(selected.qr?.scan_count ?? 0).toLocaleString('ar-SY')}</strong></article>
-              <article><small>المسح خلال آخر 7 أيام</small><strong>{Number(selected.qr?.scans_last_7_days ?? 0).toLocaleString('ar-SY')}</strong></article>
-              <article><small>آخر مسح</small><strong>{selected.qr?.last_scanned_at ? new Date(selected.qr.last_scanned_at).toLocaleString('ar-SY') : 'لم يُمسح بعد'}</strong></article>
+              <article><small>إجمالي مرات المسح</small><strong>{Number(selected.qr?.scan_count ?? 0).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+              <article><small>المسح خلال آخر 7 أيام</small><strong>{Number(selected.qr?.scans_last_7_days ?? 0).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+              <article><small>آخر مسح</small><strong>{selected.qr?.last_scanned_at ? new Date(selected.qr.last_scanned_at).toLocaleString('ar-SY-u-nu-latn') : 'لم يُمسح بعد'}</strong></article>
             </div>
           </div>
           {selected.qr?.public_code && <p className="muted" dir="ltr">QR ID: {selected.qr.public_code}</p>}

@@ -50,5 +50,16 @@ export function formatSyp(amount: SyrianPoundAmount): string {
   if (!isWholeSypAmount(amount)) {
     throw new RangeError("SYP amounts must be safe whole Syrian-pound integers.");
   }
-  return `${new Intl.NumberFormat("ar-SY", { maximumFractionDigits: 0 }).format(amount)} ${PLATFORM_CURRENCY_LABEL}`;
+  return `${new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 0 }).format(amount)} ${PLATFORM_CURRENCY_LABEL}`;
+}
+
+
+/**
+ * Normalize Arabic-Indic and Eastern Arabic-Indic numerals to ASCII digits.
+ * Use at input boundaries so phone numbers and numeric values are stored consistently.
+ */
+export function normalizeDigits(value: string): string {
+  return value
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
 }

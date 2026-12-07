@@ -193,3 +193,8 @@ node scripts/production-preflight.mjs --target driver-app --file apps/driver-app
 node scripts/production-preflight.mjs --target api-worker --file services/api/.dev.vars
 node scripts/production-preflight.mjs --target direct-worker --file workers/delivery-api/.dev.vars
 ```
+
+
+## Sessions 51–52 — unified GitHub Pages release
+
+The customer, admin and restaurant web portals are built independently and assembled into one GitHub Pages artifact. Their stable paths are `/MenuGo-Delivery-System/`, `/MenuGo-Delivery-System/admin-login/`, and `/MenuGo-Delivery-System/restaurant/`. The deploy workflow requires a committed `pnpm-lock.yaml`, uses `pnpm install --frozen-lockfile`, and deploys only after all three portal builds and artifact checks succeed. See [`docs/SESSION-51-52.md`](docs/SESSION-51-52.md). The lockfile must be generated and committed before deployment; no lockfile is fabricated in this archive.

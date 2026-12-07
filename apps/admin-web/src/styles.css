@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
-:root{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#172033;background:#f4f6fa;font-synthesis:none;text-rendering:optimizeLegibility}
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700&display=swap');
+:root{font-family:'Tajawal',system-ui,sans-serif;color:#172033;background:#f4f6fa;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}body{margin:0;min-width:320px}.shell{max-width:1500px;margin:auto;padding:24px 22px}
 header{display:flex;align-items:center;gap:12px;padding:10px 0 20px}.mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#312e81;color:white;font-weight:700}.session-tag{margin-right:auto;border-radius:30px;padding:5px 12px;background:#e9e8ff;color:#3730a3;font-size:13px;font-weight:700}
 .hero{margin:55px auto;padding:42px;border-radius:24px;background:white;box-shadow:0 12px 45px #1720330b;max-width:760px}

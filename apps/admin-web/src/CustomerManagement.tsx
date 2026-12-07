@@ -1,3 +1,4 @@
+import { normalizeDigits } from '@delivery/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { formatSyp } from '@delivery/shared';
 import { supabase } from './lib/supabase';
@@ -220,7 +221,7 @@ export default function CustomerManagement() {
 
   return <section className="panel customer-management-panel">
     <div className="section-heading customer-management-heading">
-      <div><p className="eyebrow">الجلسة 31 · إدارة حسابات العملاء</p><h2>العملاء والعناوين وسجل الطلبات</h2>
+      <div><p className="eyebrow">إدارة حسابات العملاء</p><h2>العملاء والعناوين وسجل الطلبات</h2>
         <p className="muted">عرض التفاصيل الحساسة وتعديل الحسابات والعناوين متاح للمالك والمدير فقط. رقم الهاتف والبريد للعرض، ولا يتم تغييرهما من هذه الشاشة.</p>
       </div>
       <button className="secondary" disabled={loading} onClick={() => void loadCustomers(true)}>{loading ? 'جارٍ التحديث...' : 'تحديث قائمة العملاء'}</button>
@@ -243,7 +244,7 @@ export default function CustomerManagement() {
             <small>{customer.phone ? (customer.phone_confirmed_at ? 'الهاتف مؤكد في Auth' : 'الهاتف غير مؤكد في Auth') : 'لا يوجد هاتف محفوظ'}</small>
             <small>{customer.email || 'لا يوجد بريد إلكتروني'}</small></span>
           <span className={`pill ${customer.is_active ? 'active' : 'inactive'}`}>{customer.is_active ? 'نشط' : 'موقوف'}</span>
-          <small className="customer-list-meta">{Number(customer.orders_count).toLocaleString('ar-SY')} طلب · {Number(customer.addresses_count).toLocaleString('ar-SY')} عنوان</small>
+          <small className="customer-list-meta">{Number(customer.orders_count).toLocaleString('ar-SY-u-nu-latn')} طلب · {Number(customer.addresses_count).toLocaleString('ar-SY-u-nu-latn')} عنوان</small>
         </button>)}
         {hasMore && <button className="secondary customer-load-more" disabled={loading} onClick={() => void loadCustomers(false)}>تحميل المزيد</button>}
       </aside>
@@ -257,10 +258,10 @@ export default function CustomerManagement() {
               <span className={`pill ${detail.customer.is_active ? 'active' : 'inactive'}`}>{detail.customer.is_active ? 'الحساب نشط' : 'الحساب موقوف'}</span>
             </div>
             <div className="customer-contact-grid">
-              <div><small>رقم الهاتف</small><strong dir="ltr">{detail.customer.phone || 'غير مسجل'}</strong><em>{detail.customer.phone ? (detail.customer.phone_confirmed_at ? `حالة Auth: مؤكد منذ ${new Date(detail.customer.phone_confirmed_at).toLocaleString('ar-SY')}` : 'حالة Auth: غير مؤكد؛ لا يُعد إدخال الرقم وحده توثيقاً') : 'لا يوجد رقم هاتف في ملف الحساب'}</em></div>
+              <div><small>رقم الهاتف</small><strong dir="ltr">{detail.customer.phone || 'غير مسجل'}</strong><em>{detail.customer.phone ? (detail.customer.phone_confirmed_at ? `حالة Auth: مؤكد منذ ${new Date(detail.customer.phone_confirmed_at).toLocaleString('ar-SY-u-nu-latn')}` : 'حالة Auth: غير مؤكد؛ لا يُعد إدخال الرقم وحده توثيقاً') : 'لا يوجد رقم هاتف في ملف الحساب'}</em></div>
               <div><small>البريد الإلكتروني</small><strong dir="ltr">{detail.customer.email || 'غير مسجل'}</strong><em>{detail.customer.email ? (detail.customer.email_confirmed_at ? 'تم تأكيد البريد' : 'البريد غير مؤكد') : 'لا يوجد بريد محفوظ في Auth'}</em></div>
-              <div><small>تاريخ إنشاء الحساب</small><strong>{new Date(detail.customer.created_at).toLocaleString('ar-SY')}</strong></div>
-              <div><small>آخر تحديث</small><strong>{new Date(detail.customer.updated_at).toLocaleString('ar-SY')}</strong></div>
+              <div><small>تاريخ إنشاء الحساب</small><strong>{new Date(detail.customer.created_at).toLocaleString('ar-SY-u-nu-latn')}</strong></div>
+              <div><small>آخر تحديث</small><strong>{new Date(detail.customer.updated_at).toLocaleString('ar-SY-u-nu-latn')}</strong></div>
             </div>
             <div className="customer-edit-form">
               <label>اسم العميل<input value={fullName} onChange={event => setFullName(event.target.value)} maxLength={150} /></label>
@@ -284,7 +285,7 @@ export default function CustomerManagement() {
                   <div className="customer-address-edit-grid">
                     <label>اسم العنوان<input value={draft.label} onChange={event => updateAddressDraft(address.id,{label:event.target.value})}/></label>
                     <label>اسم المستلم<input value={draft.recipient_name} onChange={event => updateAddressDraft(address.id,{recipient_name:event.target.value})}/></label>
-                    <label>هاتف المستلم<input dir="ltr" value={draft.recipient_phone} onChange={event => updateAddressDraft(address.id,{recipient_phone:event.target.value})}/></label>
+                    <label>هاتف المستلم<input dir="ltr" value={draft.recipient_phone} onChange={event => updateAddressDraft(address.id,{recipient_phone:normalizeDigits(event.target.value)})}/></label>
                     <label className="wide">العنوان التفصيلي<input value={draft.address_line} onChange={event => updateAddressDraft(address.id,{address_line:event.target.value})}/></label>
                     <label>البناء<input value={draft.building} onChange={event => updateAddressDraft(address.id,{building:event.target.value})}/></label>
                     <label>الطابق<input value={draft.floor} onChange={event => updateAddressDraft(address.id,{floor:event.target.value})}/></label>
@@ -311,7 +312,7 @@ export default function CustomerManagement() {
             {detail.orders.length === 0 && <p className="empty-state">لم يسجل هذا العميل أي طلب بعد.</p>}
             <div className="customer-order-history-list">
               {detail.orders.map(order => <details className="customer-admin-order" key={order.id}>
-                <summary><span><strong>الطلب #{order.order_number}</strong><small>{order.restaurant_name || 'خدمة دليفري مباشر'} · {new Date(order.placed_at).toLocaleString('ar-SY')}</small></span>
+                <summary><span><strong>الطلب #{order.order_number}</strong><small>{order.restaurant_name || 'خدمة دليفري مباشر'} · {new Date(order.placed_at).toLocaleString('ar-SY-u-nu-latn')}</small></span>
                   <span className="customer-order-summary-meta"><b>{formatSyp(Number(order.total_syp))} ل.س</b><small>{ORDER_STATUS[order.status] ?? order.status}</small></span></summary>
                 <div className="customer-order-detail-body">
                   <p>القناة: {CHANNEL_LABEL[order.order_channel] ?? order.order_channel} · {order.fulfillment_type === 'pickup' ? 'استلام ذاتي' : 'مع التوصيل'} · الدفع: {order.payment_status}</p>
@@ -319,7 +320,7 @@ export default function CustomerManagement() {
                   <p>المنتجات: {formatSyp(Number(order.subtotal_syp))} · التوصيل: {formatSyp(Number(order.delivery_fee_syp))} · الخدمة: {formatSyp(Number(order.service_fee_syp))} · الخصم: {formatSyp(Number(order.discount_syp))}</p>
                   {order.delivery_address_snapshot && <p>العنوان المسجل للطلب: {Object.values(order.delivery_address_snapshot).filter(value => typeof value === 'string' && value.trim()).join('، ') || 'العنوان محفوظ ضمن نسخة الطلب'}</p>}
                   <ul>{order.items.map(item => <li key={item.id}>{item.product_name} × {item.quantity} — {formatSyp(Number(item.line_total_syp))} ل.س{item.selected_options?.length ? ` · ${item.selected_options.map(option => option.name).filter(Boolean).join('، ')}` : ''}</li>)}</ul>
-                  <div className="customer-status-history">{order.status_history.map((history,index) => <p key={`${order.id}-${index}`}><strong>{ORDER_STATUS[history.new_status] ?? history.new_status}</strong><small>{new Date(history.created_at).toLocaleString('ar-SY')}{history.note ? ` · ${history.note}` : ''}</small></p>)}</div>
+                  <div className="customer-status-history">{order.status_history.map((history,index) => <p key={`${order.id}-${index}`}><strong>{ORDER_STATUS[history.new_status] ?? history.new_status}</strong><small>{new Date(history.created_at).toLocaleString('ar-SY-u-nu-latn')}{history.note ? ` · ${history.note}` : ''}</small></p>)}</div>
                 </div>
               </details>)}
             </div>

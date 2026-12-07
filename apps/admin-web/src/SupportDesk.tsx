@@ -138,7 +138,7 @@ export default function SupportDesk() {
           <span><strong>{ticket.subject}</strong><small>{ticket.customer_name} · {ticket.order_number ? `طلب #${ticket.order_number}` : 'بلاغ عام'}</small></span>
           <span className={`support-status support-${ticket.status}`}>{statusLabels[ticket.status] ?? ticket.status}</span>
           <small>{categoryLabels[ticket.category] ?? ticket.category} · أولوية {priorityLabels[ticket.priority] ?? ticket.priority}</small>
-          <small>{new Date(ticket.created_at).toLocaleString('ar-SY')}</small>
+          <small>{new Date(ticket.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
         </button>)}
       </div>
       <div className="support-ticket-detail">
@@ -150,7 +150,7 @@ export default function SupportDesk() {
             <div><small>المطعم</small><strong>{selected.restaurant_name ?? 'غير مرتبط بمطعم'}</strong></div>
             <div><small>السائق</small><strong>{selected.driver_name ?? 'غير مرتبط بسائق'}</strong>{selected.driver_phone && <a dir="ltr" href={`tel:${selected.driver_phone}`}>{selected.driver_phone}</a>}</div>
           </div>
-          <article className="support-original-complaint"><small>{categoryLabels[selected.category] ?? selected.category} · {new Date(selected.created_at).toLocaleString('ar-SY')}</small><p>{selected.description}</p></article>
+          <article className="support-original-complaint"><small>{categoryLabels[selected.category] ?? selected.category} · {new Date(selected.created_at).toLocaleString('ar-SY-u-nu-latn')}</small><p>{selected.description}</p></article>
           <div className="support-controls">
             <label>تعيين لموظف<select value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">غير معيّن</option>{agents.map(agent => <option value={agent.id} key={agent.id}>{agent.full_name} · {agent.roles.join('، ')}</option>)}</select></label>
             <button className="secondary" disabled={busy} onClick={() => void updateTicket('assign', { assignedTo: assignee })}>حفظ التعيين</button>
@@ -163,7 +163,7 @@ export default function SupportDesk() {
             {managerAccess && selected.status !== 'closed' && <button className="danger-button" disabled={busy} onClick={() => void updateTicket('status', { status: 'closed' })}>إغلاق نهائي</button>}
           </div>
           <div className="support-thread"><h4>سجل المعالجة والردود</h4>
-            {selected.events.map(event => <article className={event.is_internal ? 'internal' : ''} key={event.id}><strong>{eventLabels[event.event_type] ?? event.event_type} · {event.actor_name ?? 'مستخدم النظام'}</strong>{event.message && <p>{event.message}</p>}<small>{new Date(event.created_at).toLocaleString('ar-SY')}</small></article>)}
+            {selected.events.map(event => <article className={event.is_internal ? 'internal' : ''} key={event.id}><strong>{eventLabels[event.event_type] ?? event.event_type} · {event.actor_name ?? 'مستخدم النظام'}</strong>{event.message && <p>{event.message}</p>}<small>{new Date(event.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></article>)}
           </div>
           {selected.status !== 'closed' && <div className="support-response-box">
             <label>رد يظهر للعميل<textarea rows={3} value={reply} onChange={event => setReply(event.target.value)} placeholder="اكتب رد فريق الدعم..." /></label>
@@ -176,7 +176,7 @@ export default function SupportDesk() {
       </div>
     </div>
     {ratingOverview && <section className="support-recent-ratings"><h3>أحدث التقييمات</h3>
-      {ratingOverview.recent.length === 0 ? <p className="empty">لا توجد تقييمات بعد.</p> : ratingOverview.recent.map((item, index) => <article key={`${item.kind}-${item.order_id}-${index}`}><div><strong>{item.name}</strong><small>{item.kind === 'restaurant' ? 'تقييم مطعم' : item.kind === 'driver' ? 'تقييم سائق' : 'تجربة توصيل'} · طلب #{item.order_id.slice(0,8)}</small></div><b>{'★'.repeat(Number(item.rating))}{'☆'.repeat(5-Number(item.rating))}</b>{item.comment && <p>{item.comment}</p>}<small>{new Date(item.created_at).toLocaleString('ar-SY')}</small></article>)}
+      {ratingOverview.recent.length === 0 ? <p className="empty">لا توجد تقييمات بعد.</p> : ratingOverview.recent.map((item, index) => <article key={`${item.kind}-${item.order_id}-${index}`}><div><strong>{item.name}</strong><small>{item.kind === 'restaurant' ? 'تقييم مطعم' : item.kind === 'driver' ? 'تقييم سائق' : 'تجربة توصيل'} · طلب #{item.order_id.slice(0,8)}</small></div><b>{'★'.repeat(Number(item.rating))}{'☆'.repeat(5-Number(item.rating))}</b>{item.comment && <p>{item.comment}</p>}<small>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></article>)}
     </section>}
   </section>;
 }

@@ -58,7 +58,8 @@ test('SYP parser can retain signed whole adjustments when requested', () => {
 });
 
 test('SYP formatter never rounds fractional values', () => {
-  assert.match(formatSyp(75000), /٧٥/);
+  assert.match(formatSyp(75000), /75/);
+  assert.doesNotMatch(formatSyp(75000), /[٠-٩۰-۹]/);
   assert.throws(() => formatSyp(12.5), RangeError);
   assert.throws(() => formatSyp(Number.MAX_SAFE_INTEGER + 1), RangeError);
 });

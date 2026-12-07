@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { APP_NAME, formatSyp, parseSypAmount } from '@delivery/shared';
+import { APP_NAME, formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from './lib/supabase';
 import MapPicker from './components/MapPicker';
 import NotificationPreferences from './NotificationPreferences';
@@ -217,13 +217,13 @@ export default function App() {
   async function signOut() { await supabase?.auth.signOut(); setLinks([]); setCategories([]); setProducts([]); setOptions([]); setValues([]); setOrders([]); setOrderItems([]); setNotifications([]); setSelectedId(''); }
 
   return <main className="shell" dir="rtl">
-    <header><img className="brand-mark" src="/brand/menugo-mark.png" alt="MenuGo"/><strong>{APP_NAME} — بوابة المطاعم</strong><span className="spacer" />{session && <button className="secondary" onClick={signOut}>تسجيل الخروج</button>}</header>
-    {!session ? <section className="hero"><p className="eyebrow">بوابة المطعم</p><h1>إدارة مطعمك وطلباتك</h1><p>سجّل الدخول برقم هاتفك، أو أنشئ حساباً ثم قدّم طلب ربط مطعمك بالمنصة.</p><div className="auth-card"><h2>الدخول برقم الهاتف</h2><label>رقم الهاتف الدولي</label><input dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+963..." />{sent && <><label>رمز SMS</label><input dir="ltr" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} /></>}<button disabled={busy} onClick={sent ? verifyCode : sendCode}>{busy ? 'يرجى الانتظار' : sent ? 'تأكيد الرمز' : 'إرسال رمز الدخول'}</button>{message && <p role="status">{message}</p>}</div></section> : <section className="dashboard">
+    <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — بوابة المطاعم</strong><span className="spacer" />{session && <button className="secondary" onClick={signOut}>تسجيل الخروج</button>}</header>
+    {!session ? <section className="hero"><p className="eyebrow">بوابة المطعم</p><h1>إدارة مطعمك وطلباتك</h1><p>سجّل الدخول برقم هاتفك، أو أنشئ حساباً ثم قدّم طلب ربط مطعمك بالمنصة.</p><div className="auth-card"><h2>الدخول برقم الهاتف</h2><label>رقم الهاتف الدولي</label><input dir="ltr" value={phone} onChange={e => setPhone(normalizeDigits(e.target.value))} placeholder="+963..." />{sent && <><label>رمز SMS</label><input dir="ltr" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} /></>}<button disabled={busy} onClick={sent ? verifyCode : sendCode}>{busy ? 'يرجى الانتظار' : sent ? 'تأكيد الرمز' : 'إرسال رمز الدخول'}</button>{message && <p role="status">{message}</p>}</div></section> : <section className="dashboard">
       <div className="section-head"><div><p className="eyebrow">حساب المطعم</p><h1>مطاعمي</h1><p>إدارة بيانات المطعم وقائمة الطعام. المطاعم غير المعتمدة لا يمكنها نشر المنتجات.</p></div></div>
       {notifications.length > 0 && <section className="restaurant-notification-inbox" aria-label="إشعارات المطعم">
         <div className="restaurant-notification-heading"><h2>إشعارات المطعم</h2><span>{notifications.filter(item => !item.read_at).length} غير مقروء</span></div>
         <div className="restaurant-notification-list">{notifications.slice(0, 8).map(item => <article key={item.id} className={item.read_at ? 'is-read' : 'is-unread'}>
-          <div><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY')}</small></div>
+          <div><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>
           {!item.read_at && <button className="secondary" onClick={() => void markRestaurantNotificationRead(item.id)}>تحديد كمقروء</button>}
         </article>)}</div>
       </section>}
@@ -232,7 +232,7 @@ export default function App() {
       {selectedRestaurant && <section className="menu-manager"><div className="section-head"><p className="eyebrow">إدارة الطلبات</p><h2>طلبات {selectedRestaurant.name}</h2><p>استقبل طلبات التوصيل والاستلام الذاتي وحدّث حالتها بالتسلسل حتى تصبح جاهزة.</p><button type="button" className="secondary" onClick={() => void loadOrders(selectedId)}>تحديث الطلبات</button></div>
         {!orders.length ? <p className="empty-state">لا توجد طلبات لهذا المطعم حالياً.</p> : <div className="product-list">{orders.map(order => <article className="application-card" key={order.id}>
           <div className="card-top"><h3>طلب رقم {order.order_number}</h3><span className={`status ${order.status}`}>{statusLabels[order.status] ?? order.status}</span></div>
-          <small>{new Date(order.created_at).toLocaleString('ar-SY')}</small>
+          <small>{new Date(order.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
           <p className="order-fulfillment-label"><strong>طريقة الاستلام:</strong> {order.fulfillment_type === 'pickup' ? 'استلام ذاتي من المطعم — لا حاجة إلى سائق' : 'توصيل إلى عنوان العميل'}</p>
           {order.order_channel === 'whatsapp' && <p className="order-fulfillment-label"><strong>قناة الطلب:</strong> واتساب · {order.whatsapp_status === 'confirmed' ? 'أكد المطعم الطلب' : order.whatsapp_status === 'rejected' ? 'مرفوض' : order.whatsapp_status === 'unavailable' ? 'المطعم غير متاح' : 'بانتظار رد المطعم'}</p>}
           <ul>{orderItems.filter(item => item.order_id === order.id).map(item => <li key={item.id}>{item.product_name_snapshot} × {item.quantity} — {formatSyp(item.line_total_minor)}</li>)}</ul>

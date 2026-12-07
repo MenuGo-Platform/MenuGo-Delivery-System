@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { APP_NAME, formatSyp, parseSypAmount, PLATFORM_CURRENCY_LABEL } from '@delivery/shared';
+import { APP_NAME, formatSyp, parseSypAmount, PLATFORM_CURRENCY_LABEL, normalizeDigits } from '@delivery/shared';
 import { supabase } from './lib/supabase';
 import MapPicker from './components/MapPicker';
 import LiveDriverMap from './components/LiveDriverMap';
@@ -1065,7 +1065,7 @@ export default function App() {
           onChange={(lat,lng,address)=>{setDirectPickupLatitude(lat);setDirectPickupLongitude(lng);if(address)setDirectPickupAddress(address);setDirectDeliveryQuote(null);}}/>
         <div className="address-grid">
           <label>اسم جهة الاستلام<input value={directPickupContactName} onChange={e=>setDirectPickupContactName(e.target.value)} /></label>
-          <label>هاتف جهة الاستلام<input dir="ltr" value={directPickupContactPhone} onChange={e=>setDirectPickupContactPhone(e.target.value)} /></label>
+          <label>هاتف جهة الاستلام<input dir="ltr" value={directPickupContactPhone} onChange={e=>setDirectPickupContactPhone(normalizeDigits(e.target.value))} /></label>
         </div>
         <h3>موقع التسليم</h3>
         <label>عنوان التسليم<input value={directDropoffAddress} onChange={e=>{setDirectDropoffAddress(e.target.value);setDirectDeliveryQuote(null);}} placeholder="العنوان بالتفصيل"/></label>
@@ -1073,7 +1073,7 @@ export default function App() {
           onChange={(lat,lng,address)=>{setDirectDropoffLatitude(lat);setDirectDropoffLongitude(lng);if(address)setDirectDropoffAddress(address);setDirectDeliveryQuote(null);}}/>
         <div className="address-grid">
           <label>اسم المستلم<input value={directDropoffContactName} onChange={e=>setDirectDropoffContactName(e.target.value)} /></label>
-          <label>هاتف المستلم<input dir="ltr" value={directDropoffContactPhone} onChange={e=>setDirectDropoffContactPhone(e.target.value)} /></label>
+          <label>هاتف المستلم<input dir="ltr" value={directDropoffContactPhone} onChange={e=>setDirectDropoffContactPhone(normalizeDigits(e.target.value))} /></label>
         </div>
         <label>وصف الغرض أو الطلب<textarea value={directItemDescription} onChange={e=>setDirectItemDescription(e.target.value)} placeholder="مثلاً: استلام طرد من المتجر، أو شراء غرض محدد..."/></label>
         <label className="fulfillment-choice"><input type="checkbox" checked={directPurchaseRequired} onChange={e=>{setDirectPurchaseRequired(e.target.checked);setDirectDeliveryQuote(null);}}/> السائق سيشتري الغرض نيابةً عني</label>
@@ -1085,7 +1085,7 @@ export default function App() {
           <p>مسافة الطريق: <strong>{(directDeliveryQuote.distance_meters/1000).toFixed(2)} كم</strong> · الزمن التقديري: <strong>{Math.ceil(directDeliveryQuote.duration_seconds/60)} دقيقة</strong></p>
           <p>أجرة التوصيل: <strong>{formatSyp(directDeliveryQuote.delivery_fee_syp)}</strong></p>
           <p>رسوم الخدمة: <strong>{formatSyp(directDeliveryQuote.service_fee_syp)}</strong></p>
-          <small>المزود: {directDeliveryQuote.provider} · صالح حتى {new Date(directDeliveryQuote.expires_at).toLocaleTimeString('ar-SY')}</small>
+          <small>المزود: {directDeliveryQuote.provider} · صالح حتى {new Date(directDeliveryQuote.expires_at).toLocaleTimeString('ar-SY-u-nu-latn')}</small>
         </div>}
         <button className="place-order" disabled={busy || !directDeliveryQuote} onClick={()=>void createDirectDeliveryOrder()}>تأكيد طلب الدليفري المباشر</button>
       </div>}
@@ -1103,7 +1103,7 @@ export default function App() {
           <div className="notification-item-content">
             {isCampaign && <small className="notification-campaign-label">إعلان من MenuGo</small>}
             {imageUrl && <img className="notification-campaign-image" src={imageUrl} alt="صورة الإعلان" loading="lazy" />}
-            <strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY')}</small>
+            <strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
             {actionUrl && <a className="notification-campaign-action" href={actionUrl} target="_blank" rel="noopener noreferrer"
               onClick={() => { if (campaignId) void trackAdvertisingCampaignClick(campaignId); }}>
               {actionLabel}
@@ -1115,7 +1115,7 @@ export default function App() {
     </section>}
     {customerSignedIn && <NotificationPreferences />}
     <section className="hero"><p className="eyebrow">منصة طلب الطعام والتوصيل</p><h1>مطاعمك المفضلة، وطلبك حتى باب البيت</h1><p>تصفح المطاعم وقوائم الطعام دون تسجيل. تسجيل الدخول مطلوب عند تأكيد الطلب.</p>
-      <div className="auth-card"><h2>{authMode === 'register' ? 'إنشاء حساب عميل' : 'الدخول برقم الهاتف'}</h2>{authMode === 'register' && <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/></>}<label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+9639XXXXXXXX" inputMode="tel"/><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button disabled={busy} onClick={authenticateCustomer}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button><button className="secondary" onClick={()=>setAuthMode(authMode === 'register' ? 'login' : 'register')}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'إنشاء حساب عميل جديد'}</button>{message && <p role="status">{message}</p>}<button className="secondary" onClick={signOut}>تسجيل الخروج</button></div>
+      <div className="auth-card"><h2>{authMode === 'register' ? 'إنشاء حساب عميل' : 'الدخول برقم الهاتف'}</h2>{authMode === 'register' && <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/></>}<label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(normalizeDigits(e.target.value))} placeholder="+9639XXXXXXXX" inputMode="tel"/><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button disabled={busy} onClick={authenticateCustomer}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button><button className="secondary" onClick={()=>setAuthMode(authMode === 'register' ? 'login' : 'register')}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'إنشاء حساب عميل جديد'}</button>{message && <p role="status">{message}</p>}<button className="secondary" onClick={signOut}>تسجيل الخروج</button></div>
       <p className="currency-note">جميع الأسعار والحسابات بالليرة السورية ({PLATFORM_CURRENCY_LABEL}) حصراً.</p>
     </section>
 
@@ -1125,7 +1125,7 @@ export default function App() {
       {customerHistoryLoading && customerOrderHistory.length === 0 ? <p className="empty-state">جارٍ تحميل سجل الطلبات...</p>
         : customerOrderHistory.length === 0 ? <p className="empty-state">لا توجد طلبات سابقة في هذا الحساب.</p>
         : <div className="customer-history-grid">{customerOrderHistory.map(order => <article className="customer-history-card" key={order.id}>
-          <div className="customer-history-card-heading"><div><strong>الطلب #{order.order_number}</strong><small>{order.restaurant_name || 'خدمة توصيل مباشر'} · {new Date(order.placed_at).toLocaleString('ar-SY')}</small></div>
+          <div className="customer-history-card-heading"><div><strong>الطلب #{order.order_number}</strong><small>{order.restaurant_name || 'خدمة توصيل مباشر'} · {new Date(order.placed_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>
             <span className="pill">{ORDER_STATUS_LABELS[order.status] || order.status}</span></div>
           <p>{CHANNEL_LABEL_FOR_CUSTOMER[order.order_channel] || order.order_channel} · {order.fulfillment_type === 'pickup' ? 'استلام ذاتي' : 'مع التوصيل'} · {formatSyp(Number(order.total_syp))} ل.س</p>
           <details><summary>عرض المنتجات ({order.items.length})</summary><ul>{order.items.map(item => <li key={item.id}>{item.product_name} × {item.quantity} — {formatSyp(Number(item.line_total_syp))} ل.س</li>)}</ul></details>
@@ -1168,9 +1168,9 @@ export default function App() {
         <h3>شكاواك السابقة</h3>
         {supportTicketLoading ? <p className="empty-state">جارٍ تحميل الشكاوى...</p> : customerSupportTickets.length === 0 ? <p className="empty-state">لا توجد شكاوى مسجلة.</p> : customerSupportTickets.map(ticket => <article className="customer-support-ticket" key={ticket.id}>
           <div><strong>{ticket.subject}</strong><span className={`support-status support-${ticket.status}`}>{({open:'مفتوحة',in_progress:'قيد المعالجة',resolved:'تم الحل',closed:'مغلقة'} as Record<string,string>)[ticket.status] ?? ticket.status}</span></div>
-          <small>{ticket.order_id ? `مرتبطة بطلب ${customerOrderHistory.find(order => order.id === ticket.order_id)?.order_number ? `#${customerOrderHistory.find(order => order.id === ticket.order_id)?.order_number}` : ''}` : 'استفسار عام'} · {new Date(ticket.created_at).toLocaleString('ar-SY')}</small>
+          <small>{ticket.order_id ? `مرتبطة بطلب ${customerOrderHistory.find(order => order.id === ticket.order_id)?.order_number ? `#${customerOrderHistory.find(order => order.id === ticket.order_id)?.order_number}` : ''}` : 'استفسار عام'} · {new Date(ticket.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
           <p>{ticket.description}</p>
-          <div className="customer-support-thread">{ticket.events.map(event => <article key={event.id}><strong>{event.event_type === 'customer_reply' ? 'أنت' : event.event_type === 'support_reply' ? 'فريق الدعم' : 'النظام'}</strong>{event.message && <p>{event.message}</p>}<small>{new Date(event.created_at).toLocaleString('ar-SY')}</small></article>)}</div>
+          <div className="customer-support-thread">{ticket.events.map(event => <article key={event.id}><strong>{event.event_type === 'customer_reply' ? 'أنت' : event.event_type === 'support_reply' ? 'فريق الدعم' : 'النظام'}</strong>{event.message && <p>{event.message}</p>}<small>{new Date(event.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></article>)}</div>
           {ticket.status !== 'closed' && <div className="customer-support-reply"><textarea rows={2} value={supportReplyDrafts[ticket.id] ?? ''} onChange={event => setSupportReplyDrafts(current => ({ ...current, [ticket.id]: event.target.value }))} placeholder="أضف رسالة أو معلومة لفريق الدعم..."/><button className="secondary" disabled={busy || (supportReplyDrafts[ticket.id] ?? '').trim().length < 2} onClick={() => void replyToCustomerSupportTicket(ticket.id)}>إرسال رد</button></div>}
         </article>)}
       </div>
@@ -1276,14 +1276,14 @@ export default function App() {
            <h3>سجل الملاحظات</h3>
            {orderTracking.note_history.map(note => <p key={note.id}>
              <strong>{note.note_type === 'general' ? 'ملاحظة عامة' : note.note_type === 'restaurant' ? 'ملاحظة المطعم' : 'ملاحظة السائق'}:</strong> {note.note_text}
-             <small> · {new Date(note.created_at).toLocaleString('ar-SY')}</small>
+             <small> · {new Date(note.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
            </p>)}
          </div>}
         <div className="tracking-info-card">
           <h3>سجل مراحل الطلب</h3>
           <ol className="order-timeline">
-            {orderTracking.status_history.length === 0 && <li><span className="timeline-dot"/><div><strong>تسجيل الطلب</strong><small>{new Date(orderTracking.placed_at).toLocaleString('ar-SY')}</small></div></li>}
-            {orderTracking.status_history.map(event => <li key={event.id}><span className="timeline-dot"/><div><strong>{ORDER_STATUS_LABELS[event.new_status] || event.new_status}</strong><small>{new Date(event.created_at).toLocaleString('ar-SY')}</small>{event.note && <small>{event.note}</small>}</div></li>)}
+            {orderTracking.status_history.length === 0 && <li><span className="timeline-dot"/><div><strong>تسجيل الطلب</strong><small>{new Date(orderTracking.placed_at).toLocaleString('ar-SY-u-nu-latn')}</small></div></li>}
+            {orderTracking.status_history.map(event => <li key={event.id}><span className="timeline-dot"/><div><strong>{ORDER_STATUS_LABELS[event.new_status] || event.new_status}</strong><small>{new Date(event.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>{event.note && <small>{event.note}</small>}</div></li>)}
           </ol>
         </div>
       </>}
@@ -1298,7 +1298,7 @@ export default function App() {
         <div className="tracking-info-card"><h3>موقع السائق المباشر</h3>
           <p>السائق: <strong>{liveLocation.driver_name || 'السائق المكلّف'}</strong></p>
           <LiveDriverMap latitude={liveLocation.latitude} longitude={liveLocation.longitude} heading={liveLocation.heading_degrees}/>
-          <small>آخر تحديث: {new Date(liveLocation.received_at).toLocaleString('ar-SY')} · الدقة التقريبية: {liveLocation.accuracy_meters == null ? 'غير متاحة' : `${Math.round(liveLocation.accuracy_meters)} متر`}</small>
+          <small>آخر تحديث: {new Date(liveLocation.received_at).toLocaleString('ar-SY-u-nu-latn')} · الدقة التقريبية: {liveLocation.accuracy_meters == null ? 'غير متاحة' : `${Math.round(liveLocation.accuracy_meters)} متر`}</small>
         </div>
       </> : <p className="hint">تعذر الحصول على موقع حديث للسائق حالياً. لن نعرض موقعاً قديماً على أنه مباشر.</p>) : null}
     </section>}
@@ -1311,13 +1311,13 @@ export default function App() {
         <label><input type="radio" name="phone-order-mode" checked={phoneOrderMode === 'customer_called'} onChange={() => setPhoneOrderMode('customer_called')} /> اتصلت بالمطعم واتّفقت على الطلب والسعر</label>
         {enabledServices.driver_order_restaurant && <label><input type="radio" name="phone-order-mode" checked={phoneOrderMode === 'driver_calls'} onChange={() => setPhoneOrderMode('driver_calls')} /> السائق يتصل بالمطعم نيابةً عني</label>}
         <label>تفاصيل الطعام أو الطلب<textarea value={phoneRequestDescription} onChange={e=>setPhoneRequestDescription(e.target.value)} placeholder="اكتب الأصناف والكميات والإضافات وأي تفاصيل اتفقت عليها..." /></label>
-        {phoneOrderMode === 'customer_called' ? <label>السعر المتفق عليه مع المطعم (ل.س)<input type="number" min="1" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(e.target.value)} placeholder="مثال: 75000" step="1" inputMode="numeric" /></label> :
-          <label>السعر المتوقع إن وجد (ل.س)<input type="number" min="0" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(e.target.value)} placeholder="اتركه 0 إذا لم تعرف السعر" step="1" inputMode="numeric" /></label>}
+        {phoneOrderMode === 'customer_called' ? <label>السعر المتفق عليه مع المطعم (ل.س)<input type="number" min="1" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(normalizeDigits(e.target.value))} placeholder="مثال: 75000" step="1" inputMode="numeric" /></label> :
+          <label>السعر المتوقع إن وجد (ل.س)<input type="number" min="0" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(normalizeDigits(e.target.value))} placeholder="اتركه 0 إذا لم تعرف السعر" step="1" inputMode="numeric" /></label>}
         <h4>إضافة عنوان جديد عند الحاجة</h4>
         <div className="address-grid">
           <label>اسم العنوان<input value={addressLabel} onChange={e=>setAddressLabel(e.target.value)} placeholder="المنزل"/></label>
           <label>اسم المستلم<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} placeholder="الاسم"/></label>
-          <label>هاتف المستلم<input dir="ltr" value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} placeholder="+963..."/></label>
+          <label>هاتف المستلم<input dir="ltr" value={recipientPhone} onChange={e=>setRecipientPhone(normalizeDigits(e.target.value))} placeholder="+963..."/></label>
           <label>العنوان بالتفصيل<input value={addressLine} onChange={e=>setAddressLine(e.target.value)} placeholder="الشارع والحي"/></label>
           <MapPicker title="حدد عنوان التسليم على الخريطة" latitude={latitude} longitude={longitude} onChange={(lat,lng,address)=>{setLatitude(lat);setLongitude(lng);if(address)setAddressLine(address);}}/>
           <label>خط العرض<input dir="ltr" value={latitude} onChange={e=>setLatitude(e.target.value)} placeholder="33.5138"/></label>
@@ -1330,7 +1330,7 @@ export default function App() {
           {addresses.map(a=><option key={a.id} value={a.id}>{a.label} — {a.address_line}</option>)}
         </select>
         <button className="secondary" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>حساب أجرة التوصيل حسب الطريق</button>
-        {deliveryQuote && <p className="hint">أجرة التوصيل: {formatSyp(deliveryQuote.delivery_fee_syp)} · رسوم الخدمة: {formatSyp(deliveryQuote.service_fee_syp)} · الإجمالي المتوقع: {formatSyp((parseSypAmount(phoneExpectedAmount) ?? 0)+deliveryQuote.total_delivery_charges_syp)} · صالح حتى {new Date(deliveryQuote.expires_at).toLocaleTimeString('ar-SY')}</p>}
+        {deliveryQuote && <p className="hint">أجرة التوصيل: {formatSyp(deliveryQuote.delivery_fee_syp)} · رسوم الخدمة: {formatSyp(deliveryQuote.service_fee_syp)} · الإجمالي المتوقع: {formatSyp((parseSypAmount(phoneExpectedAmount) ?? 0)+deliveryQuote.total_delivery_charges_syp)} · صالح حتى {new Date(deliveryQuote.expires_at).toLocaleTimeString('ar-SY-u-nu-latn')}</p>}
         <label>ملاحظة عامة للطلب<textarea value={generalOrderNotes} onChange={e=>setGeneralOrderNotes(e.target.value)} maxLength={1500} placeholder="ملاحظة عامة للطلب"/></label>
          <label>ملاحظة للمطعم<textarea value={restaurantNotes} onChange={e=>setRestaurantNotes(e.target.value)} maxLength={1500} placeholder="مثلاً: بدون بصل أو تقليل الملح"/></label>
          <label>ملاحظات للسائق<textarea value={driverOrderNotes} onChange={e=>setDriverOrderNotes(e.target.value)} placeholder="تعليمات إضافية للسائق" /></label>
@@ -1352,7 +1352,7 @@ export default function App() {
         <div className="address-grid">
           <label>اسم العنوان<input value={addressLabel} onChange={e=>setAddressLabel(e.target.value)} placeholder="المنزل"/></label>
           <label>اسم المستلم<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} placeholder="الاسم"/></label>
-          <label>رقم هاتف المستلم<input dir="ltr" value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} placeholder="+963..."/></label>
+          <label>رقم هاتف المستلم<input dir="ltr" value={recipientPhone} onChange={e=>setRecipientPhone(normalizeDigits(e.target.value))} placeholder="+963..."/></label>
           <label>العنوان بالتفصيل<input value={addressLine} onChange={e=>setAddressLine(e.target.value)} placeholder="الشارع، الحي، أقرب نقطة دالة"/></label>
           <label>البناء<input value={building} onChange={e=>setBuilding(e.target.value)}/></label>
           <label>الطابق<input value={floor} onChange={e=>setFloor(e.target.value)}/></label>
@@ -1370,7 +1370,7 @@ export default function App() {
             <p>أجرة التوصيل: <strong>{formatSyp(deliveryQuote.delivery_fee_syp)}</strong></p>
             <p>رسوم الخدمة: <strong>{formatSyp(deliveryQuote.service_fee_syp)}</strong></p>
             <p>الإجمالي التقديري: <strong>{formatSyp(cartTotal + deliveryQuote.total_delivery_charges_syp)}</strong></p>
-            <small>مزود التوجيه: {deliveryQuote.provider} · صالح حتى {new Date(deliveryQuote.expires_at).toLocaleTimeString('ar-SY')}</small>
+            <small>مزود التوجيه: {deliveryQuote.provider} · صالح حتى {new Date(deliveryQuote.expires_at).toLocaleTimeString('ar-SY-u-nu-latn')}</small>
           </div>}
         </div>
       </> : <p className="hint pickup-note">ستستلم الطلب بنفسك من المطعم. لا يلزم إدخال عنوان توصيل، ولا تُضاف أجرة توصيل أو رسوم خدمة، ولن تُنشأ مهمة سائق.</p>}

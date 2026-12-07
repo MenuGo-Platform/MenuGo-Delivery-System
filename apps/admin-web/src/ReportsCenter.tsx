@@ -57,7 +57,7 @@ function formatDate(value: unknown, withTime = false) {
   if (!value) return '—';
   const date = new Date(String(value));
   if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat('ar-SY', withTime
+  return new Intl.DateTimeFormat('ar-SY-u-nu-latn', withTime
     ? { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Damascus' }
     : { dateStyle: 'short', timeZone: 'Asia/Damascus' }).format(date);
 }
@@ -66,8 +66,8 @@ function columnText(row: ReportRow, column: ReportColumn) {
   if (value === null || value === undefined || value === '') return '—';
   switch (column.format) {
     case 'syp': return formatSyp(numberValue(value));
-    case 'number': return numberValue(value).toLocaleString('ar-SY');
-    case 'minutes': return `${numberValue(value).toLocaleString('ar-SY', { maximumFractionDigits: 1 })} دقيقة`;
+    case 'number': return numberValue(value).toLocaleString('ar-SY-u-nu-latn');
+    case 'minutes': return `${numberValue(value).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 1 })} دقيقة`;
     case 'date': return formatDate(value);
     case 'datetime': return formatDate(value, true);
     case 'channel': return CHANNEL_LABELS[String(value)] ?? String(value);
@@ -116,12 +116,12 @@ function printHtml(sheets: ReportSheet[], from: string, to: string) {
   }).join('');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقارير MenuGo</title><style>
     @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Tahoma,sans-serif;color:#172033;margin:0;direction:rtl}header{border-bottom:2px solid #312e81;padding-bottom:12px;margin-bottom:18px}h1{font-size:23px;margin:0 0 7px}h2{font-size:17px;margin:0 0 10px}p{margin:3px 0;color:#475569;font-size:11px}section{margin:0 0 22px;page-break-inside:avoid}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:right;vertical-align:top}th{background:#e9e8ff;font-weight:bold}tr:nth-child(even) td{background:#f8fafc}.foot{margin-top:16px;font-size:10px;color:#475569}@media print{button{display:none}}
-    </style></head><body><header><h1>تقارير الإدارة — MenuGo</h1><p>الفترة: ${htmlEscape(from)} حتى ${htmlEscape(to)} · المنطقة الزمنية: دمشق · العملة: الليرة السورية (ل.س)</p><p>وقت إنشاء التقرير: ${htmlEscape(new Date().toLocaleString('ar-SY', { timeZone: 'Asia/Damascus' }))}</p></header>${sections}<p class="foot">الإيرادات محسوبة من الطلبات المسلّمة فقط. أجرة المنطقة معروضة منفصلة لكنها محسوبة مرة واحدة ضمن أجرة التوصيل والإيراد الإجمالي.</p><script>window.onload=function(){window.focus();window.print();};</script></body></html>`;
+    </style></head><body><header><h1>تقارير الإدارة — MenuGo</h1><p>الفترة: ${htmlEscape(from)} حتى ${htmlEscape(to)} · المنطقة الزمنية: دمشق · العملة: الليرة السورية (ل.س)</p><p>وقت إنشاء التقرير: ${htmlEscape(new Date().toLocaleString('ar-SY-u-nu-latn', { timeZone: 'Asia/Damascus' }))}</p></header>${sections}<p class="foot">الإيرادات محسوبة من الطلبات المسلّمة فقط. أجرة المنطقة معروضة منفصلة لكنها محسوبة مرة واحدة ضمن أجرة التوصيل والإيراد الإجمالي.</p><script>window.onload=function(){window.focus();window.print();};</script></body></html>`;
 }
 
 function ReportTable({ title, rows, columns }: { title: string; rows: ReportRow[]; columns: ReportColumn[] }) {
   return <section className="reports-section">
-    <div className="reports-section-title"><h3>{title}</h3><span>{rows.length.toLocaleString('ar-SY')} سجل</span></div>
+    <div className="reports-section-title"><h3>{title}</h3><span>{rows.length.toLocaleString('ar-SY-u-nu-latn')} سجل</span></div>
     {!rows.length ? <p className="empty">لا توجد بيانات ضمن الفترة المحددة.</p> : <div className="table-wrap"><table className="revenue-table reports-table"><thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>
       {rows.map((row, index) => <tr key={String(row.id ?? row.expense_id ?? row.order_number ?? row.driver_id ?? row.restaurant_id ?? `${title}-${index}`)}>{columns.map((column) => <td key={column.key}>{columnText(row, column)}</td>)}</tr>)}
     </tbody></table></div>}
@@ -309,7 +309,7 @@ export default function ReportsCenter() {
 
   return <div className="panel reports-center">
     <div className="reports-heading">
-      <div><p className="eyebrow">الجلسة 33 — التقارير والإحصائيات</p><h2>مركز التقارير الإدارية والمالية</h2>
+      <div><p className="eyebrow">التقارير والإحصائيات</p><h2>مركز التقارير الإدارية والمالية</h2>
         <p className="muted">تقارير الطلبات والمطاعم والسائقين والإيرادات والمصروفات والتسويات. كل القيم النقدية بالليرة السورية حصراً، وفق توقيت دمشق.</p></div>
       <div className="reports-export-actions"><button className="secondary" disabled={!report} onClick={exportExcel}>تصدير Excel</button><button className="secondary" disabled={!report} onClick={exportPdf}>تصدير PDF</button></div>
     </div>
@@ -323,9 +323,9 @@ export default function ReportsCenter() {
     {report && <>
       <div className="reports-meta"><span>الفترة: {report.period_from} إلى {report.period_to}</span><span>آخر تحديث: {formatDate(report.generated_at, true)}</span><span>العملة: الليرة السورية (ل.س)</span></div>
       <div className="reports-summary-grid">
-        <article><small>الطلبات المنشأة</small><strong>{numberValue(report.summary.orders_created).toLocaleString('ar-SY')}</strong></article>
-        <article><small>الطلبات المسلّمة</small><strong>{numberValue(report.summary.orders_delivered).toLocaleString('ar-SY')}</strong></article>
-        <article><small>الطلبات الملغاة</small><strong>{numberValue(report.summary.orders_cancelled).toLocaleString('ar-SY')}</strong></article>
+        <article><small>الطلبات المنشأة</small><strong>{numberValue(report.summary.orders_created).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+        <article><small>الطلبات المسلّمة</small><strong>{numberValue(report.summary.orders_delivered).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
+        <article><small>الطلبات الملغاة</small><strong>{numberValue(report.summary.orders_cancelled).toLocaleString('ar-SY-u-nu-latn')}</strong></article>
         <article><small>إيرادات الشركة الإجمالية</small><strong>{formatSyp(numberValue(report.summary.company_revenue_syp))}</strong></article>
         <article><small>مصروفات الشركة المسجلة</small><strong>{formatSyp(numberValue(report.summary.expenses_syp))}</strong></article>
         <article><small>الإيراد بعد المصروفات المسجلة</small><strong>{formatSyp(numberValue(report.summary.net_after_expenses_syp))}</strong></article>

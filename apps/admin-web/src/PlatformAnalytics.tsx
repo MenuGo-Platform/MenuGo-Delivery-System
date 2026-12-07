@@ -20,8 +20,8 @@ type AnalyticsPayload = {
 };
 
 const customerBaseUrl = (import.meta.env.VITE_CUSTOMER_APP_URL as string | undefined)?.trim().replace(/\/+$/, '') ?? '';
-const number = (value: number | undefined) => new Intl.NumberFormat('ar-SY', { maximumFractionDigits: 0 }).format(Number(value ?? 0));
-const dateTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString('ar-SY') : 'لا توجد بيانات بعد';
+const number = (value: number | undefined) => new Intl.NumberFormat('ar-SY-u-nu-latn', { maximumFractionDigits: 0 }).format(Number(value ?? 0));
+const dateTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString('ar-SY-u-nu-latn') : 'لا توجد بيانات بعد';
 
 export default function PlatformAnalytics() {
   const { confirm: requestConfirm } = useAppFeedback();
@@ -123,7 +123,7 @@ export default function PlatformAnalytics() {
 
   return <section className="panel platform-analytics-panel">
     <div className="platform-analytics-heading">
-      <div><p className="eyebrow">الجلسة 36</p><h2>تحليلات المنصة والمواقع وQR</h2>
+      <div><h2>تحليلات المنصة والمواقع وQR</h2>
         <p>إحصاءات مجمعة للزيارات والتحويلات ورموز QR. لا تعرض اللوحة أسماء الزوار أو أرقامهم أو عناوين IP.</p></div>
       <div className="platform-analytics-actions">
         <label>الفترة
@@ -149,7 +149,7 @@ export default function PlatformAnalytics() {
           <article><small>إضافات إلى السلة</small><strong>{number(website?.add_to_cart)}</strong></article>
           <article><small>بدء تأكيد الطلب</small><strong>{number(website?.checkout_starts)}</strong></article>
           <article><small>طلبات أُنشئت وربطت بالزيارة بعد الموافقة</small><strong>{number(website?.registered_orders)}</strong></article>
-          <article><small>معدل التحويل من الجلسات</small><strong>{Number(website?.conversion_rate_percent ?? 0).toLocaleString('ar-SY', { maximumFractionDigits: 2 })}%</strong></article>
+          <article><small>معدل التحويل من الجلسات</small><strong>{Number(website?.conversion_rate_percent ?? 0).toLocaleString('ar-SY-u-nu-latn', { maximumFractionDigits: 2 })}%</strong></article>
         </div>
         <p className="platform-analytics-note">تعتمد تحليلات الموقع على موافقة الزائر على التحليلات الاختيارية. عداد الطلبات هنا يشمل الطلبات التي أُنشئت فعلياً وربطت بجلسة التحليلات بعد موافقة العميل فقط؛ وليس إجمالي طلبات المنصة، ولا يعني أن الطلب سُلّم أو اكتمل.</p>
       </div>

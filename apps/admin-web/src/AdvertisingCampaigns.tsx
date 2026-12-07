@@ -122,7 +122,7 @@ export default function AdvertisingCampaigns() {
 
   return <section className="advertising-campaigns">
     <div className="advertising-heading">
-      <div><p className="eyebrow">الإعلانات التسويقية · الجلسة 39</p><h3>حملات إعلانية — صلاحية المدير حصراً</h3>
+      <div><p className="eyebrow">الإعلانات التسويقية</p><h3>حملات إعلانية — صلاحية المدير حصراً</h3>
         <p>أنشئ إعلاناً يظهر داخل حساب العميل. ويمكن عرض إعلان عام لزوار الموقع، أو إرسال Push للأجهزة التي وافقت وسجلت اشتراكها فقط.</p></div>
       <button className="secondary" disabled={loading || saving} onClick={() => void load()}>{loading ? 'جارٍ التحديث...' : 'تحديث الحملات'}</button>
     </div>
@@ -168,7 +168,7 @@ export default function AdvertisingCampaigns() {
       <div><h4>سجل الحملات ونتائجها</h4><p>الفتح يعني أن العميل قرأ إشعار الحملة داخل حسابه أو فتحه من Push. «قبله مزود Push» لا يثبت أن الجهاز عرض الإشعار فعلياً.</p></div>
       {campaigns.length === 0 ? <p className="advertising-empty">لا توجد حملات بعد. أنشئ إعلاناً كمسودة ثم أرسله أو جدولته.</p> : <div className="advertising-campaign-list">
         {campaigns.map(row => <article className="advertising-campaign-card" key={row.id}>
-          <div className="advertising-campaign-card-heading"><div><strong>{row.title}</strong><small>{audienceLabels[row.audience]} · {row.show_on_website ? 'يظهر لزوار الموقع' : 'داخل حسابات الجمهور فقط'} · {new Date(row.created_at).toLocaleString('ar-SY')}</small></div><span className={`advertising-status advertising-status-${row.status}`}>{statusLabels[row.status]}</span></div>
+          <div className="advertising-campaign-card-heading"><div><strong>{row.title}</strong><small>{audienceLabels[row.audience]} · {row.show_on_website ? 'يظهر لزوار الموقع' : 'داخل حسابات الجمهور فقط'} · {new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div><span className={`advertising-status advertising-status-${row.status}`}>{statusLabels[row.status]}</span></div>
           <p>{row.body}</p>
           <div className="advertising-metrics">
             <span><strong>{row.recipient_count}</strong><small>مستلم</small></span>
