@@ -1,3 +1,4 @@
+
 name: Restore MenuGo v54 from uploaded ZIP
 
 on:
@@ -5,7 +6,9 @@ on:
     branches:
       - main
     paths:
-      - 'MenuGo-Delivery-System-v54-NO-SUPABASE.zip'
+      - 'MenuGo-Project-COMPLETE-NO-SUPABASE.zip'
+      - 'MenuGo-SUPABASE-ONLY.zip'
+
   workflow_dispatch:
 
 permissions:
@@ -26,7 +29,7 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Extract MenuGo v54 safely
+      - name: Verify and extract project ZIP
         shell: bash
         run: |
           set -euo pipefail
@@ -38,10 +41,14 @@ jobs:
           from pathlib import Path, PurePosixPath
 
           root = Path.cwd().resolve()
-          archive = root / "MenuGo-Delivery-System-v54-NO-SUPABASE.zip"
+          archive = root / "MenuGo-Project-COMPLETE-NO-SUPABASE.zip"
 
           if not archive.is_file():
-              raise SystemExit("ERROR: MenuGo v54 ZIP was not found.")
+              print("Project ZIP not uploaded. Skipping project extraction.")
+              raise SystemExit(0)
+
+          if not zipfile.is_zipfile(archive):
+              raise SystemExit("ERROR: Project ZIP is invalid.")
 
           with zipfile.ZipFile(archive) as z:
               entries = []
@@ -67,13 +74,13 @@ jobs:
 
                   if stat.S_ISLNK(mode):
                       raise SystemExit(
-                          f"Symbolic links are not allowed: {info.filename}"
+                          f"Symbolic link rejected: {info.filename}"
                       )
 
                   entries.append((info, path))
 
               if not entries:
-                  raise SystemExit("ERROR: ZIP archive is empty.")
+                  raise SystemExit("ERROR: Project ZIP is empty.")
 
               roots = {path.parts[0] for _, path in entries}
 
@@ -120,16 +127,38 @@ jobs:
                   extracted += 1
 
           if extracted == 0:
-              raise SystemExit("ERROR: No project files were extracted.")
+              raise SystemExit("ERROR: No project files extracted.")
 
-          print(f"Successfully extracted {extracted} files.")
+          print(f"Successfully extracted {extracted} project files.")
 
           archive.unlink()
-
-          print("MenuGo v54 ZIP removed after extraction.")
+          print("Project ZIP removed after extraction.")
           PY
 
-      - name: Commit restored project
+      - name: Preserve Supabase ZIP without extraction
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("MenuGo-SUPABASE-ONLY.zip")
+
+          if not archive.is_file():
+              print("Supabase ZIP not uploaded. Nothing to preserve.")
+              raise SystemExit(0)
+
+          if not zipfile.is_zipfile(archive):
+              raise SystemExit("ERROR: Supabase ZIP is invalid.")
+
+          print("Supabase ZIP is valid.")
+          print("The archive will remain unchanged.")
+          print("No extraction or SQL execution will take place.")
+          PY
+
+      - name: Commit restored project and preserve archives
         shell: bash
         run: |
           set -euo pipefail
@@ -141,17 +170,36 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No project changes detected."
-            exit 0
+            echo "No additional changes to commit."
+          else
+            git commit -m "Restore MenuGo project and preserve Supabase archive"
+            git push origin HEAD:main
           fi
 
-          git commit -m "Restore MenuGo project from v54 archive"
-          git push origin HEAD:main
-
-      - name: Confirm restoration
+      - name: Verify restoration
         shell: bash
         run: |
           set -euo pipefail
-          echo "MenuGo v54 restoration completed."
+
+          if [ -f "MenuGo-Project-COMPLETE-NO-SUPABASE.zip" ]; then
+            echo "Project ZIP still exists; extraction may not have run."
+          else
+            echo "Project ZIP is absent (expected after extraction)."
+          fi
+
+          if [ -f "MenuGo-SUPABASE-ONLY.zip" ]; then
+            echo "Supabase ZIP is preserved."
+          else
+            echo "Supabase ZIP is not present in this run."
+          fi
+
+          if [ -d apps/customer-web ] && \
+             [ -d apps/admin-web ] && \
+             [ -d apps/restaurant-web ]; then
+            echo "All required web application folders exist."
+          else
+            echo "Project folders were not all verified."
+          fi
+
           git log -1 --oneline
           
