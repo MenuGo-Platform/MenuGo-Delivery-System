@@ -102,6 +102,16 @@ function releaseQrScan(key: string) {
   try { window.sessionStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
 }
 
+function isManagerPortalReturnVisible() {
+  if (typeof window === 'undefined') return false;
+  if (new URLSearchParams(window.location.search).get('fromAdmin') === '1') return true;
+  try {
+    return window.sessionStorage.getItem('menugo_manager_portal_return') === '1';
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]); const [notificationUnread, setNotificationUnread] = useState(0);
   const [siteAdvertisingCampaigns, setSiteAdvertisingCampaigns] = useState<SiteAdvertisingCampaign[]>([]);
@@ -1058,7 +1068,7 @@ export default function App() {
 
   return <main className="shell" dir="rtl">
     <header className="menugo-glass-header"><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME}</strong><span className="header-spacer"/>
-      {new URLSearchParams(window.location.search).get('fromAdmin') === '1' && <a className="manager-return-link" href={`${import.meta.env.BASE_URL}admin-login/`}>لوحة التحكم</a>}
+      {isManagerPortalReturnVisible() && <a className="manager-return-link" href={`${import.meta.env.BASE_URL}admin-login/`}>لوحة التحكم</a>}
       <button type="button" className="header-auth-trigger" onClick={() => { setMessage(''); setAuthOpen(true); }}>{customerSignedIn ? 'حسابي' : 'تسجيل الدخول'}</button>
       <PwaInstallButton />
       <button type="button" className="notification-bell" aria-label={`الإشعارات، ${notificationUnread} غير مقروء`} aria-expanded={showNotificationPanel} onClick={() => setShowNotificationPanel(value => !value)}>🔔 {notificationUnread > 0 && <span className="notification-count">{notificationUnread}</span>}</button>
