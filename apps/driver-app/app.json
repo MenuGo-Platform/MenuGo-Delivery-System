@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MenuGo Driver",
-    "slug": "delivery-driver",
+    "slug": "menugo-driver",
     "scheme": "deliverydriver",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -66,6 +66,12 @@
       "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#0d1f3a"
+    },
+    "owner": "menugo-delivery",
+    "extra": {
+      "eas": {
+        "projectId": "ebef49c3-f728-4bcc-8e44-c8682dc52f64"
+      }
     }
   }
 }
