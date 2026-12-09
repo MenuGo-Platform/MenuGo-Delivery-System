@@ -11,7 +11,7 @@ import PlatformAnalytics from './PlatformAnalytics';
 import NotificationCenter from './NotificationCenter';
 import { useAppFeedback } from '@delivery/ui';
 
-type StaffNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
+type StaffNotification = { id: string; title: string; body: string; data?: Record<string, unknown> | null; read_at: string | null; created_at: string };
 type SystemSettingKey = 'restaurant_online_order' | 'whatsapp_order' | 'phone_order' | 'direct_delivery' | 'self_pickup' | 'driver_order_restaurant' | 'sms_phone_verification';
 type SystemSettingAudit = { id: number; setting_key: SystemSettingKey; old_enabled: boolean; new_enabled: boolean; changed_by: string | null; changed_at: string; actor_name: string | null };
 type SystemSettingsPayload = { settings: Record<SystemSettingKey, { enabled: boolean; updated_at: string; updated_by: string | null }>; audit: SystemSettingAudit[] };
@@ -191,7 +191,7 @@ export default function App() {
   const [supportAccess, setSupportAccess] = useState(false);
   const [notificationAccess, setNotificationAccess] = useState(false);
   const [supportOnly, setSupportOnly] = useState(false);
-  const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]);
+  const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]); const [staffNotificationsOpen, setStaffNotificationsOpen] = useState(false);
   const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications'>('drivers');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<AdminLiveDriver[]>([]);
@@ -795,7 +795,7 @@ export default function App() {
       if (!userId || !active) return;
       const refresh = async () => {
         const { data } = await supabase!.from('notifications')
-          .select('id,title,body,read_at,created_at').eq('user_id', userId)
+          .select('id,title,body,data,read_at,created_at').eq('user_id', userId)
           .eq('channel','in_app').order('created_at',{ascending:false}).limit(12);
         if (active) setStaffNotifications((data || []) as StaffNotification[]);
       };
@@ -808,6 +808,14 @@ export default function App() {
     void connect();
     return () => { active = false; if (channel) void supabase!.removeChannel(channel); };
   }, [hasPortalAccess]);
+
+  async function openStaffNotification(item: StaffNotification) {
+    const data = item.data ?? {};
+    if (typeof data.ticket_id === 'string') setTab('support');
+    else if (typeof data.driver_application_id === 'string') setTab('applications');
+    else if (typeof data.order_id === 'string') setTab('operations');
+    await markStaffNotificationRead(item.id);
+  }
 
   async function markStaffNotificationRead(id: string) {
     if (!supabase) return;
@@ -986,9 +994,10 @@ export default function App() {
   if (signedIn && !accessReady) return <main className="shell"><p>جارٍ التحقق من صلاحيات الحساب...</p></main>;
 
   const managerBasePath = import.meta.env.BASE_URL;
-  const customerSiteHref = managerBasePath.endsWith('/admin-login/')
+  const customerSiteBaseHref = managerBasePath.endsWith('/admin-login/')
     ? managerBasePath.replace(/admin-login\/$/, '')
     : '/';
+  const customerSiteHref = `${customerSiteBaseHref}${customerSiteBaseHref.includes('?') ? '&' : '?'}fromAdmin=1`;
 
   return <main className="shell" dir="rtl">
     <header className="admin-shell-header"><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong>
@@ -996,11 +1005,14 @@ export default function App() {
         <a href={customerSiteHref}>الموقع</a>
         <a href={`${managerBasePath}`} aria-current="page">لوحة التحكم</a>
       </nav>
+      {notificationAccess && <button type="button" className="admin-notification-bell" aria-label={`إشعارات المدير، ${staffNotifications.filter(item => !item.read_at).length} غير مقروء`} aria-expanded={staffNotificationsOpen} onClick={() => setStaffNotificationsOpen(value => !value)}>🔔 {staffNotifications.some(item => !item.read_at) && <span>{staffNotifications.filter(item => !item.read_at).length}</span>}</button>}
     </header>
-    {hasPortalAccess && staffNotifications.length > 0 && <section className="staff-notifications">
+    {hasPortalAccess && staffNotificationsOpen && <section className="staff-notifications">
       <h2>تنبيهات العمليات</h2>
-      {staffNotifications.slice(0,6).map(item=><article key={item.id}>
-        <div><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small></div>
+      {staffNotifications.length === 0 && <p>لا توجد إشعارات حالياً.</p>}\n      {staffNotifications.slice(0,6).map(item=><article key={item.id}>
+        <div><strong>{item.title}</strong><p>{item.body}</p><small>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
+          <button className="secondary" onClick={()=>void openStaffNotification(item)}>فتح الإشعار</button>
+        </div>
         {!item.read_at && <button className="secondary" onClick={()=>void markStaffNotificationRead(item.id)}>مقروء</button>}
       </article>)}
     </section>}

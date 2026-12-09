@@ -1,0 +1,8 @@
+file,change
+.github/workflows/ci.yml,Added CI with pinned toolchain and frozen-lockfile gate
+.github/workflows/generate-lockfile.yml,Added manual real lockfile generation and artifact workflow
+.github/workflows/deploy-customer-pages.yml,Added restaurant build and subpath deployment plus frozen install gate
+apps/customer-web/public/service-worker.js,Added Web Push display/click handlers and API bypass safeguards
+CHANGELOG-SESSION-3.md,Session 3 implementation notes
+FINAL-TEST-REPORT-SESSION-3.md,Session 3 verification results and release blockers
+MODIFIED-FILES-SESSION-3.csv,Session 3 changed-file inventory

@@ -1,0 +1,10 @@
+file,change
+apps/customer-web/src/App.tsx,Added customer/driver account choice; customer notification bell; removed old customer notification preferences panel
+apps/customer-web/src/styles.css,Added notification bell styling
+apps/admin-web/src/App.tsx,Added manager notification bell, unread count, open/read interactions and section routing
+apps/admin-web/src/styles.css,Added manager notification bell styling
+apps/driver-app/app/index.tsx,Added deep-link handling to open driver registration mode
+supabase/migrations/20261208004100_session1_admin_driver_application_notifications.sql,Added admin notification trigger for new driver applications
+CHANGELOG-SESSION-1.md,Session 1 change log
+FINAL-TEST-REPORT-SESSION-1.md,Session 1 verification report
+MODIFIED-FILES-SESSION-1.csv,Session 1 modified files list

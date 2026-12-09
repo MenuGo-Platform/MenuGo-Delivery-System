@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { APP_NAME, formatSyp, parseSypAmount, PLATFORM_CURRENCY_LABEL, normalizeDigits } from '@delivery/shared';
 import { supabase } from './lib/supabase';
 import MapPicker from './components/MapPicker';
+import DualLocationMapPicker from './components/DualLocationMapPicker';
 import LiveDriverMap from './components/LiveDriverMap';
-import NotificationPreferences from './NotificationPreferences';
 import PwaInstallButton from './PwaInstallButton';
 import { getAnalyticsTrackingContext, readAnalyticsConsent, saveAnalyticsConsent, trackCustomerAnalytics, trackCustomerOrderConversion, type AnalyticsConsent } from './lib/analytics';
 
@@ -127,7 +127,7 @@ export default function App() {
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyMessage, setNearbyMessage] = useState('');
   const [phone, setPhone] = useState(''); const [name, setName] = useState(''); const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login'); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login'); const [registrationChoice, setRegistrationChoice] = useState(false); const [showNotificationPanel, setShowNotificationPanel] = useState(false); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]); const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
   const [categories, setCategories] = useState<Category[]>([]); const [products, setProducts] = useState<Product[]>([]); const [options, setOptions] = useState<Option[]>([]); const [optionValues, setOptionValues] = useState<OptionValue[]>([]);
   const [activeCategory, setActiveCategory] = useState('all'); const [cart, setCart] = useState<CartLine[]>([]);
@@ -209,8 +209,11 @@ export default function App() {
     if (!sessionData.session) return;
     const { error } = await supabase.from('notifications').update({ read_at: new Date().toISOString() })
       .eq('id', notificationId).eq('user_id', sessionData.session.user.id);
-    if (!error) setNotifications(items => items.map(item => item.id === notificationId ? { ...item, read_at: new Date().toISOString() } : item));
-    setNotificationUnread(count => Math.max(0, count - 1));
+    if (!error) {
+      const wasUnread = notifications.some(item => item.id === notificationId && !item.read_at);
+      setNotifications(items => items.map(item => item.id === notificationId ? { ...item, read_at: new Date().toISOString() } : item));
+      if (wasUnread) setNotificationUnread(count => Math.max(0, count - 1));
+    }
   }
 
   async function trackAdvertisingCampaignClick(campaignId: string) {
@@ -1055,9 +1058,10 @@ export default function App() {
 
   return <main className="shell" dir="rtl">
     <header className="menugo-glass-header"><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME}</strong><span className="header-spacer"/>
+      {new URLSearchParams(window.location.search).get('fromAdmin') === '1' && <a className="manager-return-link" href={`${import.meta.env.BASE_URL}admin-login/`}>لوحة التحكم</a>}
       <button type="button" className="header-auth-trigger" onClick={() => { setMessage(''); setAuthOpen(true); }}>{customerSignedIn ? 'حسابي' : 'تسجيل الدخول'}</button>
       <PwaInstallButton />
-      {notifications.length > 0 && <span className="notification-count" aria-label={`${notificationUnread} إشعار غير مقروء`}>الإشعارات {notificationUnread > 0 ? `(${notificationUnread})` : ''}</span>}
+      <button type="button" className="notification-bell" aria-label={`الإشعارات، ${notificationUnread} غير مقروء`} aria-expanded={showNotificationPanel} onClick={() => setShowNotificationPanel(value => !value)}>🔔 {notificationUnread > 0 && <span className="notification-count">{notificationUnread}</span>}</button>
       <span className="cart-pill">السلة: {cartCount} · {formatSyp(cartTotal)}</span></header>
     {!customerSignedIn && siteAdvertisingCampaigns.filter(campaign => !dismissedSiteCampaigns.includes(campaign.id)).slice(0, 1).map(campaign => {
       const imageUrl = campaign.image_url?.startsWith('https://') ? campaign.image_url : null;
@@ -1078,16 +1082,18 @@ export default function App() {
       {directDeliveryOpen && <div className="checkout-panel">
         <h3>موقع الاستلام</h3>
         <label>عنوان الاستلام<input value={directPickupAddress} onChange={e=>{setDirectPickupAddress(e.target.value);setDirectDeliveryQuote(null);}} placeholder="اسم المتجر أو العنوان بالتفصيل"/></label>
-        <MapPicker title="حدد موقع الاستلام على الخريطة" latitude={directPickupLatitude} longitude={directPickupLongitude}
-          onChange={(lat,lng,address)=>{setDirectPickupLatitude(lat);setDirectPickupLongitude(lng);if(address)setDirectPickupAddress(address);setDirectDeliveryQuote(null);}}/>
         <div className="address-grid">
           <label>اسم جهة الاستلام<input value={directPickupContactName} onChange={e=>setDirectPickupContactName(e.target.value)} /></label>
           <label>هاتف جهة الاستلام<input dir="ltr" value={directPickupContactPhone} onChange={e=>setDirectPickupContactPhone(normalizeDigits(e.target.value))} /></label>
         </div>
         <h3>موقع التسليم</h3>
         <label>عنوان التسليم<input value={directDropoffAddress} onChange={e=>{setDirectDropoffAddress(e.target.value);setDirectDeliveryQuote(null);}} placeholder="العنوان بالتفصيل"/></label>
-        <MapPicker title="حدد موقع التسليم على الخريطة" latitude={directDropoffLatitude} longitude={directDropoffLongitude}
-          onChange={(lat,lng,address)=>{setDirectDropoffLatitude(lat);setDirectDropoffLongitude(lng);if(address)setDirectDropoffAddress(address);setDirectDeliveryQuote(null);}}/>
+        <DualLocationMapPicker
+          pickup={{ latitude: directPickupLatitude, longitude: directPickupLongitude, address: directPickupAddress }}
+          dropoff={{ latitude: directDropoffLatitude, longitude: directDropoffLongitude, address: directDropoffAddress }}
+          onPickupChange={(lat,lng,address)=>{setDirectPickupLatitude(lat);setDirectPickupLongitude(lng);if(address)setDirectPickupAddress(address);setDirectDeliveryQuote(null);}}
+          onDropoffChange={(lat,lng,address)=>{setDirectDropoffLatitude(lat);setDirectDropoffLongitude(lng);if(address)setDirectDropoffAddress(address);setDirectDeliveryQuote(null);}}
+        />
         <div className="address-grid">
           <label>اسم المستلم<input value={directDropoffContactName} onChange={e=>setDirectDropoffContactName(e.target.value)} /></label>
           <label>هاتف المستلم<input dir="ltr" value={directDropoffContactPhone} onChange={e=>setDirectDropoffContactPhone(normalizeDigits(e.target.value))} /></label>
@@ -1111,9 +1117,9 @@ export default function App() {
       </div>}
     </section>}
 
-    {notifications.length > 0 && <section className="notification-panel" aria-label="الإشعارات">
+    {showNotificationPanel && <section className="notification-panel" aria-label="الإشعارات">
       <h2>آخر الإشعارات</h2>
-      <ul>{notifications.slice(0, 8).map(item => {
+      {notifications.length === 0 ? <p className="hint">لا توجد إشعارات حالياً.</p> : <ul>{notifications.slice(0, 8).map(item => {
         const isCampaign = item.data?.notification_type === 'marketing_campaign';
         const campaignId = typeof item.data?.campaign_id === 'string' ? item.data.campaign_id : '';
         const imageUrl = typeof item.data?.image_url === 'string' && item.data.image_url.startsWith('https://') ? item.data.image_url : '';
@@ -1131,9 +1137,8 @@ export default function App() {
           </div>
           {!item.read_at && <button className="secondary" onClick={() => void markNotificationRead(item.id)}>تحديد كمقروء</button>}
         </li>;
-      })}</ul>
+      })}</ul>}
     </section>}
-    {customerSignedIn && <NotificationPreferences />}
     <section className="hero menugo-crystal-hero"><p className="eyebrow">منصة طلب الطعام والتوصيل</p><h1>مطاعمك المفضلة، وطلبك حتى باب البيت</h1><p>تصفح المطاعم وقوائم الطعام بحرية. سجّل الدخول عند تأكيد طلبك لتتابع طلباتك بأمان.</p>
       <div className="hero-highlights"><span>مطاعم متنوعة</span><span>طلب سهل وآمن</span><span>حتى باب البيت</span></div>
       <p className="currency-note">جميع الأسعار والحسابات بالليرة السورية ({PLATFORM_CURRENCY_LABEL}) حصراً.</p>
@@ -1141,8 +1146,9 @@ export default function App() {
 
     {authOpen && <div className="auth-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setAuthOpen(false); }}>
       <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-dialog-title">
-        <button type="button" className="auth-dialog-close" aria-label="إغلاق" onClick={() => setAuthOpen(false)}>×</button>
-        {customerSignedIn ? <><p className="eyebrow">حساب MenuGo</p><h2 id="auth-dialog-title">أهلاً بك في حسابك</h2><p>أنت مسجل الدخول ويمكنك متابعة طلباتك وإدارة حسابك.</p><button className="auth-dialog-primary" onClick={() => setAuthOpen(false)}>متابعة التصفح</button><button className="secondary" onClick={() => { void signOut(); setAuthOpen(false); }}>تسجيل الخروج</button></> : <div className="auth-card"><p className="eyebrow">حساب العميل</p><h2 id="auth-dialog-title">{authMode === 'register' ? 'إنشاء حساب عميل جديد' : 'تسجيل الدخول'}</h2><p className="auth-dialog-caption">{authMode === 'register' ? 'أنشئ حسابك لتأكيد الطلبات ومتابعتها.' : 'سجّل الدخول لمتابعة طلباتك وتأكيد مشترياتك.'}</p>{authMode === 'register' && <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/></>}<label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(normalizeDigits(e.target.value))} placeholder="+9639XXXXXXXX" inputMode="tel"/><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button className="auth-dialog-primary" disabled={busy} onClick={authenticateCustomer}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button><button className="secondary" onClick={()=>{setAuthMode(authMode === 'register' ? 'login' : 'register');setMessage('');}}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'إنشاء حساب عميل جديد'}</button>{message && <p role="status">{message}</p>}</div>}
+        <button type="button" className="auth-dialog-close" aria-label="إغلاق" onClick={() => {setAuthOpen(false);setRegistrationChoice(false);}}>×</button>
+        {customerSignedIn ? <><p className="eyebrow">حساب MenuGo</p><h2 id="auth-dialog-title">أهلاً بك في حسابك</h2><p>أنت مسجل الدخول ويمكنك متابعة طلباتك وإدارة حسابك.</p><button className="auth-dialog-primary" onClick={() => setAuthOpen(false)}>متابعة التصفح</button><button className="secondary" onClick={() => { void signOut(); setAuthOpen(false); }}>تسجيل الخروج</button></> : registrationChoice ? <div className="auth-card"><p className="eyebrow">إنشاء حساب جديد</p><h2 id="auth-dialog-title">اختر نوع الحساب</h2><p className="auth-dialog-caption">حدد طريقة استخدامك لـ MenuGo.</p><button className="auth-dialog-primary" onClick={()=>{setRegistrationChoice(false);setAuthMode('register');setMessage('');}}>عميل — إنشاء حساب عميل</button><button className="secondary" onClick={()=>{window.location.href='deliverydriver://?mode=register';}}>سائق — الانتقال إلى تطبيق السائق</button><p className="hint">تسجيل السائق الجديد يتم من تطبيق MenuGo للسائقين، ويخضع طلب الانضمام لموافقة الإدارة.</p><button className="secondary" onClick={()=>setRegistrationChoice(false)}>رجوع</button></div> : <div className="auth-card"><p className="eyebrow">حساب العميل</p><h2 id="auth-dialog-title">{authMode === 'register' ? 'إنشاء حساب عميل جديد' : 'تسجيل الدخول'}</h2><p className="auth-dialog-caption">{authMode === 'register' ? 'أنشئ حسابك لتأكيد الطلبات ومتابعتها.' : 'سجّل الدخول لمتابعة طلباتك وتأكيد مشترياتك.'}</p>{authMode === 'register' && <><label>الاسم الكامل</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="اسمك"/></>}<label>رقم الهاتف مع رمز الدولة</label><input dir="ltr" value={phone} onChange={e=>setPhone(normalizeDigits(e.target.value))} placeholder="+9639XXXXXXXX" inputMode="tel"/><label>كلمة المرور</label><input type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 أحرف على الأقل"/><button className="auth-dialog-primary" disabled={busy} onClick={authenticateCustomer}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button>{authMode === 'login' && <button className="secondary" onClick={()=>{setRegistrationChoice(true);setMessage('');}}>إنشاء حساب جديد</button>}
+        {authMode === 'register' && <button className="secondary" onClick={()=>{setAuthMode('login');setMessage('');}}>لدي حساب بالفعل</button>}{message && <p role="status">{message}</p>}</div>}
       </section>
     </div>}
 
@@ -1182,8 +1188,10 @@ export default function App() {
         </article>)}</div>}
     </section>}
 
-    {customerSignedIn && <section className="customer-support-panel">
-      <div className="catalog-heading"><div><p className="eyebrow">المساعدة وخدمة العملاء</p><h2>الشكاوى والبلاغات</h2><p className="hint">أرسل شكوى مرتبطة بطلب أو استفساراً عاماً، وتابع ردود فريق الدعم وحالة المعالجة.</p></div><button className="secondary" disabled={supportTicketLoading} onClick={() => void loadCustomerSupportTickets()}>{supportTicketLoading ? 'جارٍ التحديث...' : 'تحديث الشكاوى'}</button></div>
+    {customerSignedIn && <details className="customer-support-panel customer-support-collapsible">
+      <summary><span>الشكاوى والبلاغات</span><span className="support-summary-hint">اضغط لفتح القسم</span></summary>
+      <div className="customer-support-content">
+      <div className="catalog-heading"><div><p className="eyebrow">المساعدة وخدمة العملاء</p><p className="hint">أرسل شكوى مرتبطة بطلب أو استفساراً عاماً، وتابع ردود فريق الدعم وحالة المعالجة.</p></div><button className="secondary" disabled={supportTicketLoading} onClick={() => void loadCustomerSupportTickets()}>{supportTicketLoading ? 'جارٍ التحديث...' : 'تحديث الشكاوى'}</button></div>
       <div className="customer-support-form">
         <label>الطلب المرتبط (اختياري)<select value={supportOrderId} onChange={event => setSupportOrderId(event.target.value)}><option value="">استفسار عام بدون طلب</option>{customerOrderHistory.map(order => <option key={order.id} value={order.id}>طلب #{order.order_number} · {order.restaurant_name || 'دليفري مباشر'}</option>)}</select></label>
         <label>نوع المشكلة<select value={supportCategory} onChange={event => setSupportCategory(event.target.value)}><option value="order_issue">مشكلة في الطلب</option><option value="restaurant">شكوى على المطعم</option><option value="driver">شكوى على السائق</option><option value="delivery">مشكلة في التوصيل</option><option value="payment">مشكلة في الدفع</option><option value="other">أخرى</option></select></label>
@@ -1201,7 +1209,8 @@ export default function App() {
           {ticket.status !== 'closed' && <div className="customer-support-reply"><textarea rows={2} value={supportReplyDrafts[ticket.id] ?? ''} onChange={event => setSupportReplyDrafts(current => ({ ...current, [ticket.id]: event.target.value }))} placeholder="أضف رسالة أو معلومة لفريق الدعم..."/><button className="secondary" disabled={busy || (supportReplyDrafts[ticket.id] ?? '').trim().length < 2} onClick={() => void replyToCustomerSupportTicket(ticket.id)}>إرسال رد</button></div>}
         </article>)}
       </div>
-    </section>}
+      </div>
+    </details>}
 
     <section className="catalog"><div className="catalog-heading"><div><p className="eyebrow">اكتشف المطاعم</p><h2>المطاعم المتاحة</h2></div><div className="nearby-tools"><span>{restaurants.length} مطعم</span><button className="secondary" disabled={nearbyLoading} onClick={findNearbyRestaurants}>{nearbyLoading ? 'جارٍ تحديد الموقع...' : nearbyMode ? 'تحديث المطاعم الأقرب' : 'اعثر على الأقرب إلى موقعي'}</button>{nearbyMode && <button className="text-button" onClick={() => { setNearbyMode(false); setNearbyRestaurants({}); setNearbyMessage(''); }}>إلغاء ترتيب المسافة</button>}</div></div>
       {nearbyMessage && <p className="nearby-message" role="status">{nearbyMessage}</p>}

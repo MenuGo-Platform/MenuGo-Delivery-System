@@ -451,3 +451,11 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 .admin-route-switch a{display:inline-flex;align-items:center;justify-content:center;padding:8px 15px;border-radius:10px;color:#46327d;text-decoration:none;font-weight:700;white-space:nowrap}
 .admin-route-switch a[aria-current="page"]{background:linear-gradient(135deg,#47327e,#7256a8);color:#fff;box-shadow:0 5px 14px #47327e30}
 @media(max-width:620px){.admin-shell-header{align-items:center}.admin-route-switch{width:100%;margin-inline-start:0}.admin-route-switch a{flex:1}.admin-shell-header>strong{font-size:15px}}
+
+/* Session 1: manager notification bell */
+.admin-notification-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;margin-inline-start:10px;border:1px solid var(--border,#d9e0e8);border-radius:12px;background:var(--surface,#fff);color:inherit;font-size:1.2rem;cursor:pointer}
+.admin-notification-bell span{position:absolute;top:-6px;inset-inline-end:-6px;min-width:19px;height:19px;padding:0 4px;border-radius:999px;background:#c62828;color:#fff;font-size:11px;line-height:19px;text-align:center}
+
+
+/* Session 2 — keep manager navigation available while scrolling. */
+.shell>.admin-shell-header{position:sticky;top:0;z-index:80;padding:10px 12px;margin:0 0 16px;border:1px solid #e4e0ed;border-radius:0 0 16px 16px;background:rgba(255,255,255,.94);box-shadow:0 8px 24px rgba(32,24,55,.10);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}

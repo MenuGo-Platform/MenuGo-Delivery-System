@@ -215,6 +215,21 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
+    const applyRegistrationIntent = (url: string | null) => {
+      if (!url) return;
+      try {
+        const parsed = new URL(url);
+        if (parsed.searchParams.get('mode') === 'register' || parsed.pathname.toLowerCase().includes('register')) {
+          setAuthMode('register');
+        }
+      } catch { /* Ignore malformed external links. */ }
+    };
+    void Linking.getInitialURL().then(applyRegistrationIntent);
+    const subscription = Linking.addEventListener('url', event => applyRegistrationIntent(event.url));
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
     if (!supabase) {
       setLoading(false);
       return;

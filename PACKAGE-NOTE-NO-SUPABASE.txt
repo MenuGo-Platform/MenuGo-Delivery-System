@@ -1,0 +1,7 @@
+MenuGo project package (without Supabase database assets)
+
+This archive contains the full application/source project from MenuGo-Session-3-Updated.zip, excluding the top-level supabase/ directory (migrations, database tests, operations notes, and Supabase CLI config).
+
+Supabase client integration files inside the applications are intentionally retained because the apps use the existing Supabase backend. No database or live project was modified.
+
+Use the separate MenuGo-SUPABASE-ONLY.zip for the database assets. Review migrations and your current database state before applying anything; do not blindly re-run migrations already applied.

@@ -36,6 +36,9 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
+  // Never cache or intercept API/auth/function traffic (rest\/v1|auth\/v1|functions\/v1).
+  if (/rest\/v1|auth\/v1|functions\/v1/.test(url.pathname)) return;
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
@@ -61,4 +64,54 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+
+  const title = typeof payload.title === 'string' && payload.title.trim()
+    ? payload.title
+    : 'MenuGo';
+  const options = {
+    body: typeof payload.body === 'string' ? payload.body : 'لديك إشعار جديد',
+    icon: new URL('icons/icon-192.png', APP_BASE_URL).href,
+    badge: new URL('icons/icon-192.png', APP_BASE_URL).href,
+    data: { url: typeof payload.url === 'string' ? payload.url : APP_HOME },
+    tag: typeof payload.tag === 'string' ? payload.tag : 'menugo-notification',
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const requested = event.notification.data?.url;
+  let target = APP_HOME;
+  if (typeof requested === 'string') {
+    try {
+      const candidate = new URL(requested, APP_BASE_URL);
+      if (candidate.origin === APP_BASE.origin && candidate.pathname.startsWith(APP_BASE.pathname)) {
+        target = candidate.href;
+      }
+    } catch {
+      target = APP_HOME;
+    }
+  }
+
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(APP_BASE_URL) && 'focus' in client) {
+        await client.navigate(target);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target);
+  })());
 });
