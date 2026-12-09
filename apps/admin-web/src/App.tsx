@@ -1002,7 +1002,7 @@ export default function App() {
   return <main className="shell" dir="rtl">
     <header className="admin-shell-header"><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — لوحة الإدارة</strong>
       <nav className="admin-route-switch" aria-label="التنقل بين الموقع ولوحة التحكم">
-        <a href={customerSiteHref}>الموقع</a>
+        <a href={customerSiteHref} onClick={() => { try { window.sessionStorage.setItem('menugo_manager_portal_return', '1'); } catch { /* The fromAdmin URL parameter remains as a fallback. */ } }}>الموقع</a>
         <a href={`${managerBasePath}`} aria-current="page">لوحة التحكم</a>
       </nav>
       {notificationAccess && <button type="button" className="admin-notification-bell" aria-label={`إشعارات المدير، ${staffNotifications.filter(item => !item.read_at).length} غير مقروء`} aria-expanded={staffNotificationsOpen} onClick={() => setStaffNotificationsOpen(value => !value)}>🔔 {staffNotifications.some(item => !item.read_at) && <span>{staffNotifications.filter(item => !item.read_at).length}</span>}</button>}
