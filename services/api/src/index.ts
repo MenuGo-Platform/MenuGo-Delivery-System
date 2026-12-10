@@ -15,6 +15,7 @@ export interface Env {
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_AUTH_TOKEN?: string;
   TWILIO_FROM?: string;
+  TEXTBEE_API_KEY?: string;
   SENDGRID_API_KEY?: string;
   EMAIL_FROM?: string;
   META_WHATSAPP_PHONE_NUMBER_ID?: string;
@@ -417,6 +418,45 @@ async function sendTwilioSms(env: Env, job: NotificationJob): Promise<ProviderRe
   return { ok: true, messageId: payload.sid };
 }
 
+async function sendTextBeeSms(env: Env, job: NotificationJob): Promise<ProviderResult> {
+  if (!env.TEXTBEE_API_KEY) {
+    return { ok: false, errorCode: "textbee_api_key_missing" };
+  }
+  if (!job.phone) {
+    return { ok: false, errorCode: "verified_phone_missing" };
+  }
+
+  const response = await fetch("https://api.textbee.dev/api/v1/gateway/send-sms", {
+    method: "POST",
+    headers: {
+      "x-api-key": env.TEXTBEE_API_KEY,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      recipients: [job.phone],
+      message: `${job.title}\\n${job.body}`,
+    }),
+    signal: AbortSignal.timeout(12000),
+  });
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      errorCode: `textbee_http_${response.status}`,
+    };
+  }
+
+  const payload = await response.json() as {
+    data?: { success?: boolean; smsBatchId?: string };
+  };
+
+  if (payload.data?.success === false || !payload.data?.smsBatchId) {
+    return { ok: false, errorCode: "textbee_acceptance_not_confirmed" };
+  }
+
+  return { ok: true, messageId: payload.data.smsBatchId };
+}
+
 async function sendSendGridEmail(env: Env, job: NotificationJob): Promise<ProviderResult> {
   if (!env.SENDGRID_API_KEY || !env.EMAIL_FROM) return { ok: false, errorCode: "sendgrid_credentials_missing" };
   if (!job.email) return { ok: false, errorCode: "verified_email_missing" };
@@ -468,7 +508,9 @@ async function sendMetaWhatsApp(env: Env, job: NotificationJob): Promise<Provide
 async function deliverNotification(env: Env, job: NotificationJob): Promise<ProviderResult> {
   switch (job.channel) {
     case "push": return sendExpoPush(env, job);
-    case "sms": return sendTwilioSms(env, job);
+    case "sms": return env.TEXTBEE_API_KEY
+      ? sendTextBeeSms(env, job)
+      : sendTwilioSms(env, job);
     case "email": return sendSendGridEmail(env, job);
     case "whatsapp": return sendMetaWhatsApp(env, job);
   }
