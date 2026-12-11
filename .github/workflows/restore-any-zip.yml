@@ -6,7 +6,7 @@ on:
     branches:
       - main
     paths:
-      - 'MenuGo-Driver-Compatibility-Fix.zip'
+      - 'MenuGo-Driver-Compatibility-Fix-Inspected.zip'
 
   workflow_dispatch:
 
@@ -40,10 +40,12 @@ jobs:
           from pathlib import Path, PurePosixPath
 
           root = Path.cwd().resolve()
-          archive = root / "MenuGo-Driver-Compatibility-Fix.zip"
+          archive = root / "MenuGo-Driver-Compatibility-Fix-Inspected.zip"
 
           if not archive.is_file():
-              raise SystemExit("ERROR: New project ZIP was not found.")
+              raise SystemExit(
+                  "ERROR: MenuGo-Driver-Compatibility-Fix-Inspected.zip was not found."
+              )
 
           if not zipfile.is_zipfile(archive):
               raise SystemExit("ERROR: Project ZIP is invalid.")
@@ -176,7 +178,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          test ! -f "MenuGo-Driver-Compatibility-Fix.zip"
+          test ! -f "MenuGo-Driver-Compatibility-Fix-Inspected.zip"
           test -f "apps/driver-app/package.json"
 
           echo "Project extraction verified."
