@@ -6,7 +6,7 @@ on:
     branches:
       - main
     paths:
-      - 'MenuGo-Project-COMPLETE-NO-SUPABASE.zip'
+      - 'MenuGo-Delivery-System-Session-5-Without-Supabase.zip'
       - 'MenuGo-SUPABASE-ONLY.zip'
 
   workflow_dispatch:
@@ -41,7 +41,7 @@ jobs:
           from pathlib import Path, PurePosixPath
 
           root = Path.cwd().resolve()
-          archive = root / "MenuGo-Project-COMPLETE-NO-SUPABASE.zip"
+          archive = root / "MenuGo-Delivery-System-Session-5-Without-Supabase.zip"
 
           if not archive.is_file():
               print("Project ZIP not uploaded. Skipping project extraction.")
@@ -57,25 +57,19 @@ jobs:
                   if info.is_dir():
                       continue
 
-                  path = PurePosixPath(
-                      info.filename.replace("\\", "/")
-                  )
+                  path = PurePosixPath(info.filename.replace("\\", "/"))
 
                   if (
                       path.is_absolute()
                       or ".." in path.parts
                       or (path.parts and ":" in path.parts[0])
                   ):
-                      raise SystemExit(
-                          f"Unsafe archive path: {info.filename}"
-                      )
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
 
                   mode = info.external_attr >> 16
 
                   if stat.S_ISLNK(mode):
-                      raise SystemExit(
-                          f"Symbolic link rejected: {info.filename}"
-                      )
+                      raise SystemExit(f"Symbolic link rejected: {info.filename}")
 
                   entries.append((info, path))
 
@@ -102,23 +96,15 @@ jobs:
                   if not parts or ".git" in parts:
                       continue
 
-                  # Preserve existing GitHub Actions workflows.
                   if parts[:2] == (".github", "workflows"):
                       continue
 
-                  destination = (
-                      root / Path(*parts)
-                  ).resolve()
+                  destination = (root / Path(*parts)).resolve()
 
                   if root not in destination.parents:
-                      raise SystemExit(
-                          f"Unsafe destination: {info.filename}"
-                      )
+                      raise SystemExit(f"Unsafe destination: {info.filename}")
 
-                  destination.parent.mkdir(
-                      parents=True,
-                      exist_ok=True
-                  )
+                  destination.parent.mkdir(parents=True, exist_ok=True)
 
                   with z.open(info) as source:
                       with destination.open("wb") as target:
@@ -164,8 +150,7 @@ jobs:
           set -euo pipefail
 
           git config user.name "github-actions[bot]"
-          git config user.email \
-            "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
 
@@ -181,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ -f "MenuGo-Project-COMPLETE-NO-SUPABASE.zip" ]; then
+          if [ -f "MenuGo-Delivery-System-Session-5-Without-Supabase.zip" ]; then
             echo "Project ZIP still exists; extraction may not have run."
           else
             echo "Project ZIP is absent (expected after extraction)."
