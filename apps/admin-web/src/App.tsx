@@ -258,7 +258,7 @@ export default function App() {
   const [expandedOperationOrders, setExpandedOperationOrders] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (!supabase || !hasPortalAccess || tab !== 'tracking') return;
+    if (!supabase || !notificationAccess || tab !== 'tracking') return;
     let active = true;
     const refresh = async () => {
       const { data, error } = await supabase!.rpc('get_staff_live_driver_locations');
@@ -272,7 +272,7 @@ export default function App() {
       .subscribe();
     const poll = window.setInterval(() => { void refresh(); }, 20000);
     return () => { active = false; window.clearInterval(poll); void supabase!.removeChannel(channel); };
-  }, [hasPortalAccess, tab]);
+  }, [notificationAccess, tab]);
 
   const loadDashboardData = useCallback(async () => {
     if (!supabase) return;
@@ -1049,7 +1049,7 @@ export default function App() {
         <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>
         <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}>تعيين ونقل الطلبات ({orders.length})</button>
         <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}>قواعد أجور التوصيل</button>
-        <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>
+        {notificationAccess && <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>}
         <button className={tab === 'whatsapp' ? 'active' : ''} onClick={() => setTab('whatsapp')}>طلبات واتساب ({whatsappOrders.length})</button>
         <button className={tab === 'phone' ? 'active' : ''} onClick={() => setTab('phone')}>الطلبات الهاتفية ({phoneOrders.length})</button>
         <button className={tab === 'direct' ? 'active' : ''} onClick={() => setTab('direct')}>الدليفري المباشر ({directOrders.length})</button>
@@ -1332,7 +1332,7 @@ export default function App() {
           </article>)}
       </div>}
 
-      {tab === 'tracking' && <section className="panel tracking-panel">
+      {tab === 'tracking' && notificationAccess && <section className="panel tracking-panel">
         <div className="section-heading"><div><h2>مواقع السائقين أثناء التوصيل</h2><p>تظهر المواقع الحديثة للمهام النشطة فقط. الموقع الذي تجاوز 90 ثانية لا يعرض على أنه مباشر.</p></div><button className="secondary" onClick={() => { if (supabase) void supabase.rpc('get_staff_live_driver_locations').then(({data}) => setLiveDrivers((data ?? []) as AdminLiveDriver[])); }}>تحديث المواقع</button></div>
         <AdminLiveMap locations={liveDrivers}/>
         {!liveDrivers.length ? <p className="empty-state">لا توجد مواقع مستلمة لمهام توصيل نشطة حالياً.</p> : <div className="tracking-list">

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
+import MapView, { Marker, Polyline } from 'react-native-maps';
+import type { Region } from 'react-native-maps';
 import Constants from 'expo-constants';
 import {
   ActivityIndicator,
@@ -50,7 +52,7 @@ type OrderSummary = {
 
 type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
 type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
-type DriverNotificationChannel = 'push' | 'sms' | 'email' | 'whatsapp';
+type DriverNotificationChannel = 'push' | 'email';
 type AssignmentCard = {
   id: string;
   status: 'offered' | 'accepted';
@@ -118,13 +120,29 @@ function vehicleText(vehicle: DriverRecord['vehicles']): string {
     .filter(Boolean).join(' · ');
 }
 
+function snapshotCoordinates(value: OrderSummary['delivery_address_snapshot']): { latitude: number; longitude: number } | null {
+  if (!value) return null;
+  let data: Record<string, unknown> = {};
+  if (typeof value === 'string') { try { data = JSON.parse(value) as Record<string, unknown>; } catch { return null; } }
+  else data = value;
+  const lat = Number(data.latitude ?? data.lat ?? data.latitud);
+  const lng = Number(data.longitude ?? data.lng ?? data.lon ?? data.long);
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    ? { latitude: lat, longitude: lng } : null;
+}
+
 export default function HomeScreen() {
   const [session, setSession] = useState<Session | null>(null);
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [city, setCity] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [recoverySecret, setRecoverySecret] = useState('');
+  const [vehicleType, setVehicleType] = useState<'bicycle'|'motorcycle'|'car'|'van'|'other'>('car');
+  const [plateNumber, setPlateNumber] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
@@ -136,7 +154,7 @@ export default function HomeScreen() {
   const [directPurchaseAmount, setDirectPurchaseAmount] = useState('');
   const [pushRegistrationStatus, setPushRegistrationStatus] = useState('لم يتم تفعيل إشعارات الجهاز بعد.');
   const [driverNotifications, setDriverNotifications] = useState<DriverNotification[]>([]);
-  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false, sms: false, email: false, whatsapp: false });
+  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false, email: false });
   const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
   const [preferenceMessage, setPreferenceMessage] = useState('');
 
@@ -252,7 +270,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!supabase || !session?.user.id) {
       setDriverNotifications([]);
-      setDriverNotificationPreferences({ push: false, sms: false, email: false, whatsapp: false });
+      setDriverNotificationPreferences({ push: false, email: false });
       return;
     }
     const userId = session.user.id;
@@ -267,7 +285,7 @@ export default function HomeScreen() {
       setDriverNotifications((notificationResult.data ?? []) as DriverNotification[]);
       if (!preferenceResult.error && preferenceResult.data) {
         const data = preferenceResult.data as Record<string, boolean>;
-        setDriverNotificationPreferences({ push: Boolean(data.push), sms: Boolean(data.sms), email: Boolean(data.email), whatsapp: Boolean(data.whatsapp) });
+        setDriverNotificationPreferences({ push: Boolean(data.push), email: Boolean(data.email) });
       }
     };
     void refreshNotifications();
@@ -357,6 +375,8 @@ export default function HomeScreen() {
 
   const [liveTrackingStatus, setLiveTrackingStatus] = useState('بانتظار مهمة توصيل نشطة');
   const [activeOrderContact, setActiveOrderContact] = useState<ActiveOrderContact | null>(null);
+  const [driverMapPosition, setDriverMapPosition] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [failureReason, setFailureReason] = useState('تعذر الوصول إلى العميل');
 
   useEffect(() => {
     if (!supabase || !activeAssignment?.id) { setActiveOrderContact(null); return; }
@@ -395,6 +415,7 @@ export default function HomeScreen() {
         }
         const publish = async (position: Location.LocationObject) => {
           if (cancelled || !supabase) return;
+          setDriverMapPosition({ latitude: position.coords.latitude, longitude: position.coords.longitude });
           const { error } = await supabase.rpc('driver_publish_live_location', {
             p_assignment_id: activeAssignment.id,
             p_latitude: position.coords.latitude,
@@ -542,8 +563,21 @@ export default function HomeScreen() {
   async function authenticateDriver() {
     if (!supabase) { setMessage('إعدادات Supabase غير مكتملة.'); return; }
     if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) { setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...'); return; }
+    if (authMode === 'recover') {
+      if (recoverySecret.trim().length < 8 || newPassword.length < 8) { setMessage('أدخل رمز الاستعادة وكلمة مرور جديدة من 8 أحرف على الأقل.'); return; }
+      setBusy(true); setMessage('');
+      const { data, error } = await supabase.functions.invoke('recover-driver-password', {
+        body: { phone: phone.trim(), recoverySecret, newPassword },
+      });
+      setBusy(false);
+      if (error || !data?.ok) { setMessage(data?.error || error?.message || 'تعذر استعادة الحساب.'); return; }
+      setPassword(newPassword); setRecoverySecret(''); setNewPassword(''); setAuthMode('login');
+      setMessage(data.message || 'تم تحديث كلمة المرور. يمكنك تسجيل الدخول الآن.');
+      return;
+    }
     if (password.length < 8) { setMessage('كلمة المرور يجب ألا تقل عن 8 أحرف.'); return; }
-    if (authMode === 'register' && (!fullName.trim() || !city.trim())) { setMessage('أدخل الاسم الكامل والمدينة لتقديم طلب الانضمام.'); return; }
+    if (authMode === 'register' && (!fullName.trim() || !city.trim() || recoverySecret.trim().length < 8 || !plateNumber.trim())) { setMessage('أدخل الاسم والمدينة ورمز الاستعادة (8 أحرف على الأقل) ورقم المركبة.'); return; }
+    if (authMode === 'register' && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setMessage('تحقق من صيغة البريد الإلكتروني.'); return; }
     setBusy(true); setMessage('');
     if (authMode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
@@ -553,11 +587,17 @@ export default function HomeScreen() {
     const { data, error } = await supabase.auth.signUp({ phone: phone.trim(), password, options: { data: { full_name: fullName.trim() } } });
     if (error || !data.user) { setBusy(false); setMessage(error?.message ?? 'تعذر إنشاء الحساب.'); return; }
     if (!data.session) { setBusy(false); setMessage('الحساب أُنشئ لكن Supabase يطلب تأكيد الهاتف. عطّل Confirm phone من إعدادات Auth لاستخدام النظام دون SMS.'); return; }
-    const { error: applicationError } = await supabase.from('driver_applications').insert({
-      user_id: data.user.id, full_name: fullName.trim(), phone: phone.trim(), city: city.trim()
+    if (email.trim()) {
+      const { error: emailError } = await supabase.auth.updateUser({ email: email.trim() });
+      if (emailError) { setBusy(false); setMessage(`تم إنشاء الحساب، لكن تعذر إرسال رسالة تحقق البريد: ${emailError.message}`); return; }
+    }
+    const { error: applicationError } = await supabase.rpc('submit_driver_application_secure', {
+      p_full_name: fullName.trim(), p_phone: phone.trim(), p_city: city.trim(),
+      p_email: email.trim() || null, p_vehicle_type: vehicleType,
+      p_plate_number: plateNumber.trim(), p_recovery_secret: recoverySecret
     });
     setBusy(false);
-    setMessage(applicationError ? `تم إنشاء الحساب لكن تعذر إرسال طلب الانضمام: ${applicationError.message}` : 'تم إرسال طلب انضمامك. لن تتمكن من استقبال المهام قبل موافقة المدير.');
+    setMessage(applicationError ? `تم إنشاء الحساب لكن تعذر إرسال طلب الانضمام: ${applicationError.message}` : 'تم إرسال طلب انضمامك. تحقق من بريدك إن أضفته. لن تتمكن من استقبال المهام قبل موافقة المدير.');
   }
 
   async function signOut() {
@@ -654,6 +694,16 @@ export default function HomeScreen() {
     if (session) await loadDashboard(session.user.id);
   }
 
+  async function recordMilestone(assignmentId: string, milestone: string, reason: string | null = null) {
+    if (!supabase || !session) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('driver_record_delivery_milestone', {
+      p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: reason,
+    });
+    setBusy(false);
+    setMessage(error ? `تعذر حفظ المرحلة: ${error.message}` : 'تم حفظ مرحلة التوصيل ووقتها.');
+  }
+
   async function updateDeliveryStatus(assignmentId: string, nextStatus: string) {
     if (!supabase || !session) return;
     setBusy(true);
@@ -662,9 +712,22 @@ export default function HomeScreen() {
       p_assignment_id: assignmentId,
       p_new_status: nextStatus,
     });
+    if (error) {
+      setBusy(false);
+      setMessage(error.message);
+      return;
+    }
+    const milestone = nextStatus === 'picked_up' ? 'picked_up'
+      : nextStatus === 'on_the_way' ? 'heading_to_customer'
+      : nextStatus === 'delivered' ? 'delivered' : null;
+    if (milestone) {
+      const { error: milestoneError } = await supabase.rpc('driver_record_delivery_milestone', {
+        p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: null,
+      });
+      if (milestoneError) setMessage(`تم تحديث حالة الطلب، لكن تعذر حفظ سجل المرحلة: ${milestoneError.message}`);
+      else setMessage(`تم تحديث حالة التوصيل: ${statusLabel[nextStatus] ?? nextStatus}`);
+    } else setMessage(`تم تحديث حالة التوصيل: ${statusLabel[nextStatus] ?? nextStatus}`);
     setBusy(false);
-    if (error) setMessage(error.message);
-    else setMessage(`تم تحديث حالة التوصيل: ${statusLabel[nextStatus] ?? nextStatus}`);
     await loadDashboard(session.user.id);
   }
 
@@ -691,15 +754,32 @@ export default function HomeScreen() {
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder="الاسم الكامل" />
           <Text style={styles.label}>المدينة</Text>
           <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="المدينة" />
+          <Text style={styles.label}>البريد الإلكتروني (اختياري)</Text>
+          <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
+          <Text style={styles.label}>رمز الاستعادة السري (إلزامي، 8 أحرف على الأقل)</Text>
+          <TextInput style={styles.input} value={recoverySecret} onChangeText={setRecoverySecret} placeholder="رمز خاص لاستعادة الحساب" secureTextEntry autoCapitalize="none" />
+          <Text style={styles.label}>نوع المركبة</Text>
+          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
+          <Text style={styles.label}>رقم المركبة / اللوحة (أدخل «غير متوفر» للدراجة الهوائية)</Text>
+          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+        </>}
+        {authMode === 'recover' && <>
+          <Text style={styles.label}>رمز الاستعادة السري</Text>
+          <TextInput style={styles.input} value={recoverySecret} onChangeText={setRecoverySecret} placeholder="رمز الاستعادة" secureTextEntry autoCapitalize="none" />
+          <Text style={styles.label}>كلمة المرور الجديدة</Text>
+          <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="8 أحرف على الأقل" secureTextEntry autoCapitalize="none" />
         </>}
         <Text style={styles.label}>رقم الهاتف مع رمز الدولة</Text>
         <TextInput style={styles.input} value={phone} onChangeText={(value) => setPhone(normalizeDigits(value))} placeholder="+963..." keyboardType="phone-pad" textAlign="left" autoCapitalize="none" />
-        <Text style={styles.label}>كلمة المرور</Text>
-        <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoCapitalize="none" />
+        {authMode !== 'recover' && <>
+          <Text style={styles.label}>كلمة المرور</Text>
+          <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoCapitalize="none" />
+        </>}
         <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={authenticateDriver}>
-          <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء حساب وإرسال طلب انضمام' : 'تسجيل الدخول'}</Text>
+          <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء حساب وإرسال طلب انضمام' : authMode === 'recover' ? 'استعادة كلمة المرور' : 'تسجيل الدخول'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
+        {authMode === 'login' && <TouchableOpacity onPress={() => { setRecoverySecret(''); setNewPassword(''); setAuthMode('recover'); setMessage(''); }}><Text style={styles.link}>نسيت كلمة المرور؟ استعادة بالرمز السري</Text></TouchableOpacity>}
+        <TouchableOpacity onPress={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setMessage(''); }}>
           <Text style={styles.link}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'التسجيل كسائق جديد'}</Text>
         </TouchableOpacity>
         {!!message && <Text style={styles.message}>{message}</Text>}
@@ -790,7 +870,7 @@ export default function HomeScreen() {
           <Text style={styles.secondaryButtonText}>تفعيل إشعارات هذا الجهاز</Text>
         </TouchableOpacity>
         <Text style={styles.preferenceTitle}>قنوات إضافية (اختيارية)</Text>
-        {([['push','إشعارات Push'],['sms','رسائل SMS'],['email','البريد الإلكتروني'],['whatsapp','واتساب']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
+        {([['push','إشعارات Push'],['email','البريد الإلكتروني']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
           <Text style={styles.preferenceLabel}>{label}</Text>
           <Switch value={driverNotificationPreferences[channel]} disabled={preferenceSaving !== null}
             onValueChange={value => void updateDriverNotificationPreference(channel,value)} />
@@ -833,6 +913,25 @@ export default function HomeScreen() {
             {activeAssignment.phoneDetails.workflow_status === 'purchased' && <Text style={styles.small}>تم تسجيل شراء الطعام.</Text>}
           </>}
         </View>}
+        {(() => {
+          const pickup = snapshotCoordinates(activeAssignment.order.order_channel === 'direct'
+            ? activeAssignment.order.pickup_address_snapshot ?? null : null);
+          const dropoff = snapshotCoordinates(activeAssignment.order.delivery_address_snapshot);
+          const points = [driverMapPosition, pickup, dropoff].filter(Boolean) as Array<{ latitude: number; longitude: number }>;
+          const initial = driverMapPosition ?? pickup ?? dropoff;
+          if (!initial) return <View style={styles.mapFallback}><Text style={styles.detail}>لا تتوفر إحداثيات محفوظة لنقاط الرحلة لعرضها على الخريطة. تحقق من أن عناوين الاستلام والتسليم تحتوي إحداثيات.</Text></View>;
+          const region: Region = { ...initial, latitudeDelta: 0.035, longitudeDelta: 0.035 };
+          return <View style={styles.mapWrap}>
+            <Text style={styles.sectionTitle}>خريطة المهمة</Text>
+            <MapView style={styles.driverMap} initialRegion={region} region={region} showsUserLocation showsMyLocationButton>
+              {driverMapPosition && <Marker coordinate={driverMapPosition} title="موقعي الحالي" pinColor="#0f766e" />}
+              {pickup && <Marker coordinate={pickup} title="نقطة الاستلام" pinColor="#2563eb" />}
+              {dropoff && <Marker coordinate={dropoff} title="نقطة التسليم" pinColor="#dc2626" />}
+              {points.length > 1 && <Polyline coordinates={points} strokeColor="#0f766e" strokeWidth={4} lineDashPattern={[8, 5]} />}
+            </MapView>
+            <Text style={styles.small}>الخط الظاهر يربط النقاط تقريبياً، وليس توجيهاً آلياً على الطرق.</Text>
+          </View>;
+        })()}
         <Text style={styles.detail}>عنوان العميل: {addressText(activeAssignment.order.delivery_address_snapshot)}</Text>
         {activeOrderContact?.available && activeOrderContact.customer && (
           <View style={styles.contactCard}>
@@ -873,6 +972,11 @@ export default function HomeScreen() {
         <View style={styles.progress}>
           <Text style={styles.progressText}>الحالة: {statusLabel[activeAssignment.order.status] ?? activeAssignment.order.status}</Text>
         </View>
+        {activeAssignment.order.status === 'assigned' && <View style={styles.milestoneBox}>
+          <Text style={styles.label}>مراحل الوصول إلى الاستلام</Text>
+          <ActionButton label="انطلقت إلى نقطة الاستلام" disabled={busy} onPress={() => recordMilestone(activeAssignment.id, 'heading_to_pickup')} />
+          <ActionButton label="وصلت إلى نقطة الاستلام" disabled={busy} onPress={() => recordMilestone(activeAssignment.id, 'arrived_at_pickup')} />
+        </View>}
         {activeAssignment.order.status === 'assigned' && (!activeAssignment.directDetails?.purchase_required || activeAssignment.directDetails.purchase_status === 'purchased') && (
           <ActionButton label={activeAssignment.order.order_channel === 'direct' ? 'استلمت الغرض من موقع الاستلام' : 'استلمت الطلب من المطعم'} disabled={busy} onPress={() => updateDeliveryStatus(activeAssignment.id, 'picked_up')} />
         )}
@@ -882,9 +986,14 @@ export default function HomeScreen() {
         {activeAssignment.order.status === 'picked_up' && (
           <ActionButton label="انطلقت إلى العميل" disabled={busy} onPress={() => updateDeliveryStatus(activeAssignment.id, 'on_the_way')} />
         )}
-        {activeAssignment.order.status === 'on_the_way' && (
+        {activeAssignment.order.status === 'on_the_way' && <View style={styles.milestoneBox}>
+          <ActionButton label="وصلت إلى العميل" disabled={busy} onPress={() => recordMilestone(activeAssignment.id, 'arrived_at_customer')} />
           <ActionButton label="تأكيد تسليم الطلب" disabled={busy} onPress={() => updateDeliveryStatus(activeAssignment.id, 'delivered')} />
-        )}
+          <Text style={styles.label}>إذا تعذّر التسليم، اختر السبب:</Text>
+          {['تعذر الوصول إلى العميل','العميل لا يجيب','العنوان غير صحيح','رفض العميل استلام الطلب','تعذر الوصول إلى الموقع','سبب آخر'].map(reason => <TouchableOpacity key={reason} style={[styles.reasonChoice, failureReason === reason && styles.reasonSelected]} onPress={() => setFailureReason(reason)}><Text style={styles.reasonText}>{reason}</Text></TouchableOpacity>)}
+          <ActionButton label="تسجيل تعذّر التسليم" disabled={busy} onPress={() => recordMilestone(activeAssignment.id, 'delivery_failed', failureReason)} />
+          <Text style={styles.small}>تسجيل التعذّر يحفظ السبب والوقت كسجل إداري؛ ولا يغلق الطلب تلقائياً في هذه النسخة.</Text>
+        </View>}
       </View>}
 
       {!activeAssignment && offeredAssignments.length === 0 && (
@@ -938,6 +1047,13 @@ function ActionButton({ label, disabled, onPress }: { label: string; disabled: b
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#f3f6fa' },
+  mapWrap: { gap: 8, marginTop: 8 },
+  driverMap: { height: 260, borderRadius: 14 },
+  mapFallback: { backgroundColor: '#fff7ed', padding: 12, borderRadius: 10 },
+  milestoneBox: { backgroundColor: '#f8fafc', borderRadius: 12, padding: 12, gap: 8 },
+  reasonChoice: { borderWidth: 1, borderColor: '#cbd5e1', padding: 10, borderRadius: 9 },
+  reasonSelected: { backgroundColor: '#ccfbf1', borderColor: '#0f766e' },
+  reasonText: { color: '#334155', textAlign: 'right', fontWeight: '700' },
   content: { padding: 18, paddingBottom: 36, gap: 14 },
   loginCard: { margin: 20, backgroundColor: '#fff', padding: 24, borderRadius: 20, gap: 10 },
   card: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#e5eaf1' },
@@ -952,6 +1068,11 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: '#eef2f7', borderRadius: 10, padding: 12, marginTop: 8 },
   secondaryButtonText: { color: '#172033', fontWeight: '800', textAlign: 'center' },
   preferenceTitle: { color: '#334155', fontWeight: '800', textAlign: 'right', marginTop: 10 },
+  vehicleChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  vehicleChoice: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 },
+  vehicleChoiceSelected: { backgroundColor: '#0f766e', borderColor: '#0f766e' },
+  vehicleChoiceText: { color: '#334155', fontWeight: '600' },
+  vehicleChoiceTextSelected: { color: '#ffffff' },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#edf0f4', paddingTop: 8 },
   preferenceLabel: { color: '#243247', fontWeight: '700', textAlign: 'right', flex: 1 },
   driverNotificationRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: '#edf0f4', paddingTop: 10 },

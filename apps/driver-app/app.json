@@ -35,7 +35,8 @@
             "deploymentTarget": "16.4"
           }
         }
-      ]
+      ],
+      "react-native-maps"
     ],
     "android": {
       "package": "com.delivery.driver",

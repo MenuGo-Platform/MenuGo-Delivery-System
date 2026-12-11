@@ -1,21 +1,21 @@
 # MenuGo — Session 2 verification report
 
-## Source archive
-- Input: `MenuGo-Session-1-Updated.zip`
-- ZIP integrity before edits: PASS (`ZipFile.testzip()` returned no corrupt entries)
+## Source
+- Input: `MenuGo-Delivery-System-Session-1-Modified.zip`
+- ZIP integrity before edits: PASS.
 
-## Checks performed
-- TypeScript/TSX syntax transpilation using the installed global TypeScript compiler API:
-  - `apps/customer-web/src/App.tsx` — PASS
-  - `apps/customer-web/src/components/DualLocationMapPicker.tsx` — PASS
-  - `apps/admin-web/src/App.tsx` — PASS
-- Existing Node test suite: 55 passed, 9 failed. Failures observed in the supplied environment/source include missing local TypeScript dependency, absent `.github/workflows/ci.yml`, and existing release-workflow expectations that do not match the archive's deploy workflow. These are not reported as passing.
-- Workspace lint: BLOCKED because local `typescript` package is not installed (`ERR_MODULE_NOT_FOUND`).
-- Customer web typecheck/build: BLOCKED because workspace dependencies and React type declarations are not installed. No successful production build is claimed.
-- Browser/Leaflet end-to-end testing: NOT RUN.
-- Live Supabase testing: NOT RUN; no database changes were made.
+## Changes
+- Management-only visibility for the all-drivers map in the admin UI.
+- Owner/admin-only RLS policy and RPC guard for all-drivers live location data.
+- Customer order-scoped tracking and driver own-assignment tracking were left intact.
 
-## Important notes
-- The direct-delivery map now uses one map with separate pickup/drop-off selection. Route pricing still uses the existing direct-delivery quote service; the map's dashed connector is a visual link between the two selected points, not a road-route geometry.
-- The return-to-dashboard link appears on the public site only when the user arrived through the manager's `الموقع` link (`fromAdmin=1`).
-- Production deployment should wait until dependencies are installed and all required app builds pass.
+## Verification
+- Static source assertions: PASS (UI gate, RLS policy, RPC authorization and active-order filter present).
+- ZIP integrity after packaging: to be verified after archive creation.
+- Typecheck/build: NOT RUN; workspace dependencies and pnpm lockfile are not available in this environment.
+- Live Supabase test: NOT RUN; migration has not been applied to any live project.
+
+## Remaining session work
+- Add an embedded map to the native driver app showing current position, pickup and drop-off.
+- Extend the driver/customer/admin map views with route geometry where supported by reliable route data.
+- Complete the agreed delivery milestones and failed-delivery reason workflow, preserving the existing order status model.

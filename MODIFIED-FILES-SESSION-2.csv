@@ -1,9 +1,6 @@
 file,change
-apps/customer-web/src/App.tsx,"Integrated single dual-location map; collapsed customer complaints panel; manager-context return link"
-apps/customer-web/src/components/DualLocationMapPicker.tsx,"Added one Leaflet map with independent pickup/drop-off markers, search, current location, drag support, and connector"
-apps/customer-web/src/styles.css,"Sticky customer header; collapsed complaints styling; dual-map controls and manager return link"
-apps/admin-web/src/App.tsx,"Added manager context to public-site navigation URL"
-apps/admin-web/src/styles.css,"Sticky manager header/navigation styling"
-CHANGELOG-SESSION-2.md,"Session 2 implementation notes"
-FINAL-TEST-REPORT-SESSION-2.md,"Session 2 verification results and limitations"
-MODIFIED-FILES-SESSION-2.csv,"Session 2 changed-file inventory"
+apps/admin-web/src/App.tsx,Restrict live-driver map tab and panel to owner/admin management access
+supabase/migrations/20261211004200_session2_manager_only_live_tracking.sql,Limit all-driver live tracking RLS and RPC to owner/admin while preserving customer and driver scoped access
+CHANGELOG-SESSION-2.md,Session 2 implementation notes
+FINAL-TEST-REPORT-SESSION-2.md,Session 2 verification results and remaining work
+MODIFIED-FILES-SESSION-2.csv,Session 2 changed-file inventory
