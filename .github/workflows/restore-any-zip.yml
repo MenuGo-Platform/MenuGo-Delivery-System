@@ -1,13 +1,12 @@
 
-name: Restore MenuGo v54 from uploaded ZIP
+name: Restore MenuGo Driver Compatibility Fix
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'MenuGo-Delivery-System-Session-5-Without-Supabase.zip'
-      - 'MenuGo-SUPABASE-ONLY.zip'
+      - 'MenuGo-Driver-Compatibility-Fix.zip'
 
   workflow_dispatch:
 
@@ -15,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: restore-menugo-v54
+  group: restore-menugo-driver-fix
   cancel-in-progress: false
 
 jobs:
@@ -29,7 +28,7 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Verify and extract project ZIP
+      - name: Verify and extract new project ZIP
         shell: bash
         run: |
           set -euo pipefail
@@ -41,11 +40,10 @@ jobs:
           from pathlib import Path, PurePosixPath
 
           root = Path.cwd().resolve()
-          archive = root / "MenuGo-Delivery-System-Session-5-Without-Supabase.zip"
+          archive = root / "MenuGo-Driver-Compatibility-Fix.zip"
 
           if not archive.is_file():
-              print("Project ZIP not uploaded. Skipping project extraction.")
-              raise SystemExit(0)
+              raise SystemExit("ERROR: New project ZIP was not found.")
 
           if not zipfile.is_zipfile(archive):
               raise SystemExit("ERROR: Project ZIP is invalid.")
@@ -57,19 +55,25 @@ jobs:
                   if info.is_dir():
                       continue
 
-                  path = PurePosixPath(info.filename.replace("\\", "/"))
+                  path = PurePosixPath(
+                      info.filename.replace("\\", "/")
+                  )
 
                   if (
                       path.is_absolute()
                       or ".." in path.parts
                       or (path.parts and ":" in path.parts[0])
                   ):
-                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                      raise SystemExit(
+                          f"Unsafe archive path: {info.filename}"
+                      )
 
                   mode = info.external_attr >> 16
 
                   if stat.S_ISLNK(mode):
-                      raise SystemExit(f"Symbolic link rejected: {info.filename}")
+                      raise SystemExit(
+                          f"Symbolic link rejected: {info.filename}"
+                      )
 
                   entries.append((info, path))
 
@@ -96,15 +100,23 @@ jobs:
                   if not parts or ".git" in parts:
                       continue
 
+                  # Keep existing GitHub Actions workflows.
                   if parts[:2] == (".github", "workflows"):
                       continue
 
-                  destination = (root / Path(*parts)).resolve()
+                  destination = (
+                      root / Path(*parts)
+                  ).resolve()
 
                   if root not in destination.parents:
-                      raise SystemExit(f"Unsafe destination: {info.filename}")
+                      raise SystemExit(
+                          f"Unsafe destination: {info.filename}"
+                      )
 
-                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.parent.mkdir(
+                      parents=True,
+                      exist_ok=True
+                  )
 
                   with z.open(info) as source:
                       with destination.open("wb") as target:
@@ -115,13 +127,13 @@ jobs:
           if extracted == 0:
               raise SystemExit("ERROR: No project files extracted.")
 
-          print(f"Successfully extracted {extracted} project files.")
+          print(f"Successfully extracted {extracted} files.")
 
           archive.unlink()
           print("Project ZIP removed after extraction.")
           PY
 
-      - name: Preserve Supabase ZIP without extraction
+      - name: Preserve Supabase archive
         shell: bash
         run: |
           set -euo pipefail
@@ -132,32 +144,30 @@ jobs:
 
           archive = Path("MenuGo-SUPABASE-ONLY.zip")
 
-          if not archive.is_file():
-              print("Supabase ZIP not uploaded. Nothing to preserve.")
-              raise SystemExit(0)
+          if archive.is_file():
+              if not zipfile.is_zipfile(archive):
+                  raise SystemExit("ERROR: Supabase ZIP is invalid.")
 
-          if not zipfile.is_zipfile(archive):
-              raise SystemExit("ERROR: Supabase ZIP is invalid.")
-
-          print("Supabase ZIP is valid.")
-          print("The archive will remain unchanged.")
-          print("No extraction or SQL execution will take place.")
+              print("Supabase ZIP is valid and remains untouched.")
+          else:
+              print("Supabase ZIP is not present. Nothing to preserve.")
           PY
 
-      - name: Commit restored project and preserve archives
+      - name: Commit restored project
         shell: bash
         run: |
           set -euo pipefail
 
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No additional changes to commit."
+            echo "No changes to commit."
           else
-            git commit -m "Restore MenuGo project and preserve Supabase archive"
+            git commit -m "Restore MenuGo driver compatibility fix"
             git push origin HEAD:main
           fi
 
@@ -166,24 +176,14 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ -f "MenuGo-Delivery-System-Session-5-Without-Supabase.zip" ]; then
-            echo "Project ZIP still exists; extraction may not have run."
-          else
-            echo "Project ZIP is absent (expected after extraction)."
-          fi
+          test ! -f "MenuGo-Driver-Compatibility-Fix.zip"
+          test -f "apps/driver-app/package.json"
+
+          echo "Project extraction verified."
+          echo "Driver app package.json exists."
 
           if [ -f "MenuGo-SUPABASE-ONLY.zip" ]; then
-            echo "Supabase ZIP is preserved."
-          else
-            echo "Supabase ZIP is not present in this run."
-          fi
-
-          if [ -d apps/customer-web ] && \
-             [ -d apps/admin-web ] && \
-             [ -d apps/restaurant-web ]; then
-            echo "All required web application folders exist."
-          else
-            echo "Project folders were not all verified."
+            echo "Supabase archive preserved."
           fi
 
           git log -1 --oneline
