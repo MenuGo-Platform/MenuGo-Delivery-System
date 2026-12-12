@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
-import * as Notifications from 'expo-notifications';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import type { Region } from 'react-native-maps';
-import Constants from 'expo-constants';
 import {
   ActivityIndicator,
   Linking,
   SafeAreaView,
   ScrollView,
   Switch,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -21,7 +18,6 @@ import {
 import type { Session } from '@supabase/supabase-js';
 import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
-import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 
 type DriverRecord = {
   id: string;
@@ -52,7 +48,7 @@ type OrderSummary = {
 
 type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
 type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
-type DriverNotificationChannel = 'push' | 'email';
+type DriverNotificationChannel = 'email';
 type AssignmentCard = {
   id: string;
   status: 'offered' | 'accepted';
@@ -152,9 +148,8 @@ export default function HomeScreen() {
   const [secondsNow, setSecondsNow] = useState(Date.now());
   const [phoneQuoteAmount, setPhoneQuoteAmount] = useState('');
   const [directPurchaseAmount, setDirectPurchaseAmount] = useState('');
-  const [pushRegistrationStatus, setPushRegistrationStatus] = useState('لم يتم تفعيل إشعارات الجهاز بعد.');
   const [driverNotifications, setDriverNotifications] = useState<DriverNotification[]>([]);
-  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false, email: false });
+  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ email: false });
   const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
   const [preferenceMessage, setPreferenceMessage] = useState('');
 
@@ -270,7 +265,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!supabase || !session?.user.id) {
       setDriverNotifications([]);
-      setDriverNotificationPreferences({ push: false, email: false });
+      setDriverNotificationPreferences({ email: false });
       return;
     }
     const userId = session.user.id;
@@ -285,7 +280,7 @@ export default function HomeScreen() {
       setDriverNotifications((notificationResult.data ?? []) as DriverNotification[]);
       if (!preferenceResult.error && preferenceResult.data) {
         const data = preferenceResult.data as Record<string, boolean>;
-        setDriverNotificationPreferences({ push: Boolean(data.push), email: Boolean(data.email) });
+        setDriverNotificationPreferences({ email: Boolean(data.email) });
       }
     };
     void refreshNotifications();
@@ -395,74 +390,72 @@ export default function HomeScreen() {
   }, [activeAssignment?.id, activeAssignment?.order.id]);
 
 
-  // Live tracking starts only after accepting a delivery assignment and stops
-  // immediately when that assignment is completed, cancelled, or removed.
+  // Phase 1 stability rebuild: publish live GPS only while the app is open.
+  // Background location is paused until the Android native runtime is verified stable.
   useEffect(() => {
     if (!supabase || !session?.user.id || !activeAssignment?.id) {
-      void Location.stopLocationUpdatesAsync(LIVE_LOCATION_TASK).catch(() => undefined);
       setLiveTrackingStatus('التتبع متوقف — لا توجد مهمة نشطة');
       return;
     }
     let cancelled = false;
     let watcher: Location.LocationSubscription | null = null;
+    const publish = async (position: Location.LocationObject) => {
+      if (cancelled || !supabase) return;
+      setDriverMapPosition({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      });
+      const { error } = await supabase.rpc('driver_publish_live_location', {
+        p_assignment_id: activeAssignment.id,
+        p_latitude: position.coords.latitude,
+        p_longitude: position.coords.longitude,
+        p_accuracy_meters: position.coords.accuracy,
+        p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0
+          ? position.coords.heading : null,
+        p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0
+          ? position.coords.speed : null,
+        p_recorded_at: new Date(position.timestamp).toISOString(),
+      });
+      if (!cancelled) {
+        setLiveTrackingStatus(error
+          ? 'تعذر إرسال الموقع — تحقق من الاتصال'
+          : `آخر إرسال: ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
+      }
+    };
     const start = async () => {
       try {
-        let foreground = await Location.getForegroundPermissionsAsync();
-        if (foreground.status !== 'granted') foreground = await Location.requestForegroundPermissionsAsync();
-        if (foreground.status !== 'granted') {
-          setLiveTrackingStatus('تعذر تحديث الموقع: إذن الموقع أثناء الاستخدام غير ممنوح');
+        let permission = await Location.getForegroundPermissionsAsync();
+        if (permission.status !== 'granted') {
+          permission = await Location.requestForegroundPermissionsAsync();
+        }
+        if (cancelled) return;
+        if (permission.status !== 'granted') {
+          setLiveTrackingStatus('اسمح بالوصول إلى الموقع أثناء استخدام التطبيق لتحديث موقع التوصيل.');
           return;
         }
-        const publish = async (position: Location.LocationObject) => {
-          if (cancelled || !supabase) return;
-          setDriverMapPosition({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-          const { error } = await supabase.rpc('driver_publish_live_location', {
-            p_assignment_id: activeAssignment.id,
-            p_latitude: position.coords.latitude,
-            p_longitude: position.coords.longitude,
-            p_accuracy_meters: position.coords.accuracy,
-            p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 ? position.coords.heading : null,
-            p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
-            p_recorded_at: new Date(position.timestamp).toISOString(),
-          });
-          if (!cancelled) setLiveTrackingStatus(error ? 'تعذر إرسال الموقع — تحقق من الاتصال' : `آخر إرسال: ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
-        };
-        const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const initial = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
         await publish(initial);
-        let background = await Location.getBackgroundPermissionsAsync();
-        if (background.status !== 'granted') background = await Location.requestBackgroundPermissionsAsync();
-        if (background.status === 'granted') {
-          const running = await Location.hasStartedLocationUpdatesAsync(LIVE_LOCATION_TASK);
-          if (!running) await Location.startLocationUpdatesAsync(LIVE_LOCATION_TASK, {
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 30000,
-            distanceInterval: 50,
-            pausesUpdatesAutomatically: true,
-            showsBackgroundLocationIndicator: true,
-            foregroundService: {
-              notificationTitle: 'تتبع مهمة التوصيل',
-              notificationBody: 'يتم تحديث موقعك للعميل أثناء تنفيذ المهمة النشطة فقط.',
-              notificationColor: '#0f766e',
-            },
-          });
-          if (!cancelled) setLiveTrackingStatus('التتبع نشط في الواجهة والخلفية');
-        } else {
-          watcher = await Location.watchPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 15000,
-            distanceInterval: 25,
-          }, (position) => { void publish(position); });
-          if (!cancelled) setLiveTrackingStatus('التتبع نشط أثناء استخدام التطبيق فقط — إذن الخلفية غير ممنوح');
+        if (cancelled) return;
+        watcher = await Location.watchPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+          timeInterval: 15000,
+          distanceInterval: 25,
+        }, position => { void publish(position); });
+        if (!cancelled) {
+          setLiveTrackingStatus('التتبع نشط أثناء استخدام التطبيق. يتوقف عند إغلاقه مؤقتاً.');
         }
       } catch {
-        if (!cancelled) setLiveTrackingStatus('تعذر تحديث الموقع حالياً — تحقق من GPS والإنترنت');
+        if (!cancelled) {
+          setLiveTrackingStatus('تعذر تحديث الموقع حالياً — تحقق من GPS والإنترنت.');
+        }
       }
     };
     void start();
     return () => {
       cancelled = true;
       watcher?.remove();
-      void Location.stopLocationUpdatesAsync(LIVE_LOCATION_TASK).catch(() => undefined);
     };
   }, [session?.user.id, activeAssignment?.id]);
   const expiryRequests = useRef<Set<string>>(new Set());
@@ -485,80 +478,6 @@ export default function HomeScreen() {
       });
     }
   }, [offeredAssignments, session?.user.id, loadDashboard]);
-
-  async function registerAdminPushTestDevice() {
-    if (!supabase || !session?.user.id) {
-      setPushRegistrationStatus('سجّل الدخول بحساب المالك أو المدير أولاً.');
-      return;
-    }
-    try {
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'إشعارات اختبار المنصة', importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
-        });
-      }
-      const current = await Notifications.getPermissionsAsync();
-      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setPushRegistrationStatus('لم تمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الجهاز ثم إعادة المحاولة.');
-        return;
-      }
-      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
-        || Constants.easConfig?.projectId
-        || Constants.expoConfig?.extra?.eas?.projectId;
-      if (!projectId) {
-        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. أضف EXPO_PUBLIC_EAS_PROJECT_ID قبل بناء التطبيق.');
-        return;
-      }
-      const token = await Notifications.getExpoPushTokenAsync({ projectId });
-      const { error } = await supabase.rpc('admin_register_notification_test_push_token', {
-        p_token: token.data,
-        p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
-      });
-      if (error) {
-        setPushRegistrationStatus(`تعذر تسجيل جهاز الشركة. تأكد من أنك مالك أو مدير وأن هذا الجهاز غير مسجل لحساب عميل أو سائق: ${error.message}`);
-        return;
-      }
-      setPushRegistrationStatus('تم تسجيل هذا الجهاز كجهاز اختبار تابع للشركة على حساب المدير. يمكنك الآن إرسال اختبار Push من لوحة الإدارة.');
-    } catch (error) {
-      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر إعداد جهاز اختبار Push.');
-    }
-  }
-
-  async function enablePushNotifications() {
-    if (!supabase || !session?.user.id) return;
-    try {
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'إشعارات المهام', importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
-        });
-      }
-      const current = await Notifications.getPermissionsAsync();
-      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setPushRegistrationStatus('لم تمنح إذن الإشعارات. يمكنك تفعيله لاحقاً من إعدادات الجهاز.');
-        return;
-      }
-      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
-        || Constants.easConfig?.projectId
-        || Constants.expoConfig?.extra?.eas?.projectId;
-      if (!projectId) {
-        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. أضف EXPO_PUBLIC_EAS_PROJECT_ID قبل بناء التطبيق.');
-        return;
-      }
-      const token = await Notifications.getExpoPushTokenAsync({ projectId });
-      const { error } = await supabase.rpc('register_my_push_token', {
-        p_token: token.data,
-        p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
-      });
-      if (error) setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات: ${error.message}`);
-      else { setDriverNotificationPreferences(current => ({ ...current, push: true })); setPushRegistrationStatus('تم تسجيل جهازك لاستقبال إشعارات المهام والطلبات.'); }
-    } catch (error) {
-      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر تفعيل إشعارات الجهاز.');
-    }
-  }
 
   async function authenticateDriver() {
     if (!supabase) { setMessage('إعدادات Supabase غير مكتملة.'); return; }
@@ -802,14 +721,6 @@ export default function HomeScreen() {
               ? 'لا يمكنك استقبال الطلبات قبل اعتماد الإدارة وإنشاء حساب السائق.'
               : 'تم تسجيل الدخول، لكن لا يوجد طلب انضمام أو حساب سائق مرتبط بهذا الرقم. يرجى التواصل مع إدارة الشركة.'}
           </Text>
-          {!applicationStatus && <>
-            <Text style={styles.preferenceTitle}>جهاز اختبار Push للشركة</Text>
-            <Text style={styles.small}>هذه الوظيفة للمالك أو المدير فقط. سجّل الدخول بالحساب الإداري نفسه المستخدم في لوحة الإدارة؛ يُحفظ الجهاز في سجل اختبار منفصل ولا يُربط بحساب عميل أو سائق.</Text>
-            <TouchableOpacity style={styles.secondaryButton} onPress={() => void registerAdminPushTestDevice()}>
-              <Text style={styles.secondaryButtonText}>تسجيل هذا الجهاز كجهاز اختبار للشركة</Text>
-            </TouchableOpacity>
-            {!!pushRegistrationStatus && <Text style={styles.small}>{pushRegistrationStatus}</Text>}
-          </>}
         </View>
       </ScrollView>
     </SafeAreaView>;
@@ -865,16 +776,13 @@ export default function HomeScreen() {
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>إشعارات المهام</Text>
-        <Text style={styles.body}>{pushRegistrationStatus}</Text>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => void enablePushNotifications()} disabled={busy}>
-          <Text style={styles.secondaryButtonText}>تفعيل إشعارات هذا الجهاز</Text>
-        </TouchableOpacity>
+        <Text style={styles.body}>إشعارات Push غير متاحة مؤقتاً حتى استكمال إعداد Firebase. تبقى إشعارات التطبيق الداخلية والبريد الإلكتروني متاحة.</Text>
         <Text style={styles.preferenceTitle}>قنوات إضافية (اختيارية)</Text>
-        {([['push','إشعارات Push'],['email','البريد الإلكتروني']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
-          <Text style={styles.preferenceLabel}>{label}</Text>
-          <Switch value={driverNotificationPreferences[channel]} disabled={preferenceSaving !== null}
-            onValueChange={value => void updateDriverNotificationPreference(channel,value)} />
-        </View>)}
+        <View style={styles.preferenceRow}>
+          <Text style={styles.preferenceLabel}>البريد الإلكتروني</Text>
+          <Switch value={driverNotificationPreferences.email} disabled={preferenceSaving !== null}
+            onValueChange={value => void updateDriverNotificationPreference('email', value)} />
+        </View>
         {!!preferenceMessage && <Text style={styles.small}>{preferenceMessage}</Text>}
       </View>
 

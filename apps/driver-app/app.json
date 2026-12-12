@@ -6,16 +6,12 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "plugins": [
       "expo-router",
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "نستخدم موقعك لإسناد الطلبات ومتابعة التوصيل أثناء العمل.",
-          "locationAlwaysAndWhenInUsePermission": "نستخدم موقعك في الخلفية أثناء تنفيذ طلب توصيل نشط فقط.",
-          "isAndroidBackgroundLocationEnabled": true,
-          "isIosBackgroundLocationEnabled": true
+          "locationWhenInUsePermission": "نستخدم موقعك لإسناد الطلبات ومتابعة التوصيل أثناء العمل."
         }
       ],
       [
@@ -42,10 +38,7 @@
       "package": "com.delivery.driver",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION"
+        "ACCESS_FINE_LOCATION"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -55,11 +48,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.delivery.driver",
-      "infoPlist": {
-        "UIBackgroundModes": [
-          "location"
-        ]
-      },
+      "infoPlist": {},
       "buildNumber": "1"
     },
     "icon": "./assets/icon.png",
