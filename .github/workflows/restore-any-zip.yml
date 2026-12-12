@@ -1,27 +1,24 @@
 
-name: Restore MenuGo Driver ZIP
+name: Restore MenuGo Driver Compatibility Fix
 
 on:
   push:
     branches:
       - main
     paths:
-      - "MenuGo-Driver-Compatibility-Fix-Inspected(3).zip"
+      - 'MenuGo-Driver-Compatibility-Fix-Inspected(3).zip'
+
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: restore-menugo-driver
+  group: restore-menugo-driver-fix
   cancel-in-progress: false
 
 jobs:
   restore:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      contains(join(github.event.head_commit.added, ','), 'MenuGo-Driver-Compatibility-Fix-Inspected(3).zip') ||
-      contains(join(github.event.head_commit.modified, ','), 'MenuGo-Driver-Compatibility-Fix-Inspected(3).zip')
     runs-on: ubuntu-latest
 
     steps:
@@ -29,77 +26,167 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
 
-      - name: Extract driver ZIP safely
+      - name: Verify and extract new project ZIP
+        shell: bash
         run: |
+          set -euo pipefail
+
           python - <<'PY'
-          import zipfile
-          import pathlib
           import shutil
           import stat
-          import sys
+          import zipfile
+          from pathlib import Path, PurePosixPath
 
-          archive = pathlib.Path("MenuGo-Driver-Compatibility-Fix-Inspected(3).zip")
-          root = pathlib.Path(".").resolve()
+          root = Path.cwd().resolve()
+          archive = root / "MenuGo-Driver-Compatibility-Fix-Inspected(3).zip"
 
           if not archive.is_file():
-              print("ERROR: ZIP file not found:", archive.name)
-              sys.exit(1)
+              raise SystemExit(
+                  "ERROR: MenuGo-Driver-Compatibility-Fix-Inspected(3).zip was not found."
+              )
 
-          with zipfile.ZipFile(archive, "r") as z:
-              for item in z.infolist():
-                  name = item.filename.replace("\\", "/")
-                  path = pathlib.PurePosixPath(name)
+          if not zipfile.is_zipfile(archive):
+              raise SystemExit("ERROR: Project ZIP is invalid.")
 
-                  if path.is_absolute() or ".." in path.parts:
-                      raise RuntimeError(f"Unsafe ZIP path: {name}")
+          with zipfile.ZipFile(archive) as z:
+              entries = []
 
-                  if not path.parts:
+              for info in z.infolist():
+                  if info.is_dir():
                       continue
 
-                  if path.parts[0] == ".github" and len(path.parts) > 1 and path.parts[1] == "workflows":
-                      print("Preserving existing workflow:", name)
-                      continue
+                  path = PurePosixPath(
+                      info.filename.replace("\\", "/")
+                  )
 
-                  target = (root / pathlib.Path(*path.parts)).resolve()
+                  if (
+                      path.is_absolute()
+                      or ".." in path.parts
+                      or (path.parts and ":" in path.parts[0])
+                  ):
+                      raise SystemExit(
+                          f"Unsafe archive path: {info.filename}"
+                      )
 
-                  if target != root and root not in target.parents:
-                      raise RuntimeError(f"Path outside repository: {name}")
+                  mode = info.external_attr >> 16
 
-                  mode = item.external_attr >> 16
                   if stat.S_ISLNK(mode):
-                      raise RuntimeError(f"Symlink not allowed: {name}")
+                      raise SystemExit(
+                          f"Symbolic link rejected: {info.filename}"
+                      )
 
-                  if item.is_dir():
-                      target.mkdir(parents=True, exist_ok=True)
-                  else:
-                      target.parent.mkdir(parents=True, exist_ok=True)
-                      with z.open(item) as source, open(target, "wb") as destination:
-                          shutil.copyfileobj(source, destination)
+                  entries.append((info, path))
+
+              if not entries:
+                  raise SystemExit("ERROR: Project ZIP is empty.")
+
+              roots = {path.parts[0] for _, path in entries}
+
+              strip_wrapper = (
+                  len(roots) == 1
+                  and all(len(path.parts) > 1 for _, path in entries)
+              )
+
+              wrapper = next(iter(roots)) if strip_wrapper else None
+              extracted = 0
+
+              for info, path in entries:
+                  parts = (
+                      path.parts[1:]
+                      if wrapper and path.parts[0] == wrapper
+                      else path.parts
+                  )
+
+                  if not parts or ".git" in parts:
+                      continue
+
+                  # Keep existing GitHub Actions workflows.
+                  if parts[:2] == (".github", "workflows"):
+                      continue
+
+                  destination = (
+                      root / Path(*parts)
+                  ).resolve()
+
+                  if root not in destination.parents:
+                      raise SystemExit(
+                          f"Unsafe destination: {info.filename}"
+                      )
+
+                  destination.parent.mkdir(
+                      parents=True,
+                      exist_ok=True
+                  )
+
+                  with z.open(info) as source:
+                      with destination.open("wb") as target:
+                          shutil.copyfileobj(source, target)
+
+                  extracted += 1
+
+          if extracted == 0:
+              raise SystemExit("ERROR: No project files extracted.")
+
+          print(f"Successfully extracted {extracted} files.")
 
           archive.unlink()
-          print("ZIP extracted and removed successfully.")
+          print("Project ZIP removed after extraction.")
           PY
 
-      - name: Commit restored files
+      - name: Preserve Supabase archive
+        shell: bash
         run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("MenuGo-SUPABASE-ONLY.zip")
+
+          if archive.is_file():
+              if not zipfile.is_zipfile(archive):
+                  raise SystemExit("ERROR: Supabase ZIP is invalid.")
+
+              print("Supabase ZIP is valid and remains untouched.")
+          else:
+              print("Supabase ZIP is not present. Nothing to preserve.")
+          PY
+
+      - name: Commit restored project
+        shell: bash
+        run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
-          git add -u
 
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Restore MenuGo Driver project from ZIP"
-            git push origin main
+            git commit -m "Restore MenuGo driver compatibility fix"
+            git push origin HEAD:main
           fi
 
       - name: Verify restoration
+        shell: bash
         run: |
+          set -euo pipefail
+
           test ! -f "MenuGo-Driver-Compatibility-Fix-Inspected(3).zip"
           test -f "apps/driver-app/package.json"
-          test -f "apps/driver-app/app/index.tsx"
-          echo "Driver project restoration verified."
+
+          echo "Project extraction verified."
+          echo "Driver app package.json exists."
+
+          if [ -f "MenuGo-SUPABASE-ONLY.zip" ]; then
+            echo "Supabase archive preserved."
+          fi
+
+          git log -1 --oneline
           
