@@ -1,12 +1,12 @@
 
-name: Restore MenuGo Driver Compatibility Fix
+name: Restore MenuGo Driver Rebuild Phase 1
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'MenuGo-Driver-Compatibility-Fix-Inspected.zip'
+      - 'MenuGo-Driver-Rebuild-Phase1.zip'
 
   workflow_dispatch:
 
@@ -14,11 +14,17 @@ permissions:
   contents: write
 
 concurrency:
-  group: restore-menugo-driver-fix
+  group: restore-menugo-driver-rebuild
   cancel-in-progress: false
 
 jobs:
   restore:
+    # Ignore the follow-up push caused by deleting the ZIP after extraction.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(join(github.event.head_commit.added, ','), 'MenuGo-Driver-Rebuild-Phase1.zip') ||
+      contains(join(github.event.head_commit.modified, ','), 'MenuGo-Driver-Rebuild-Phase1.zip')
+
     runs-on: ubuntu-latest
 
     steps:
@@ -28,7 +34,7 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Verify and extract new project ZIP
+      - name: Verify and extract driver rebuild ZIP
         shell: bash
         run: |
           set -euo pipefail
@@ -40,11 +46,11 @@ jobs:
           from pathlib import Path, PurePosixPath
 
           root = Path.cwd().resolve()
-          archive = root / "MenuGo-Driver-Compatibility-Fix-Inspected.zip"
+          archive = root / "MenuGo-Driver-Rebuild-Phase1.zip"
 
           if not archive.is_file():
               raise SystemExit(
-                  "ERROR: MenuGo-Driver-Compatibility-Fix-Inspected.zip was not found."
+                  "ERROR: MenuGo-Driver-Rebuild-Phase1.zip was not found."
               )
 
           if not zipfile.is_zipfile(archive):
@@ -102,7 +108,7 @@ jobs:
                   if not parts or ".git" in parts:
                       continue
 
-                  # Keep existing GitHub Actions workflows.
+                  # Preserve existing GitHub Actions workflows.
                   if parts[:2] == (".github", "workflows"):
                       continue
 
@@ -155,7 +161,7 @@ jobs:
               print("Supabase ZIP is not present. Nothing to preserve.")
           PY
 
-      - name: Commit restored project
+      - name: Commit and upload restored project
         shell: bash
         run: |
           set -euo pipefail
@@ -169,7 +175,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Restore MenuGo driver compatibility fix"
+            git commit -m "Restore MenuGo Driver Rebuild Phase 1"
             git push origin HEAD:main
           fi
 
@@ -178,11 +184,12 @@ jobs:
         run: |
           set -euo pipefail
 
-          test ! -f "MenuGo-Driver-Compatibility-Fix-Inspected.zip"
+          test ! -f "MenuGo-Driver-Rebuild-Phase1.zip"
           test -f "apps/driver-app/package.json"
+          test -f "apps/driver-app/app/index.tsx"
 
-          echo "Project extraction verified."
-          echo "Driver app package.json exists."
+          echo "Driver project extraction verified."
+          echo "Driver app files exist."
 
           if [ -f "MenuGo-SUPABASE-ONLY.zip" ]; then
             echo "Supabase archive preserved."
