@@ -1,3 +1,4 @@
+
 name: Build MenuGo Driver APK
 
 on:
@@ -6,15 +7,30 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: menugo-driver-apk
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout latest main
         uses: actions/checkout@v4
         with:
+          ref: main
+          fetch-depth: 0
           persist-credentials: true
+
+      - name: Verify source commit
+        run: |
+          echo "================================"
+          echo "BUILD SOURCE"
+          echo "Branch: $(git branch --show-current)"
+          echo "Commit: $(git rev-parse HEAD)"
+          git log -1 --oneline
+          echo "================================"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -35,10 +51,19 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pnpm-lock.yaml
+
           if ! git diff --cached --quiet; then
             git commit -m "Generate pnpm workspace lockfile"
-            git push
+            git push origin HEAD:main
           fi
+
+      - name: Verify final build commit
+        run: |
+          echo "================================"
+          echo "FINAL BUILD COMMIT"
+          git rev-parse HEAD
+          git log -1 --oneline
+          echo "================================"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -47,4 +72,9 @@ jobs:
         working-directory: apps/driver-app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest build --profile preview --platform android --non-interactive
+        run: |
+          npx --yes eas-cli@latest build \
+            --profile preview \
+            --platform android \
+            --non-interactive
+            
