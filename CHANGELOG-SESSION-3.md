@@ -1,12 +1,17 @@
-# Session 3 — delivery milestone recording
+# Session 3 — final validation and delivery milestone correction
 
-- Added `delivery_milestone_events` to preserve a detailed, timestamped event trail without expanding or weakening the existing `orders.status` constraint.
-- Added `driver_record_delivery_milestone`, a security-definer RPC that only the authenticated, approved driver assigned to the active delivery can call. It validates milestone names and requires a reason for `delivery_failed`.
-- Updated the driver app's existing status-transition handler to append milestone events for pickup, heading to customer, and delivery completion after the established status RPC succeeds.
-- Preserved the existing core delivery workflow and its stop-tracking behavior when an assignment is completed.
+## Changes in this session
+- Corrected `driver_record_delivery_milestone` so the final `delivered` event can be recorded after the existing status RPC marks the assignment `completed`.
+- The completed-assignment exception is narrowly guarded: only the `delivered` milestone is accepted, and only when the related order is already `delivered`.
+- Other milestone writes against completed assignments remain rejected.
+- Preserved the existing `orders.status` constraint and the existing `driver_update_delivery_status` workflow.
+- Confirmed the driver screen already contains a map with driver, pickup and drop-off markers and an approximate connecting line. The UI explicitly labels this line as approximate, not road navigation.
 
-## Not completed in this session
-- The embedded native driver map and road-routing display remain outstanding.
-- The additional pre-pickup / arrival milestones and driver-facing failed-delivery reason UI are not yet wired into the app.
-- The new migration has not been applied to the live Supabase project.
-- No APK build or device test was performed.
+## Not completed / deployment requirements
+- The migration is source code only and has NOT been applied to the live Supabase project.
+- Road-following navigation / turn-by-turn route geometry is not implemented.
+- The eight milestone names exist in the event schema, but not all are automatically emitted by the main status transition. Pickup/customer arrival and failed-delivery events are separate driver actions; acceptance and heading-to-pickup are not fully wired as automatic events.
+- No APK, EAS build, Android device test, full TypeScript check, or runtime Supabase test was performed because dependencies are not installed in this workspace.
+
+## Safety
+- No live Supabase records, accounts, credentials, or existing migrations were changed.

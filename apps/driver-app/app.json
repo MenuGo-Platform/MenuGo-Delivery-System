@@ -11,7 +11,16 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "نستخدم موقعك لإسناد الطلبات ومتابعة التوصيل أثناء العمل."
+          "locationWhenInUsePermission": "نستخدم موقعك لإسناد الطلبات ومتابعة التوصيل أثناء العمل.",
+          "locationAlwaysAndWhenInUsePermission": "نستخدم موقعك في الخلفية أثناء تنفيذ طلب توصيل نشط فقط.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0d1f3a"
         }
       ],
       [
@@ -32,7 +41,10 @@
       "package": "com.delivery.driver",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -42,7 +54,11 @@
     },
     "ios": {
       "bundleIdentifier": "com.delivery.driver",
-      "infoPlist": {},
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location"
+        ]
+      },
       "buildNumber": "1"
     },
     "icon": "./assets/icon.png",

@@ -19,3 +19,6 @@ port = 54323
 enabled = true
 site_url = "http://localhost:5173"
 additional_redirect_urls = ["http://localhost:5174", "http://localhost:5175"]
+
+[functions.recover-driver-password]
+verify_jwt = false
