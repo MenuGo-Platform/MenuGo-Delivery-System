@@ -28,7 +28,8 @@
         {
           "android": {
             "compileSdkVersion": 37,
-            "targetSdkVersion": 36
+            "targetSdkVersion": 36,
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }"
           },
           "ios": {
             "deploymentTarget": "16.4"
