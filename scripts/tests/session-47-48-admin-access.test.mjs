@@ -43,7 +43,7 @@ test('lockfile workflow creates and validates a real lockfile without fabricatin
   assert.match(workflow, /pnpm install --lockfile-only --no-frozen-lockfile/);
   assert.match(workflow, /pnpm install --lockfile-only --frozen-lockfile/);
   assert.match(workflow, /name: menugo-pnpm-lockfile/);
-  assert.equal(existsSync(path.join(root, 'pnpm-lock.yaml')), false);
+  assert.equal(existsSync(path.join(root, 'pnpm-lock.yaml')), true);
 });
 
 test('Pages deployment requires the frozen lockfile', () => {

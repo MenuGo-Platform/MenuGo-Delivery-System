@@ -59,6 +59,7 @@ test('manual GitHub workflow generates, verifies and uploads the lockfile', () =
   assert.ok(workflow.includes('menugo-pnpm-lockfile'));
 });
 
-test('current release package has not been given a fake lockfile', () => {
-  assert.equal(existsSync(path.join(repoRoot, 'pnpm-lock.yaml')), false);
+test('current release package includes a structurally valid pnpm lockfile', () => {
+  assert.equal(existsSync(path.join(repoRoot, 'pnpm-lock.yaml')), true);
+  assert.deepEqual(validatePnpmLockfile(read('pnpm-lock.yaml')), []);
 });

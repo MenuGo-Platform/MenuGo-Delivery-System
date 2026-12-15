@@ -8,6 +8,7 @@ import Constants from 'expo-constants';
 import {
   ActivityIndicator,
   Linking,
+  KeyboardAvoidingView,
   SafeAreaView,
   ScrollView,
   Switch,
@@ -25,6 +26,7 @@ import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 
 type DriverRecord = {
   id: string;
+  vehicle_id?: string | null;
   approval_status: string;
   availability_status: string;
   vehicles?: {
@@ -163,12 +165,20 @@ export default function HomeScreen() {
   const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false, email: false });
   const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
   const [preferenceMessage, setPreferenceMessage] = useState('');
+  const [profileVisible, setProfileVisible] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profilePassword, setProfilePassword] = useState('');
+  const [vehicleMake, setVehicleMake] = useState('');
+  const [vehicleModel, setVehicleModel] = useState('');
+  const [vehicleColor, setVehicleColor] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
 
   const loadDashboard = useCallback(async (userId: string) => {
     if (!supabase) return;
     const { data: driverData, error: driverError } = await supabase
       .from('drivers')
-      .select('id,approval_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
+      .select('id,vehicle_id,approval_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
       .eq('user_id', userId)
       .maybeSingle();
 
@@ -272,6 +282,32 @@ export default function HomeScreen() {
     });
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setProfileName(''); setProfileEmail(''); setProfilePassword('');
+      setVehicleMake(''); setVehicleModel(''); setVehicleColor('');
+      setProfileVisible(false);
+      return;
+    }
+    let active = true;
+    const loadProfile = async () => {
+      const { data } = await supabase!.from('profiles').select('full_name,email').eq('id', session.user.id).maybeSingle();
+      if (!active) return;
+      setProfileName(data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''));
+      setProfileEmail(session.user.email ?? data?.email ?? '');
+      const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,make,model,color)').eq('user_id', session.user.id).maybeSingle();
+      if (!active) return;
+      const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
+      if (currentVehicle?.vehicle_type) setVehicleType(currentVehicle.vehicle_type);
+      setPlateNumber(currentVehicle?.plate_number ?? '');
+      setVehicleMake(currentVehicle?.make ?? '');
+      setVehicleModel(currentVehicle?.model ?? '');
+      setVehicleColor(currentVehicle?.color ?? '');
+    };
+    void loadProfile();
+    return () => { active = false; };
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!supabase || !session?.user.id) {
@@ -606,6 +642,44 @@ export default function HomeScreen() {
     setMessage(applicationError ? `تم إنشاء الحساب لكن تعذر إرسال طلب الانضمام: ${applicationError.message}` : 'تم إرسال طلب انضمامك. تحقق من بريدك إن أضفته. لن تتمكن من استقبال المهام قبل موافقة المدير.');
   }
 
+  async function saveProfile() {
+    if (!supabase || !session?.user.id) return;
+    if (!profileName.trim()) { setMessage('أدخل الاسم الكامل.'); return; }
+    if (profileEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileEmail.trim())) {
+      setMessage('تحقق من صيغة البريد الإلكتروني.'); return;
+    }
+    if (profilePassword && profilePassword.length < 8) { setMessage('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.'); return; }
+    setProfileSaving(true); setMessage('');
+    const { error: profileError } = await supabase.from('profiles')
+      .update({ full_name: profileName.trim(), updated_at: new Date().toISOString() })
+      .eq('id', session.user.id);
+    if (profileError) { setProfileSaving(false); setMessage(`تعذر حفظ الاسم: ${profileError.message}`); return; }
+    let notice = 'تم حفظ بيانات الملف الشخصي.';
+    if (profileEmail.trim() && profileEmail.trim().toLowerCase() !== (session.user.email ?? '').toLowerCase()) {
+      const { error } = await supabase.auth.updateUser({ email: profileEmail.trim() });
+      if (error) notice += ` تعذر تحديث البريد: ${error.message}`;
+      else notice += ' أرسلنا رابط تأكيد إلى البريد الجديد؛ سيبقى البريد الحالي معتمداً حتى إتمام التأكيد.';
+    }
+    if (profilePassword) {
+      const { error } = await supabase.auth.updateUser({ password: profilePassword });
+      if (error) notice += ` تعذر تغيير كلمة المرور: ${error.message}`;
+      else notice += ' تم تحديث كلمة المرور.';
+      setProfilePassword('');
+    }
+    if (driver?.vehicle_id) {
+      const { error } = await supabase.from('vehicles').update({
+        vehicle_type: vehicleType, plate_number: plateNumber.trim() || null,
+        make: vehicleMake.trim() || null, model: vehicleModel.trim() || null,
+        color: vehicleColor.trim() || null, updated_at: new Date().toISOString(),
+      }).eq('id', driver.vehicle_id).eq('owner_user_id', session.user.id);
+      if (error) notice += ` تعذر تحديث تفاصيل المركبة: ${error.message}`;
+      else notice += ' وتم حفظ تفاصيل المركبة.';
+    }
+    setProfileSaving(false); setMessage(notice);
+    if (!profileEmail.trim()) setProfileEmail(session.user.email ?? '');
+    await loadDashboard(session.user.id);
+  }
+
   async function signOut() {
     if (!supabase) return;
     setBusy(true);
@@ -639,10 +713,22 @@ export default function HomeScreen() {
       p_assignment_id: assignmentId,
       p_accept: accept,
     });
+    if (error) {
+      setBusy(false);
+      setMessage(error.message);
+      return;
+    }
+    if (data?.status === 'accepted') {
+      // Record acceptance immediately so the milestone timeline starts with the actual RPC transition.
+      const { error: milestoneError } = await supabase.rpc('driver_record_delivery_milestone', {
+        p_assignment_id: assignmentId, p_milestone: 'accepted', p_failure_reason: null,
+      });
+      setMessage(milestoneError
+        ? `تم قبول المهمة، لكن تعذر حفظ مرحلة القبول: ${milestoneError.message}`
+        : 'تم قبول مهمة التوصيل وتسجيل وقت القبول.');
+    } else if (data?.status === 'expired') setMessage('انتهت مهلة قبول هذا الطلب.');
+    else setMessage('تم رفض عرض التوصيل.');
     setBusy(false);
-    if (error) setMessage(error.message);
-    else if (data?.status === 'expired') setMessage('انتهت مهلة قبول هذا الطلب.');
-    else setMessage(accept ? 'تم قبول مهمة التوصيل.' : 'تم رفض عرض التوصيل.');
     await loadDashboard(session.user.id);
   }
 
@@ -700,6 +786,18 @@ export default function HomeScreen() {
     if (session) await loadDashboard(session.user.id);
   }
 
+  async function openMapDirections(destination: string) {
+    const target = destination.trim();
+    if (!target) { setMessage('عنوان الوجهة غير متوفر.'); return; }
+    const travelMode = driver?.vehicles?.vehicle_type === 'bicycle' ? 'bicycling' : 'driving';
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}&travelmode=${travelMode}`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setMessage('تعذر فتح تطبيق الخرائط على هذا الجهاز.');
+    }
+  }
+
   async function recordMilestone(assignmentId: string, milestone: string, reason: string | null = null) {
     if (!supabase || !session) return;
     setBusy(true);
@@ -751,6 +849,16 @@ export default function HomeScreen() {
   if (!session) {
     return <SafeAreaView style={styles.page}>
       <StatusBar style="dark" />
+      <KeyboardAvoidingView
+        style={styles.keyboardArea}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
+      >
+      <ScrollView
+        contentContainerStyle={styles.loginScroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      >
       <View style={styles.loginCard}>
         <Text style={styles.kicker}>منصة شركة التوصيل</Text>
         <Text style={styles.title}>تطبيق السائقين</Text>
@@ -785,11 +893,19 @@ export default function HomeScreen() {
           <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء حساب وإرسال طلب انضمام' : authMode === 'recover' ? 'استعادة كلمة المرور' : 'تسجيل الدخول'}</Text>
         </TouchableOpacity>
         {authMode === 'login' && <TouchableOpacity onPress={() => { setRecoverySecret(''); setNewPassword(''); setAuthMode('recover'); setMessage(''); }}><Text style={styles.link}>نسيت كلمة المرور؟ استعادة بالرمز السري</Text></TouchableOpacity>}
-        <TouchableOpacity onPress={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setMessage(''); }}>
-          <Text style={styles.link}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'التسجيل كسائق جديد'}</Text>
-        </TouchableOpacity>
+        {authMode === 'recover' ? (
+          <TouchableOpacity onPress={() => { setAuthMode('login'); setRecoverySecret(''); setNewPassword(''); setMessage(''); }}>
+            <Text style={styles.link}>العودة إلى تسجيل الدخول</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity onPress={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setMessage(''); }}>
+            <Text style={styles.link}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'التسجيل كسائق جديد'}</Text>
+          </TouchableOpacity>
+        )}
         {!!message && <Text style={styles.message}>{message}</Text>}
       </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>;
   }
 
@@ -799,8 +915,36 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الحساب</Text></View>
-          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+          <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
         </View>
+      {profileVisible && <View style={styles.card}>
+        <Text style={styles.sectionTitle}>الملف الشخصي والإعدادات</Text>
+        <Text style={styles.label}>الاسم الكامل</Text>
+        <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
+        <Text style={styles.label}>البريد الإلكتروني</Text>
+        <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
+        <Text style={styles.small}>تغيير البريد يتطلب تأكيد الرابط المرسل إلى البريد الجديد. رقم الهاتف مرتبط بتسجيل الدخول ولا يمكن تغييره من هذه الشاشة.</Text>
+        <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
+        <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
+        {driver?.vehicle_id && <>
+          <Text style={styles.preferenceTitle}>تفاصيل المركبة</Text>
+          <Text style={styles.label}>نوع المركبة</Text>
+          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
+          <Text style={styles.label}>رقم المركبة / اللوحة</Text>
+          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+          <Text style={styles.label}>الشركة المصنعة</Text>
+          <TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="مثال: Toyota" />
+          <Text style={styles.label}>الموديل</Text>
+          <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="موديل المركبة" />
+          <Text style={styles.label}>اللون</Text>
+          <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
+        </>}
+        {!driver?.vehicle_id && <Text style={styles.small}>لا توجد مركبة مرتبطة بملف السائق حالياً. لا يمكن إضافة مركبة جديدة من التطبيق قبل ربطها بسجل السائق من الإدارة.</Text>}
+        <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}>
+          <Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الإعدادات</Text></TouchableOpacity>
+      </View>}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{applicationStatus ? statusLabel[applicationStatus] ?? 'طلب انضمام قيد المتابعة' : 'لا يوجد ملف سائق مرتبط بحسابك'}</Text>
           <Text style={styles.body}>
@@ -827,8 +971,36 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الاعتماد</Text></View>
-          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+          <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
         </View>
+      {profileVisible && <View style={styles.card}>
+        <Text style={styles.sectionTitle}>الملف الشخصي والإعدادات</Text>
+        <Text style={styles.label}>الاسم الكامل</Text>
+        <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
+        <Text style={styles.label}>البريد الإلكتروني</Text>
+        <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
+        <Text style={styles.small}>تغيير البريد يتطلب تأكيد الرابط المرسل إلى البريد الجديد. رقم الهاتف مرتبط بتسجيل الدخول ولا يمكن تغييره من هذه الشاشة.</Text>
+        <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
+        <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
+        {driver?.vehicle_id && <>
+          <Text style={styles.preferenceTitle}>تفاصيل المركبة</Text>
+          <Text style={styles.label}>نوع المركبة</Text>
+          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
+          <Text style={styles.label}>رقم المركبة / اللوحة</Text>
+          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+          <Text style={styles.label}>الشركة المصنعة</Text>
+          <TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="مثال: Toyota" />
+          <Text style={styles.label}>الموديل</Text>
+          <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="موديل المركبة" />
+          <Text style={styles.label}>اللون</Text>
+          <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
+        </>}
+        {!driver?.vehicle_id && <Text style={styles.small}>لا توجد مركبة مرتبطة بملف السائق حالياً. لا يمكن إضافة مركبة جديدة من التطبيق قبل ربطها بسجل السائق من الإدارة.</Text>}
+        <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}>
+          <Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الإعدادات</Text></TouchableOpacity>
+      </View>}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{statusLabel[driver.approval_status] ?? 'حسابك غير معتمد'}</Text>
           <Text style={styles.body}>لن تظهر لك عروض التوصيل ولن تتمكن من تفعيل استقبال الطلبات قبل موافقة الإدارة.</Text>
@@ -848,9 +1020,37 @@ export default function HomeScreen() {
           <Text style={styles.title}>مرحباً بك</Text>
           <Text style={styles.small}>{vehicleText(driver.vehicles)}</Text>
         </View>
-        <TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity>
+        <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity></View>
       </View>
 
+      {profileVisible && <View style={styles.card}>
+        <Text style={styles.sectionTitle}>الملف الشخصي والإعدادات</Text>
+        <Text style={styles.label}>الاسم الكامل</Text>
+        <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
+        <Text style={styles.label}>البريد الإلكتروني</Text>
+        <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
+        <Text style={styles.small}>تغيير البريد يتطلب تأكيد الرابط المرسل إلى البريد الجديد. رقم الهاتف مرتبط بتسجيل الدخول ولا يمكن تغييره من هذه الشاشة.</Text>
+        <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
+        <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
+        {driver?.vehicle_id && <>
+          <Text style={styles.preferenceTitle}>تفاصيل المركبة</Text>
+          <Text style={styles.label}>نوع المركبة</Text>
+          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
+          <Text style={styles.label}>رقم المركبة / اللوحة</Text>
+          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+          <Text style={styles.label}>الشركة المصنعة</Text>
+          <TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="مثال: Toyota" />
+          <Text style={styles.label}>الموديل</Text>
+          <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="موديل المركبة" />
+          <Text style={styles.label}>اللون</Text>
+          <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
+        </>}
+        {!driver?.vehicle_id && <Text style={styles.small}>لا توجد مركبة مرتبطة بملف السائق حالياً. لا يمكن إضافة مركبة جديدة من التطبيق قبل ربطها بسجل السائق من الإدارة.</Text>}
+        <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}>
+          <Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الإعدادات</Text></TouchableOpacity>
+      </View>}
       <View style={styles.statusCard}>
         <Text style={styles.label}>حالة استقبال الطلبات</Text>
         <Text style={styles.statusValue}>{statusLabel[availability] ?? availability}</Text>
@@ -938,6 +1138,15 @@ export default function HomeScreen() {
             <Text style={styles.small}>الخط الظاهر يربط النقاط تقريبياً، وليس توجيهاً آلياً على الطرق.</Text>
           </View>;
         })()}
+        <TouchableOpacity style={styles.acceptButton} onPress={() => void openMapDirections(
+          activeAssignment.order.status === 'assigned'
+            ? (activeAssignment.order.order_channel === 'direct'
+              ? addressText(activeAssignment.order.pickup_address_snapshot ?? null)
+              : [activeAssignment.restaurant?.address_line, activeAssignment.restaurant?.city].filter(Boolean).join('، '))
+            : addressText(activeAssignment.order.delivery_address_snapshot)
+        )}>
+          <Text style={styles.actionText}>{activeAssignment.order.status === 'assigned' ? 'الملاحة إلى موقع الاستلام' : 'الملاحة إلى العميل'}</Text>
+        </TouchableOpacity>
         <Text style={styles.detail}>عنوان العميل: {addressText(activeAssignment.order.delivery_address_snapshot)}</Text>
         {activeOrderContact?.available && activeOrderContact.customer && (
           <View style={styles.contactCard}>
@@ -1061,9 +1270,12 @@ const styles = StyleSheet.create({
   reasonSelected: { backgroundColor: '#ccfbf1', borderColor: '#0f766e' },
   reasonText: { color: '#334155', textAlign: 'right', fontWeight: '700' },
   content: { padding: 18, paddingBottom: 36, gap: 14 },
+  keyboardArea: { flex: 1 },
+  loginScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 16 },
   loginCard: { margin: 20, backgroundColor: '#fff', padding: 24, borderRadius: 20, gap: 10 },
   card: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#e5eaf1' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kicker: { color: '#0f766e', fontWeight: '800', textAlign: 'right', marginBottom: 6 },
   title: { fontSize: 26, fontWeight: '800', color: '#152238', textAlign: 'right' },
   body: { color: '#64748b', fontSize: 14, lineHeight: 24, textAlign: 'right' },

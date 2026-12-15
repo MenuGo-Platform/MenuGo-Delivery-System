@@ -50,7 +50,7 @@ export function formatSyp(amount: SyrianPoundAmount): string {
   if (!isWholeSypAmount(amount)) {
     throw new RangeError("SYP amounts must be safe whole Syrian-pound integers.");
   }
-  return `${new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 0 }).format(amount)} ${PLATFORM_CURRENCY_LABEL}`;
+  return `${new Intl.NumberFormat("ar-SY-u-nu-latn", { maximumFractionDigits: 0, useGrouping: false }).format(amount)} ${PLATFORM_CURRENCY_LABEL}`;
 }
 
 
