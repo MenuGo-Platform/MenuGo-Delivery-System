@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import type { Region } from 'react-native-maps';
 import Constants from 'expo-constants';
 import {
@@ -26,7 +26,7 @@ import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
 import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 
-type DriverWallet = { driver_id: string; earnings_balance_syp: number; cash_due_syp: number; reserved_payout_syp: number; available_for_payout_syp: number; history: Array<{ id: string | number; kind: string; amount_syp: number; balance_delta_syp?: number; status?: string; entry_type?: string; payout_method?: string; note?: string | null; created_at: string }> };
+type DriverWallet = { driver_id: string; earnings_balance_syp: number; cash_due_syp: number; history: Array<{ id: string | number; kind?: string; amount_syp: number; balance_delta_syp?: number; entry_type?: string; note?: string | null; created_at: string }> };
 
 type DriverRecord = {
   id: string;
@@ -182,10 +182,6 @@ export default function HomeScreen() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [wallet, setWallet] = useState<DriverWallet | null>(null);
   const [walletLoading, setWalletLoading] = useState(false);
-  const [payoutAmount, setPayoutAmount] = useState('');
-  const [payoutMethod, setPayoutMethod] = useState<'cash_pickup'|'bank_transfer'>('cash_pickup');
-  const [payoutDetails, setPayoutDetails] = useState('');
-  const [payoutNote, setPayoutNote] = useState('');
 
   const loadDashboard = useCallback(async (userId: string) => {
     if (!supabase) return;
@@ -269,25 +265,6 @@ export default function HomeScreen() {
     else setWallet(data as DriverWallet);
     setWalletLoading(false);
   }, [driver?.id, driver?.approval_status]);
-
-  const submitPayoutRequest = useCallback(async () => {
-    if (!supabase || !wallet) return;
-    const amount = parseSypAmount(payoutAmount);
-    if (amount === null || amount <= 0 || amount > Number(wallet.available_for_payout_syp)) {
-      setMessage('أدخل مبلغاً صحيحاً لا يتجاوز الرصيد المتاح للسحب.'); return;
-    }
-    if (payoutMethod === 'bank_transfer' && payoutDetails.trim().length < 3) {
-      setMessage('أدخل بيانات التحويل البنكي المطلوبة.'); return;
-    }
-    setBusy(true); setMessage('');
-    const { error } = await supabase.rpc('driver_request_payout', {
-      p_amount_syp: amount, p_payout_method: payoutMethod,
-      p_payout_details: payoutDetails.trim() || null, p_driver_note: payoutNote.trim() || null,
-    });
-    if (error) setMessage(error.message);
-    else { setMessage('تم إرسال طلب السحب للإدارة للمراجعة.'); setPayoutAmount(''); setPayoutDetails(''); setPayoutNote(''); await loadDriverWallet(); }
-    setBusy(false);
-  }, [wallet, payoutAmount, payoutMethod, payoutDetails, payoutNote, loadDriverWallet]);
 
   useEffect(() => { void loadDriverWallet(); }, [loadDriverWallet]);
 
@@ -431,24 +408,32 @@ export default function HomeScreen() {
     let active = true;
     const publishLocation = async () => {
       try {
+        const servicesEnabled = await Location.hasServicesEnabledAsync();
+        if (!active) return;
+        if (!servicesEnabled) {
+          setMessage('خدمة الموقع GPS مغلقة في الهاتف. فعّل الموقع من إعدادات الجهاز ثم أعد المحاولة.');
+          return;
+        }
         let permission = await Location.getForegroundPermissionsAsync();
         if (permission.status !== 'granted') permission = await Location.requestForegroundPermissionsAsync();
         if (!active || permission.status !== 'granted') {
-          if (active) setMessage('اسمح للتطبيق بالوصول إلى موقعك أثناء الاستخدام حتى تظهر ضمن السائقين المتاحين.');
+          if (active) setMessage('لم تسمح للتطبيق باستخدام الموقع. امنح إذن الموقع أثناء الاستخدام لتفعيل استقبال الطلبات.');
           return;
         }
         const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         if (!active) return;
-        await supabase.rpc('driver_record_dispatch_location', {
+        const { data, error } = await supabase.rpc('driver_record_dispatch_location', {
           p_latitude: position.coords.latitude,
           p_longitude: position.coords.longitude,
           p_accuracy_meters: position.coords.accuracy,
           p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 && position.coords.heading < 360 ? position.coords.heading : null,
           p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
         });
-      } catch {
-        // A temporary GPS/network failure simply makes the location age out;
-        // dispatch will not treat an old coordinate as a live position.
+        if (!active) return;
+        if (error) setMessage(`تعذر حفظ موقعك في قاعدة البيانات: ${error.message}`);
+        else if (data?.ok === false && data?.reason === 'driver_not_available') setMessage('لم يتم تفعيل حالة استقبال الطلبات في حسابك بعد.');
+      } catch (error) {
+        if (active) setMessage(error instanceof Error ? `تعذر تحديد موقعك: ${error.message}` : 'تعذر تحديد موقعك. تحقق من GPS والإنترنت.');
       }
     };
     void publishLocation();
@@ -473,6 +458,7 @@ export default function HomeScreen() {
   const [liveTrackingStatus, setLiveTrackingStatus] = useState('بانتظار مهمة توصيل نشطة');
   const [activeOrderContact, setActiveOrderContact] = useState<ActiveOrderContact | null>(null);
   const [driverMapPosition, setDriverMapPosition] = useState<{ latitude: number; longitude: number } | null>(null);
+  const driverMapRef = useRef<MapView | null>(null);
   const [failureReason, setFailureReason] = useState('تعذر الوصول إلى العميل');
   const [deliveryOtp, setDeliveryOtp] = useState('');
   const [deliveryProof, setDeliveryProof] = useState<{ uri: string; mimeType: string } | null>(null);
@@ -511,6 +497,11 @@ export default function HomeScreen() {
     let watcher: Location.LocationSubscription | null = null;
     const start = async () => {
       try {
+        const servicesEnabled = await Location.hasServicesEnabledAsync();
+        if (!servicesEnabled) {
+          setLiveTrackingStatus('خدمة GPS مغلقة في الهاتف — فعّل الموقع من إعدادات الجهاز');
+          return;
+        }
         let foreground = await Location.getForegroundPermissionsAsync();
         if (foreground.status !== 'granted') foreground = await Location.requestForegroundPermissionsAsync();
         if (foreground.status !== 'granted') {
@@ -520,7 +511,7 @@ export default function HomeScreen() {
         const publish = async (position: Location.LocationObject) => {
           if (cancelled || !supabase) return;
           setDriverMapPosition({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-          const { error } = await supabase.rpc('driver_publish_live_location', {
+          const { data, error } = await supabase.rpc('driver_publish_live_location', {
             p_assignment_id: activeAssignment.id,
             p_latitude: position.coords.latitude,
             p_longitude: position.coords.longitude,
@@ -529,7 +520,12 @@ export default function HomeScreen() {
             p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
             p_recorded_at: new Date(position.timestamp).toISOString(),
           });
-          if (!cancelled) setLiveTrackingStatus(error ? 'تعذر إرسال الموقع — تحقق من الاتصال' : `آخر إرسال: ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
+          if (!cancelled) {
+            if (error) setLiveTrackingStatus(`تعذر إرسال الموقع إلى Supabase: ${error.message}`);
+            else if (data?.ok === false && data?.reason === 'location_rate_limited') setLiveTrackingStatus('الموقع حديث بالفعل — جارٍ انتظار التحديث التالي');
+            else if (data?.ok === false) setLiveTrackingStatus(`لم يُحفظ الموقع: ${String(data.reason || 'سبب غير معروف')}`);
+            else setLiveTrackingStatus(`آخر إرسال ناجح: ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
+          }
         };
         const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         await publish(initial);
@@ -756,10 +752,48 @@ export default function HomeScreen() {
     }
   }
 
+  async function focusDriverMapOnCurrentLocation() {
+    try {
+      const enabled = await Location.hasServicesEnabledAsync();
+      if (!enabled) { setMessage('فعّل GPS من إعدادات الهاتف ثم حاول مجدداً.'); return; }
+      let permission = await Location.getForegroundPermissionsAsync();
+      if (permission.status !== 'granted') permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') { setMessage('اسمح للتطبيق باستخدام الموقع أثناء الاستخدام.'); return; }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      setDriverMapPosition(point);
+      driverMapRef.current?.animateToRegion({ ...point, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 500);
+      setMessage('تم تحديد موقعك الحالي على الخريطة.');
+    } catch (error) {
+      setMessage(error instanceof Error ? `تعذر تحديد موقعك: ${error.message}` : 'تعذر تحديد موقعك. تحقق من GPS.');
+    }
+  }
+
   async function setAvailability(available: boolean) {
     if (!supabase) return;
     setBusy(true);
     setMessage('');
+    if (available) {
+      try {
+        const servicesEnabled = await Location.hasServicesEnabledAsync();
+        if (!servicesEnabled) {
+          setBusy(false);
+          setMessage('فعّل خدمة الموقع GPS من إعدادات الهاتف أولاً، ثم اضغط بدء الدوام مرة أخرى.');
+          return;
+        }
+        let permission = await Location.getForegroundPermissionsAsync();
+        if (permission.status !== 'granted') permission = await Location.requestForegroundPermissionsAsync();
+        if (permission.status !== 'granted') {
+          setBusy(false);
+          setMessage('يجب السماح للتطبيق باستخدام الموقع أثناء الاستخدام حتى تتمكن من استقبال الطلبات.');
+          return;
+        }
+      } catch (error) {
+        setBusy(false);
+        setMessage(error instanceof Error ? `تعذر فحص إعدادات الموقع: ${error.message}` : 'تعذر فحص إعدادات الموقع.');
+        return;
+      }
+    }
     const { error } = await supabase.rpc('driver_set_availability', { p_available: available });
     setBusy(false);
     if (error) setMessage(error.message);
@@ -1201,24 +1235,14 @@ export default function HomeScreen() {
         <View style={styles.walletHeading}><Text style={styles.sectionTitle}>محفظتي وأرباحي</Text><TouchableOpacity onPress={() => void loadDriverWallet()} disabled={walletLoading}><Text style={styles.link}>{walletLoading ? 'تحديث...' : 'تحديث'}</Text></TouchableOpacity></View>
         {wallet ? <>
           <View style={styles.walletMetrics}>
-            <View style={styles.walletMetric}><Text style={styles.small}>إجمالي المستحق</Text><Text style={styles.walletAmount}>{formatSyp(Number(wallet.earnings_balance_syp))}</Text></View>
-            <View style={styles.walletMetric}><Text style={styles.small}>المتاح للسحب</Text><Text style={styles.walletAmount}>{formatSyp(Number(wallet.available_for_payout_syp))}</Text></View>
-            <View style={styles.walletMetric}><Text style={styles.small}>طلبات سحب قيد المعالجة</Text><Text style={styles.walletAmount}>{formatSyp(Number(wallet.reserved_payout_syp))}</Text></View>
+            <View style={styles.walletMetric}><Text style={styles.small}>إجمالي الأرباح المستحقة</Text><Text style={styles.walletAmount}>{formatSyp(Number(wallet.earnings_balance_syp))}</Text></View>
+            <View style={styles.walletMetric}><Text style={styles.small}>النقد المحصّل بعهدتك</Text><Text style={styles.walletAmount}>{formatSyp(Number(wallet.cash_due_syp))}</Text></View>
           </View>
-          <Text style={styles.small}>النقد المحصّل بعهدتك منفصل عن أرباحك ويظهر في حسابات الإدارة.</Text>
-          <Text style={styles.preferenceTitle}>طلب سحب الأرباح</Text>
-          <TextInput style={styles.input} value={payoutAmount} onChangeText={value => setPayoutAmount(normalizeDigits(value))} keyboardType="number-pad" placeholder="المبلغ بالليرة السورية" />
-          <View style={styles.vehicleChoices}>
-            <TouchableOpacity style={[styles.vehicleChoice,payoutMethod==='cash_pickup'&&styles.vehicleChoiceSelected]} onPress={()=>setPayoutMethod('cash_pickup')}><Text style={[styles.vehicleChoiceText,payoutMethod==='cash_pickup'&&styles.vehicleChoiceTextSelected]}>استلام نقدي</Text></TouchableOpacity>
-            <TouchableOpacity style={[styles.vehicleChoice,payoutMethod==='bank_transfer'&&styles.vehicleChoiceSelected]} onPress={()=>setPayoutMethod('bank_transfer')}><Text style={[styles.vehicleChoiceText,payoutMethod==='bank_transfer'&&styles.vehicleChoiceTextSelected]}>تحويل بنكي</Text></TouchableOpacity>
-          </View>
-          {payoutMethod==='bank_transfer' && <TextInput style={styles.input} value={payoutDetails} onChangeText={setPayoutDetails} placeholder="بيانات التحويل البنكي" />}
-          <TextInput style={styles.input} value={payoutNote} onChangeText={setPayoutNote} placeholder="ملاحظة للإدارة (اختياري)" />
-          <TouchableOpacity style={styles.primaryButton} disabled={busy || walletLoading || Number(wallet.available_for_payout_syp)<=0} onPress={()=>void submitPayoutRequest()}><Text style={styles.primaryButtonText}>إرسال طلب السحب</Text></TouchableOpacity>
-          <Text style={styles.preferenceTitle}>سجل الأرباح وطلبات السحب</Text>
-          {!wallet.history?.length ? <Text style={styles.small}>لا توجد حركات مالية مسجلة حتى الآن.</Text> : wallet.history.slice(0,20).map(item=><View key={`${item.kind}-${item.id}`} style={styles.walletHistoryRow}>
-            <View style={{flex:1}}><Text style={styles.preferenceLabel}>{item.kind==='payout_request' ? 'طلب سحب' : item.entry_type==='order_driver_earning' ? 'أرباح طلب توصيل' : item.entry_type==='driver_payment' ? 'دفعة مستلمة' : item.entry_type ?? 'حركة مالية'}</Text><Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')} · {item.note ?? ''}</Text></View>
-            <View><Text style={styles.walletHistoryAmount}>{formatSyp(Number(item.amount_syp))}</Text>{item.status && <Text style={styles.small}>{({pending:'بانتظار المراجعة',approved:'تمت الموافقة',rejected:'مرفوض',paid:'تم الدفع',cancelled:'ملغي'} as Record<string,string>)[item.status] ?? item.status}</Text>}</View>
+          <Text style={styles.small}>هذه المحفظة للعرض والمتابعة فقط. تتم تسوية المستحقات من خلال الإدارة، ولا توجد طلبات سحب من التطبيق.</Text>
+          <Text style={styles.preferenceTitle}>سجل الأرباح</Text>
+          {!wallet.history?.length ? <Text style={styles.small}>لا توجد حركات مالية مسجلة حتى الآن.</Text> : wallet.history.filter(item => item.entry_type !== 'driver_payment' && item.kind !== 'payout_request').slice(0,20).map(item=><View key={`${item.kind ?? 'ledger'}-${item.id}`} style={styles.walletHistoryRow}>
+            <View style={{flex:1}}><Text style={styles.preferenceLabel}>{item.entry_type==='order_driver_earning' ? 'أرباح طلب توصيل' : item.entry_type ?? 'حركة مالية'}</Text><Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')} · {item.note ?? ''}</Text></View>
+            <View><Text style={styles.walletHistoryAmount}>{formatSyp(Number(item.amount_syp))}</Text></View>
           </View>)}
         </> : <Text style={styles.small}>{walletLoading ? 'جارٍ تحميل المحفظة...' : 'تعذر تحميل بيانات المحفظة حالياً.'}</Text>}
       </View>
@@ -1251,7 +1275,10 @@ export default function HomeScreen() {
         {([['push','إشعارات Push'],['email','البريد الإلكتروني']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
           <Text style={styles.preferenceLabel}>{label}</Text>
           <Switch value={driverNotificationPreferences[channel]} disabled={preferenceSaving !== null}
-            onValueChange={value => void updateDriverNotificationPreference(channel,value)} />
+            onValueChange={value => {
+              if (channel === 'push' && value) void enablePushNotifications();
+              else void updateDriverNotificationPreference(channel,value);
+            }} />
         </View>)}
         {!!preferenceMessage && <Text style={styles.small}>{preferenceMessage}</Text>}
       </View>
@@ -1297,11 +1324,12 @@ export default function HomeScreen() {
           const dropoff = snapshotCoordinates(activeAssignment.order.delivery_address_snapshot);
           const points = [driverMapPosition, pickup, dropoff].filter(Boolean) as Array<{ latitude: number; longitude: number }>;
           const initial = driverMapPosition ?? pickup ?? dropoff;
-          if (!initial) return <View style={styles.mapFallback}><Text style={styles.detail}>لا تتوفر إحداثيات محفوظة لنقاط الرحلة لعرضها على الخريطة. تحقق من أن عناوين الاستلام والتسليم تحتوي إحداثيات.</Text></View>;
+          if (!initial) return <View style={styles.mapFallback}><Text style={styles.detail}>لا تتوفر إحداثيات محفوظة لنقاط الرحلة. حدّد موقعك الحالي لفتح الخريطة.</Text><TouchableOpacity style={styles.secondaryButton} onPress={() => void focusDriverMapOnCurrentLocation()}><Text style={styles.secondaryButtonText}>تحديد موقعي على الخريطة</Text></TouchableOpacity></View>;
           const region: Region = { ...initial, latitudeDelta: 0.035, longitudeDelta: 0.035 };
           return <View style={styles.mapWrap}>
             <Text style={styles.sectionTitle}>خريطة المهمة</Text>
-            <MapView style={styles.driverMap} initialRegion={region} region={region} showsUserLocation showsMyLocationButton>
+            <TouchableOpacity style={styles.secondaryButton} onPress={() => void focusDriverMapOnCurrentLocation()}><Text style={styles.secondaryButtonText}>تحديد موقعي على الخريطة</Text></TouchableOpacity>
+            <MapView ref={driverMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.driverMap} initialRegion={region} showsUserLocation showsMyLocationButton>
               {driverMapPosition && <Marker coordinate={driverMapPosition} title="موقعي الحالي" pinColor="#0f766e" />}
               {pickup && <Marker coordinate={pickup} title="نقطة الاستلام" pinColor="#2563eb" />}
               {dropoff && <Marker coordinate={dropoff} title="نقطة التسليم" pinColor="#dc2626" />}

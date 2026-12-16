@@ -31,3 +31,18 @@ Map, GPS permissions, and live driver tracking across the driver app, customer t
 - No real driver account was used to perform an end-to-end tracking test.
 - Google Maps handoff is external navigation, not embedded turn-by-turn routing.
 - Full workspace typecheck/lint was not run because workspace dependencies are not installed in this environment.
+
+
+## Session 3 follow-up fixes (source)
+- Added an explicit **تحديد موقعي على الخريطة** action. It checks GPS services and foreground permission, gets a fresh high-accuracy coordinate, updates the driver marker, and animates the map to the driver's position. It is also available in the no-saved-coordinates fallback.
+- Made Google Maps provider explicit for Android and wired `GOOGLE_MAPS_API_KEY` from the build environment into the `react-native-maps` Expo config plugin. The key is intentionally not included; it must be supplied as an EAS/local environment variable and restricted to package `com.delivery.driver` plus the signing SHA-1.
+- Removed the controlled `region` prop from the map so the map can be panned/zoomed by the driver; the dedicated focus button recenters it.
+- Improved live-location status messages to distinguish successful RPC writes, rate limiting, and Supabase RPC errors.
+- Confirmed the driver app environment template points to `https://megrugtuidopwbuckpoo.supabase.co`; the publishable/anon key remains a local/EAS secret and is not embedded in this source archive.
+
+## Verification update
+- Source audit `scripts/session-map-gps-audit.mjs`: 14/14 checks.
+- Supabase read-only check: tracking RPCs exist and execute for `authenticated`, not `anon`; `driver_live_locations` is in `supabase_realtime` and has RLS read policies.
+- At verification time `driver_locations` contained 4 rows, while `driver_live_locations` and `delivery_milestone_events` contained 0 rows. The latter requires a currently accepted assignment and an actual driver-device session to populate; no real delivery was simulated.
+- No production database changes, deployment, APK build, or physical-device test was performed.
+- Android map tiles will remain blank until a valid restricted `GOOGLE_MAPS_API_KEY` is provided and a new native APK is built.

@@ -1,14 +1,29 @@
-/**
- * Resolves the EAS project ID from the build environment without committing account IDs.
- * EXPO_PUBLIC_EAS_PROJECT_ID is public metadata, not a secret.
- */
-module.exports = ({ config }) => {
-  const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || config.extra?.eas?.projectId;
+const appJson = require('./app.json');
+
+module.exports = ({ config } = {}) => {
+  const expo = config || appJson.expo;
+  const androidMapsKey = process.env.GOOGLE_MAPS_API_KEY || expo.android?.config?.googleMaps?.apiKey || '';
+  const plugins = (expo.plugins || []).map((plugin) => {
+    if (plugin === 'react-native-maps') {
+      return androidMapsKey
+        ? ['react-native-maps', { androidGoogleMapsApiKey: androidMapsKey }]
+        : 'react-native-maps';
+    }
+    return plugin;
+  });
+
   return {
-    ...config,
-    extra: {
-      ...(config.extra || {}),
-      ...(projectId ? { eas: { ...(config.extra?.eas || {}), projectId } } : {}),
+    ...expo,
+    plugins,
+    android: {
+      ...expo.android,
+      config: {
+        ...expo.android?.config,
+        googleMaps: {
+          ...expo.android?.config?.googleMaps,
+          apiKey: androidMapsKey,
+        },
+      },
     },
   };
 };
