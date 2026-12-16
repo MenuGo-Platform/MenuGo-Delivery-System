@@ -23,7 +23,7 @@
     "build": "pnpm build:web && pnpm --filter @delivery/driver-app build && pnpm --filter @delivery/api build && pnpm --filter @delivery/direct-delivery-worker build",
     "test": "node --test packages/shared/tests/*.test.mjs scripts/tests/*.test.mjs",
     "audit:session-42": "node scripts/session-42-audit.mjs",
-    "verify": "pnpm lockfile:check && pnpm lint && pnpm typecheck && pnpm check:driver-deps && pnpm build && pnpm test && pnpm audit:security && pnpm audit:notifications && pnpm audit:session-38 && pnpm audit:advertising && pnpm audit:session-39 && pnpm audit:session-40 && pnpm audit:session-41 && pnpm audit:session-42 && pnpm audit:session-43 && pnpm audit:session-44 && pnpm audit:session-45 && pnpm audit:session-46",
+    "verify": "pnpm lockfile:check && pnpm lint && pnpm typecheck && pnpm check:driver-deps && pnpm build && pnpm test && pnpm audit:security && pnpm audit:notifications && pnpm audit:session-38 && pnpm audit:advertising && pnpm audit:session-39 && pnpm audit:session-40 && pnpm audit:session-41 && pnpm audit:session-42 && pnpm audit:session-43 && pnpm audit:session-44 && pnpm audit:session-45 && pnpm audit:session-46 && pnpm audit:session-support-reports",
     "audit:session-43": "node scripts/session-43-audit.mjs",
     "audit:session-44": "node scripts/session-44-audit.mjs",
     "preflight:help": "node scripts/production-preflight.mjs --help",
@@ -31,7 +31,8 @@
     "audit:session-45": "node scripts/session-45-audit.mjs",
     "lockfile:generate": "node scripts/generate-pnpm-lock.mjs",
     "lockfile:check": "node scripts/lockfile-preflight.mjs",
-    "audit:session-46": "node scripts/session-46-audit.mjs"
+    "audit:session-46": "node scripts/session-46-audit.mjs",
+    "audit:session-support-reports": "node scripts/session-support-reports-audit.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.3",

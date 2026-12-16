@@ -18,6 +18,13 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "نستخدم الكاميرا لالتقاط صورة إثبات تسليم الطلب عند الحاجة.",
+          "photosPermission": "نستخدم الصور لاختيار صورة إثبات التسليم عند الحاجة."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#0d1f3a"

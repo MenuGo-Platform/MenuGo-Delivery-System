@@ -198,3 +198,7 @@ node scripts/production-preflight.mjs --target direct-worker --file workers/deli
 ## Sessions 51–52 — unified GitHub Pages release
 
 The customer, admin and restaurant web portals are built independently and assembled into one GitHub Pages artifact. Their stable paths are `/MenuGo-Delivery-System/`, `/MenuGo-Delivery-System/admin-login/`, and `/MenuGo-Delivery-System/restaurant/`. The deploy workflow requires a committed `pnpm-lock.yaml`, uses `pnpm install --frozen-lockfile`, and deploys only after all three portal builds and artifact checks succeed. See [`docs/SESSION-51-52.md`](docs/SESSION-51-52.md). The lockfile must be generated and committed before deployment; no lockfile is fabricated in this archive.
+
+## Session 4 — Support, reports and final verification
+
+The customer support ticket flow, staff support desk, rating overview, management reports and append-only company expense ledger are consolidated and statically audited. Run `pnpm audit:session-support-reports` as part of `pnpm verify`. Review `docs/SESSION-4-SUPPORT-REPORTS-FINAL-TEST.md` for the exact scope, test evidence and the live Supabase support RPC contract drift found during read-only inspection. Production readiness is not implied until the live RPC is reconciled, staging role tests pass, and all workspace builds and end-to-end tests complete.

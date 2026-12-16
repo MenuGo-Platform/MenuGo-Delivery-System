@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
 import AdvertisingCampaigns from './AdvertisingCampaigns';
+import DriverAnnouncements from './DriverAnnouncements';
 
 type Channel = 'push' | 'sms' | 'email' | 'whatsapp';
 type ChannelSetting = {
@@ -158,6 +159,8 @@ export default function NotificationCenter() {
       <button className="secondary" disabled={loading || saving} onClick={() => void load()}>{loading ? 'جارٍ التحديث...' : 'تحديث المركز'}</button>
     </div>
     {message && <p className="notice" role="status">{message}</p>}
+
+    <DriverAnnouncements />
 
     <section className="notification-center-section">
       <div className="section-heading"><div><h3>قنوات الإشعارات الخارجية</h3><p className="muted">لا يمكن تفعيل أي قناة قبل تغيير حالتها إلى «تم التحقق» بعد إرسال فعلي ناجح من مزود الخدمة.</p></div></div>

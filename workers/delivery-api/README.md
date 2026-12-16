@@ -6,7 +6,7 @@ This Worker is intentionally separate from `services/api` because it owns the di
 
 - `GET /health`: non-secret deployment/configuration status.
 - `POST /delivery/direct-quote`: authenticates the customer, validates pickup/drop-off coordinates and service-zone pricing, obtains a road route, and persists a short-lived quote.
-- Cron every minute: expires outstanding delivery offers and processes due direct-delivery jobs. It only creates an offer after obtaining a valid road route to an eligible driver.
+- Cron every minute: expires outstanding offers and processes both restaurant delivery and direct-delivery dispatch queues. For each order it obtains road-route ETAs for eligible drivers, ranks candidates by shortest driving ETA (then route distance), and offers the task to one driver at a time. If no valid route/offer is available, it defers the order for a bounded retry; it never substitutes straight-line distance.
 
 The restaurant quote route `POST /delivery/quote` is served by `services/api`, not by this Worker. The customer app therefore requires two separate base URLs:
 

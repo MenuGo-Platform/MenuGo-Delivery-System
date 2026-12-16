@@ -148,6 +148,7 @@ export default function App() {
   const [addressLabel, setAddressLabel] = useState('المنزل'); const [addressLine, setAddressLine] = useState(''); const [recipientName, setRecipientName] = useState(''); const [recipientPhone, setRecipientPhone] = useState('');
   const [building, setBuilding] = useState(''); const [floor, setFloor] = useState(''); const [apartment, setApartment] = useState(''); const [deliveryNotes, setDeliveryNotes] = useState('');
   const [currentOrderId, setCurrentOrderId] = useState(''); const [currentOrderNumber, setCurrentOrderNumber] = useState<number | null>(null); const [orderTracking, setOrderTracking] = useState<OrderTracking | null>(null); const [trackingLoading, setTrackingLoading] = useState(false); const [liveLocation, setLiveLocation] = useState<LiveLocation | null>(null); const [orderContact, setOrderContact] = useState<ActiveOrderContact | null>(null); const [trackingNow, setTrackingNow] = useState(Date.now());
+  const [deliveryOtp, setDeliveryOtp] = useState<string | null>(null); const [deliveryOtpExpiresAt, setDeliveryOtpExpiresAt] = useState<string | null>(null); const [deliveryOtpBusy, setDeliveryOtpBusy] = useState(false);
   const [latitude, setLatitude] = useState(''); const [longitude, setLongitude] = useState(''); const [fulfillmentType, setFulfillmentType] = useState<'delivery' | 'pickup'>('delivery'); const [deliveryQuote, setDeliveryQuote] = useState<DeliveryQuote | null>(null); const [restaurantNotes, setRestaurantNotes] = useState(''); const [driverOrderNotes, setDriverOrderNotes] = useState(''); const [generalOrderNotes, setGeneralOrderNotes] = useState('');
   const [phoneOrderMode, setPhoneOrderMode] = useState<'customer_called' | 'driver_calls'>('customer_called');
   const [phoneRequestDescription, setPhoneRequestDescription] = useState('');
@@ -357,6 +358,7 @@ export default function App() {
   }, [currentOrderId]);
 
   useEffect(() => {
+    setDeliveryOtp(null); setDeliveryOtpExpiresAt(null);
     if (!supabase || !currentOrderId) { setOrderTracking(null); return; }
     let active = true;
     const refreshTracking = async () => {
@@ -1027,6 +1029,18 @@ export default function App() {
     setPhoneOrderState(null);
   }
 
+  async function issueDeliveryOtp() {
+    if (!supabase || !currentOrderId) return;
+    setDeliveryOtpBusy(true); setMessage('');
+    const { data, error } = await supabase.rpc('customer_issue_delivery_otp', { p_order_id: currentOrderId });
+    setDeliveryOtpBusy(false);
+    if (error) { setMessage(error.message); return; }
+    const result = data as { code?: string; expires_at?: string } | null;
+    setDeliveryOtp(result?.code ?? null);
+    setDeliveryOtpExpiresAt(result?.expires_at ?? null);
+    if (!result?.code) setMessage('تعذر إصدار رمز التسليم. حاول مرة أخرى.');
+  }
+
   async function respondToDirectPurchaseQuote(approve: boolean) {
     if (!supabase || !currentOrderId) return;
     setBusy(true);
@@ -1325,6 +1339,13 @@ export default function App() {
              <small> · {new Date(note.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
            </p>)}
          </div>}
+        {orderTracking?.fulfillment_type === 'delivery' && orderTracking.status === 'on_the_way' && <div className="tracking-info-card delivery-otp-card">
+          <h3>رمز تأكيد استلام الطلب</h3>
+          <p>اعرض الرمز للسائق بعد استلام طلبك. لا تشاركه مع أي شخص آخر قبل وصول الطلب.</p>
+          {deliveryOtp ? <><strong className="delivery-otp-code" dir="ltr">{deliveryOtp}</strong>
+            <small>صالح حتى: {deliveryOtpExpiresAt ? new Date(deliveryOtpExpiresAt).toLocaleTimeString('ar-SY-u-nu-latn') : '20 دقيقة'}</small></> : <button className="primary" disabled={deliveryOtpBusy} onClick={() => void issueDeliveryOtp()}>{deliveryOtpBusy ? 'جارٍ إصدار الرمز...' : 'إصدار رمز التسليم'}</button>}
+          {deliveryOtp && <button className="secondary" disabled={deliveryOtpBusy} onClick={() => void issueDeliveryOtp()}>إصدار رمز جديد</button>}
+        </div>}
         <div className="tracking-info-card">
           <h3>سجل مراحل الطلب</h3>
           <ol className="order-timeline">

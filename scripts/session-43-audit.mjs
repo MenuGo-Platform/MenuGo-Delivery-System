@@ -203,6 +203,7 @@ export function runSession43Audit() {
   const initial = read('supabase/migrations/20261201000100_initial_schema.sql');
   const restaurantFlow = read('supabase/migrations/20261201000700_restaurant_order_workflow.sql');
   const driverFlow = read('supabase/migrations/20261201000800_driver_app_and_delivery_acceptance.sql');
+  const deliveryProofFlow = read('supabase/migrations/20261216000500_delivery_proof_otp.sql');
   const dispatch = read('supabase/migrations/20261201000900_automatic_driver_dispatch.sql');
   const direct = read('supabase/migrations/20261202002000_direct_delivery.sql');
   const phone = read('supabase/migrations/20261202001900_phone_restaurant_orders.sql');
@@ -224,9 +225,10 @@ export function runSession43Audit() {
   checks.push(check(
     driverFlow.includes("(v_order.status = 'assigned' and p_new_status = 'picked_up')")
       && driverFlow.includes("(v_order.status = 'picked_up' and p_new_status = 'on_the_way')")
-      && driverFlow.includes("(v_order.status = 'on_the_way' and p_new_status = 'delivered')")
-      && driverFlow.includes("set status = 'completed', completed_at = now()"),
-    'Driver status transitions are sequential and delivery completes the assignment'));
+      && deliveryProofFlow.includes("p_new_status = 'delivered'")
+      && deliveryProofFlow.includes("يجب تأكيد رمز العميل وموقع التسليم")
+      && deliveryProofFlow.includes("update public.delivery_assignments set status='completed', completed_at=now()"),
+    'Driver transitions are sequential; delivery completion requires verified customer OTP and GPS'));
 
   checks.push(check(
     dispatch.includes('create trigger orders_enqueue_dispatch')

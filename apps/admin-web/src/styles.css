@@ -459,3 +459,6 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 
 /* Session 2 — keep manager navigation available while scrolling. */
 .shell>.admin-shell-header{position:sticky;top:0;z-index:80;padding:10px 12px;margin:0 0 16px;border:1px solid #e4e0ed;border-radius:0 0 16px 16px;background:rgba(255,255,255,.94);box-shadow:0 8px 24px rgba(32,24,55,.10);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+
+/* Session 1 — authorised delivery proof review. */
+.delivery-proof-panel{display:grid;gap:14px}.delivery-proof-card{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:14px 0;border-top:1px solid #e8ebf1}.delivery-proof-facts{display:grid;gap:6px;min-width:0}.delivery-proof-facts span,.delivery-proof-facts a{font-size:14px;color:#647084;overflow-wrap:anywhere}.delivery-proof-facts a{color:#3730a3}.delivery-proof-image{width:min(260px,40%);min-width:150px}.delivery-proof-image img{display:block;width:100%;max-height:220px;object-fit:contain;border:1px solid #e8ebf1;border-radius:10px;background:#f8fafc}.delivery-proof-image button{white-space:nowrap}@media(max-width:620px){.delivery-proof-card{flex-direction:column}.delivery-proof-image{width:100%;max-width:320px}}

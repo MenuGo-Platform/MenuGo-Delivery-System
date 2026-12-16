@@ -33,6 +33,11 @@ type DirectOrder = {
   dispatch_cycle: number;
   attempt_count: number;
 };
+type StandardOrder = {
+  order_id: string; order_number: number; restaurant_id: string; restaurant_name: string;
+  pickup_latitude: number; pickup_longitude: number; delivery_latitude: number; delivery_longitude: number;
+  dispatch_cycle: number; attempt_count: number;
+};
 
 type DriverCandidate = {
   driver_id: string;
@@ -120,6 +125,60 @@ async function routeBetween(env: Env, from: Point, to: Point) {
   return { distance: Math.ceil(route.distance), duration: Math.ceil(route.duration) };
 }
 
+async function rankCandidatesByRoadEta(env: Env, candidates: DriverCandidate[], pickup: Point) {
+  const ranked: Array<{ driver: DriverCandidate; distance: number; duration: number }> = [];
+  for (const driver of candidates ?? []) {
+    try {
+      const route = await routeBetween(env,
+        { latitude: driver.latitude, longitude: driver.longitude }, pickup);
+      ranked.push({ driver, distance: route.distance, duration: route.duration });
+    } catch (error) {
+      console.warn('dispatch_route_candidate_failed', driver.driver_id,
+        error instanceof Error ? error.message : 'unknown_error');
+    }
+  }
+  return ranked.sort((a, b) => a.duration - b.duration || a.distance - b.distance);
+}
+
+async function runRestaurantDispatch(env: Env): Promise<Record<string, number>> {
+  const serviceToken = env.SUPABASE_SERVICE_ROLE_KEY;
+  const result = { ordersChecked: 0, offersSent: 0, deferred: 0, errors: 0 };
+  const due = await supabaseRpc<StandardOrder[]>(env, 'dispatch_get_due_orders', { p_limit: 25 }, serviceToken, true);
+  for (const order of due ?? []) {
+    result.ordersChecked += 1;
+    try {
+      const candidates = await supabaseRpc<DriverCandidate[]>(env, 'dispatch_get_candidates', {
+        p_order_id: order.order_id, p_max_location_age_seconds: 180, p_limit: 50, p_exclude_tried: true,
+      }, serviceToken, true);
+      const ranked = await rankCandidatesByRoadEta(env, candidates ?? [], {
+        latitude: order.pickup_latitude, longitude: order.pickup_longitude,
+      });
+      let offered = false;
+      for (const candidate of ranked) {
+        const offer = await supabaseRpc<{ ok: boolean; reason?: string }>(env, 'dispatch_offer_driver', {
+          p_order_id: order.order_id, p_driver_id: candidate.driver.driver_id,
+          p_eta_seconds: candidate.duration, p_route_distance_meters: candidate.distance,
+          p_response_window_seconds: 45, p_location_max_age_seconds: 180,
+        }, serviceToken, true);
+        if (offer?.ok) { offered = true; result.offersSent += 1; break; }
+      }
+      if (!offered) {
+        await supabaseRpc(env, 'dispatch_defer_order', {
+          p_order_id: order.order_id,
+          p_reason: ranked.length ? 'no_valid_driver_offer' : ((candidates?.length ?? 0) ? 'no_valid_road_route' : 'no_eligible_driver'),
+          p_retry_seconds: 60, p_cycle_exhausted: (candidates?.length ?? 0) > 0 && ranked.length === 0,
+        }, serviceToken, true);
+        result.deferred += 1;
+      }
+    } catch (error) {
+      result.errors += 1;
+      console.error('restaurant_dispatch_order_failed', order.order_id,
+        error instanceof Error ? error.message : 'unknown_error');
+    }
+  }
+  return result;
+}
+
 async function runDirectDispatch(env: Env): Promise<Record<string, number>> {
   if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL || !env.ROUTING_BASE_URL) {
     throw new Error('direct_dispatch_worker_configuration_missing');
@@ -127,7 +186,6 @@ async function runDirectDispatch(env: Env): Promise<Record<string, number>> {
   const serviceToken = env.SUPABASE_SERVICE_ROLE_KEY;
   const result = { expiredOffers: 0, ordersChecked: 0, offersSent: 0, deferred: 0, errors: 0 };
 
-  result.expiredOffers = await supabaseRpc<number>(env, 'dispatch_expire_offers', {}, serviceToken, true);
   const due = await supabaseRpc<DirectOrder[]>(env, 'dispatch_get_due_direct_orders', { p_limit: 25 }, serviceToken, true);
 
   for (const order of due ?? []) {
@@ -139,28 +197,22 @@ async function runDirectDispatch(env: Env): Promise<Record<string, number>> {
       }, serviceToken, true);
 
       let offered = false;
-      for (const driver of candidates ?? []) {
-        try {
-          const route = await routeBetween(env,
-            { latitude: driver.latitude, longitude: driver.longitude },
-            { latitude: order.pickup_latitude, longitude: order.pickup_longitude });
-          const offer = await supabaseRpc<{ ok: boolean; reason?: string }>(env, 'dispatch_offer_direct_driver', {
-            p_order_id: order.order_id,
-            p_driver_id: driver.driver_id,
-            p_eta_seconds: route.duration,
-            p_route_distance_meters: route.distance,
-            p_response_window_seconds: 45,
-            p_location_max_age_seconds: 180,
-          }, serviceToken, true);
-          if (offer?.ok) {
-            offered = true;
-            result.offersSent += 1;
-            break;
-          }
-        } catch (error) {
-          // One provider/driver failure must not block the remaining candidates.
-          console.warn('direct_dispatch_candidate_failed', order.order_id, driver.driver_id,
-            error instanceof Error ? error.message : 'unknown_error');
+      const ranked = await rankCandidatesByRoadEta(env, candidates ?? [], {
+        latitude: order.pickup_latitude, longitude: order.pickup_longitude,
+      });
+      for (const candidate of ranked) {
+        const offer = await supabaseRpc<{ ok: boolean; reason?: string }>(env, 'dispatch_offer_direct_driver', {
+          p_order_id: order.order_id,
+          p_driver_id: candidate.driver.driver_id,
+          p_eta_seconds: candidate.duration,
+          p_route_distance_meters: candidate.distance,
+          p_response_window_seconds: 45,
+          p_location_max_age_seconds: 180,
+        }, serviceToken, true);
+        if (offer?.ok) {
+          offered = true;
+          result.offersSent += 1;
+          break;
         }
       }
 
@@ -198,7 +250,7 @@ export default {
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({
         ok: true,
-        service: 'delivery-direct-quote',
+        service: 'menugo-delivery-dispatch',
         environment: env.APP_ENV || 'unspecified',
         configured: {
           supabase: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY),
@@ -300,10 +352,12 @@ export default {
   },
 
   scheduled(_controller: unknown, env: Env, context: { waitUntil: (promise: Promise<unknown>) => void }) {
-    context.waitUntil(runDirectDispatch(env).then((result) => {
-      console.log('direct_dispatch_cycle_completed', JSON.stringify(result));
-    }).catch((error) => {
-      console.error('direct_dispatch_cycle_failed', error instanceof Error ? error.message : 'unknown_error');
+    context.waitUntil((async () => {
+      const expiredOffers = await supabaseRpc<number>(env, 'dispatch_expire_offers', {}, env.SUPABASE_SERVICE_ROLE_KEY, true);
+      const [restaurant, direct] = await Promise.all([runRestaurantDispatch(env), runDirectDispatch(env)]);
+      console.log('delivery_dispatch_cycle_completed', JSON.stringify({ expiredOffers, restaurant, direct }));
+    })().catch((error) => {
+      console.error('delivery_dispatch_cycle_failed', error instanceof Error ? error.message : 'unknown_error');
     }));
   },
 };

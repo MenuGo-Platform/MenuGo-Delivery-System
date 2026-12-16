@@ -281,3 +281,7 @@ input:focus,select:focus,textarea:focus{border-color:#9b88c9!important;box-shado
 .dual-map-legend .pickup-dot{background:#16834a}.dual-map-legend .dropoff-dot{background:#2563eb}
 .manager-return-link{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid #d8d0eb;border-radius:12px;background:#f2effa;color:#493777;text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap}
 @media(max-width:650px){.customer-support-collapsible>summary{padding:14px}.customer-support-content{padding:0 12px 13px}.customer-support-collapsible .catalog-heading{align-items:center!important;flex-direction:row!important}.dual-map-switch{grid-template-columns:1fr}.manager-return-link{padding:7px 9px;font-size:11px}}
+
+.delivery-otp-card { display:grid; gap:10px; border-color:#b7d8cc!important; }
+.delivery-otp-code { display:block; width:max-content; min-width:180px; padding:12px 20px; border-radius:12px; background:#eaf6f1; color:#145b45; font-size:30px; letter-spacing:8px; text-align:center; }
+.delivery-otp-card button { justify-self:start; }

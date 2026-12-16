@@ -1,21 +1,28 @@
 # MenuGo Driver — Session 3 verification report
 
 ## Passed
-- Input archive `MenuGo-Delivery-System-Session2-Updated.zip` exists and passed `unzip -t` before editing.
-- Driver TSX transpilation using TypeScript 5.8.3: PASS, zero diagnostics.
-- Targeted source assertions: PASS for acceptance milestone RPC, partial-failure message, Google Maps directions handoff, stage-dependent pickup/customer destination, existing live-location RPC, and push/email-only notification channel type.
-- Existing migration source contains the eight required milestone values and requires a non-empty reason for `delivery_failed`.
-- Existing map source includes driver/pickup/drop-off markers and labels its polyline as approximate.
-- No live Supabase migration, SQL, Edge Function, account, or production data was changed.
-- ZIP integrity after packaging: PASS.
+- ZIP extraction and source inspection completed.
+- Driver app source contains foreground GPS heartbeat while approved/available.
+- Accepted-assignment tracking publishes through `driver_publish_live_location`; background task is registered from root layout and stops when no active assignment remains.
+- Driver map source includes current-location, pickup, and drop-off markers and labels its connecting line as approximate.
+- Customer tracking calls the order-scoped customer RPC and listens for Realtime updates with polling fallback.
+- Management tracking calls the staff RPC and listens for Realtime updates with polling fallback.
+- Supabase read-only checks confirmed the tracking/milestone tables, Realtime publication for `driver_live_locations`, RLS policies, and RPC execute grants (`anon=false`, `authenticated=true`).
+- Live migration history includes `session3_delivery_milestones`.
+- No live schema, account, or production data was modified in this session.
 
 ## Not run / blocked
-- Full `tsc --noEmit`: NOT RUN (workspace dependencies are not installed).
-- Workspace lint command: BLOCKED because the repository-local `typescript` package is absent; the global TypeScript compiler was used for TSX transpilation instead.
+- Full workspace `tsc --noEmit`: NOT RUN (workspace dependencies are not installed).
+- Workspace lint: NOT RUN (workspace dependencies are not installed).
 - Expo export / EAS Android APK build: NOT RUN.
-- Physical-device navigation, GPS/background tracking, notification, and map tests: NOT RUN.
-- Live Supabase Auth/RLS/RPC tests and migration deployment: NOT RUN.
+- Physical-device tests for Android background location, GPS, map rendering, and external navigation: NOT RUN.
+- Authenticated end-to-end tests with real driver/customer/manager accounts: NOT RUN.
 
-## Important limits
-- The app hands navigation to Google Maps; it does not calculate or render road-following routes itself.
-- `delivery_failed` remains a logged event only; no order cancellation/failure status transition was added.
+## Live data snapshot
+- `driver_live_locations`: 0 rows at inspection time.
+- `delivery_milestone_events`: 0 rows at inspection time.
+
+## Limits
+- No device-generated location was used to verify the live pipeline end-to-end.
+- Google Maps is opened externally; there is no embedded road-following route.
+- Background tracking depends on OS permission and device power-management behavior.

@@ -9,6 +9,9 @@ import SupportDesk from './SupportDesk';
 import ReportsCenter from './ReportsCenter';
 import PlatformAnalytics from './PlatformAnalytics';
 import NotificationCenter from './NotificationCenter';
+import DriverProfileChangeRequests from './DriverProfileChangeRequests';
+import DeliveryProofReview from './DeliveryProofReview';
+import DriverPayoutRequests from './DriverPayoutRequests';
 import { useAppFeedback } from '@delivery/ui';
 
 type StaffNotification = { id: string; title: string; body: string; data?: Record<string, unknown> | null; read_at: string | null; created_at: string };
@@ -192,7 +195,7 @@ export default function App() {
   const [notificationAccess, setNotificationAccess] = useState(false);
   const [supportOnly, setSupportOnly] = useState(false);
   const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]); const [staffNotificationsOpen, setStaffNotificationsOpen] = useState(false);
-  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications'>('drivers');
+  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'payouts'>('drivers');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<AdminLiveDriver[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -1047,6 +1050,8 @@ export default function App() {
         {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}>الإشعارات والتكاملات</button>}
         <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}>السائقون ({drivers.length})</button>
         <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>
+        <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}>طلبات تعديل ملفات السائقين</button>
+        <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}>إثباتات التسليم</button>
         <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}>تعيين ونقل الطلبات ({orders.length})</button>
         <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}>قواعد أجور التوصيل</button>
         {notificationAccess && <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>}
@@ -1057,12 +1062,15 @@ export default function App() {
         <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}>العمولات ومصادر الدخل</button>
         {financeAccess && <button className={tab === 'finance' ? 'active' : ''} onClick={() => setTab('finance')}>الحسابات والتسويات</button>}
         {financeAccess && <button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>التحصيل النقدي ({paymentOrders.filter(row => row.remaining_due_syp > 0).length})</button>}
+        {financeAccess && <button className={tab === 'payouts' ? 'active' : ''} onClick={() => setTab('payouts')}>طلبات سحب أرباح السائقين</button>}
         </>}
       </nav>
       {tab === 'support' && supportAccess && <SupportDesk />}
       {tab === 'reports' && financeAccess && <ReportsCenter />}
       {tab === 'analytics' && restaurantAccess && <PlatformAnalytics />}
       {tab === 'notifications' && notificationAccess && <NotificationCenter />}
+      {tab === 'delivery_proofs' && <DeliveryProofReview />}
+      {tab === 'payouts' && financeAccess && <DriverPayoutRequests />}
 
 
       {tab === 'restaurants' && restaurantAccess && <RestaurantManagement />}
