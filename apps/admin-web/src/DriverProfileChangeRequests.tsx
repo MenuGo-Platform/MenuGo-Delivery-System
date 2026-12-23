@@ -6,13 +6,14 @@ type RequestRow = {
   user_id: string;
   driver_id: string | null;
   requested_changes: Record<string, string | null>;
+  previous_values?: Record<string, string | null>;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
   profile?: { full_name: string; phone: string | null } | null;
 };
 
 const labels: Record<string, string> = {
-  full_name: 'الاسم الكامل', email: 'البريد الإلكتروني', city: 'المدينة',
+  full_name: 'الاسم الكامل', email: 'البريد الإلكتروني', phone: 'رقم الهاتف', city: 'المدينة',
   vehicle_type: 'نوع المركبة', plate_number: 'رقم اللوحة', make: 'الشركة المصنعة',
   model: 'الموديل', color: 'اللون',
 };
@@ -30,7 +31,7 @@ export default function DriverProfileChangeRequests() {
     if (!supabase) { setMessage('إعدادات Supabase غير مكتملة.'); setLoading(false); return; }
     setLoading(true);
     const { data, error } = await supabase.from('driver_profile_change_requests')
-      .select('id,user_id,driver_id,requested_changes,status,created_at')
+      .select('id,user_id,driver_id,requested_changes,previous_values,status,created_at')
       .eq('status', 'pending').order('created_at', { ascending: true });
     setLoading(false);
     if (error) { setMessage(`تعذر تحميل طلبات تعديل الملفات: ${error.message}`); return; }
@@ -60,7 +61,7 @@ export default function DriverProfileChangeRequests() {
 
   return <section className="panel">
     <div className="section-heading">
-      <div><h2>طلبات تعديل ملفات السائقين</h2><p className="muted">لا تتغير البيانات الأساسية إلا بعد موافقة الإدارة. رقم الهاتف غير قابل للتعديل من هذا الطلب.</p></div>
+      <div><h2>طلبات تعديل ملفات السائقين</h2><p className="muted">لا تتغير البيانات الأساسية إلا بعد موافقة الإدارة، بما فيها رقم الهاتف.</p></div>
       <button className="secondary" onClick={() => void load()} disabled={loading}>تحديث</button>
     </div>
     {message && <p className="notice" role="status">{message}</p>}
@@ -69,9 +70,16 @@ export default function DriverProfileChangeRequests() {
         <div>
           <strong>{row.profile?.full_name || 'سائق'}</strong><p>{row.profile?.phone || 'رقم الهاتف غير متاح'}</p>
           <p className="muted">{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</p>
-          <dl>{Object.entries(row.requested_changes).map(([key, value]) => <div key={key}>
-            <dt>{labels[key] ?? key}</dt><dd>{key === 'vehicle_type' ? vehicleLabels[String(value)] ?? value : value || '—'}</dd>
-          </div>)}</dl>
+          <dl>{Object.entries(row.requested_changes).map(([key, value]) => {
+            const previous = row.previous_values?.[key] ?? null;
+            const display = (raw: string | null | undefined) => key === 'vehicle_type'
+              ? vehicleLabels[String(raw)] ?? raw ?? '—'
+              : raw || '—';
+            return <div key={key}>
+              <dt>{labels[key] ?? key}</dt>
+              <dd><span className="muted">السابق: {display(previous)}</span><br/><strong>الجديد: {display(value)}</strong></dd>
+            </div>;
+          })}</dl>
         </div>
         <div className="compact-actions">
           <button disabled={saving === row.id} onClick={() => void review(row.id, 'approved')}>{saving === row.id ? 'جارٍ الحفظ...' : 'موافقة وتحديث'}</button>

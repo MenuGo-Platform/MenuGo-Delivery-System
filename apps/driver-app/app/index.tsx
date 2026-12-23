@@ -172,6 +172,7 @@ export default function HomeScreen() {
   const [profileVisible, setProfileVisible] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
   const [profileCity, setProfileCity] = useState('');
   const [profileOriginal, setProfileOriginal] = useState<Record<string, string>>({});
   const [profileChangeStatus, setProfileChangeStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
@@ -305,14 +306,14 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!supabase || !session?.user.id) {
-      setProfileName(''); setProfileEmail(''); setProfilePassword(''); setProfileCity(''); setProfileOriginal({}); setProfileChangeStatus(null);
+      setProfileName(''); setProfileEmail(''); setProfilePhone(''); setProfilePassword(''); setProfileCity(''); setProfileOriginal({}); setProfileChangeStatus(null);
       setVehicleMake(''); setVehicleModel(''); setVehicleColor('');
       setProfileVisible(false);
       return;
     }
     let active = true;
     const loadProfile = async () => {
-      const { data } = await supabase!.from('profiles').select('full_name,email').eq('id', session.user.id).maybeSingle();
+      const { data } = await supabase!.from('profiles').select('full_name,email,phone').eq('id', session.user.id).maybeSingle();
       if (!active) return;
       const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,make,model,color)').eq('user_id', session.user.id).maybeSingle();
       if (!active) return;
@@ -322,12 +323,12 @@ export default function HomeScreen() {
       const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
       const values: Record<string, string> = {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
-        email: data?.email ?? session.user.email ?? '', city: application?.city ?? '',
+        email: data?.email ?? session.user.email ?? '', phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '',
         vehicle_type: currentVehicle?.vehicle_type ?? application?.vehicle_type ?? 'car', plate_number: currentVehicle?.plate_number ?? application?.vehicle_plate_number ?? '',
         make: currentVehicle?.make ?? '', model: currentVehicle?.model ?? '', color: currentVehicle?.color ?? '',
       };
       setProfileOriginal(values);
-      setProfileName(values.full_name); setProfileEmail(values.email); setProfileCity(values.city);
+      setProfileName(values.full_name); setProfileEmail(values.email); setProfilePhone(values.phone); setProfileCity(values.city);
       setVehicleType(values.vehicle_type as 'bicycle'|'motorcycle'|'car'|'van'|'other');
       setPlateNumber(values.plate_number); setVehicleMake(values.make); setVehicleModel(values.model); setVehicleColor(values.color);
       setProfileChangeStatus(pendingRequest?.status === 'pending' ? 'pending' : null);
@@ -707,9 +708,12 @@ export default function HomeScreen() {
       setMessage('تحقق من صيغة البريد الإلكتروني.'); return;
     }
     if (profilePassword && profilePassword.length < 8) { setMessage('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.'); return; }
+    if (profilePhone.trim() && !/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) {
+      setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...'); return;
+    }
     const changes: Record<string, string> = {};
     const proposed: Record<string, string> = {
-      full_name: profileName.trim(), email: profileEmail.trim(), city: profileCity.trim(),
+      full_name: profileName.trim(), email: profileEmail.trim(), phone: profilePhone.trim(), city: profileCity.trim(),
       vehicle_type: vehicleType, plate_number: plateNumber.trim(), make: vehicleMake.trim(),
       model: vehicleModel.trim(), color: vehicleColor.trim(),
     };
@@ -1088,10 +1092,12 @@ export default function HomeScreen() {
         <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
         <Text style={styles.label}>البريد الإلكتروني</Text>
         <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
+        <Text style={styles.label}>رقم الهاتف</Text>
+        <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
         <Text style={styles.label}>المدينة</Text>
         <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="المدينة" />
-        <Text style={styles.small}>رقم الهاتف ثابت ولا يمكن تغييره. الاسم والبريد والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير بيانات الحساب الأساسية قبل الموافقة.</Text>
-        {profileChangeStatus === 'pending' && <Text style={styles.small}>طلب تعديل بياناتك قيد مراجعة الإدارة. لا يمكنك إرسال طلب آخر حتى تتم مراجعته.</Text>}
+        <Text style={styles.small}>رقم الهاتف والبريد والاسم والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل موافقة المدير.</Text>
+        {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
         <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
         <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
         {(driver?.vehicle_id || applicationStatus || (driver && driver.approval_status !== 'approved')) && <>
@@ -1149,10 +1155,12 @@ export default function HomeScreen() {
         <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
         <Text style={styles.label}>البريد الإلكتروني</Text>
         <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
+        <Text style={styles.label}>رقم الهاتف</Text>
+        <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
         <Text style={styles.label}>المدينة</Text>
         <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="المدينة" />
-        <Text style={styles.small}>رقم الهاتف ثابت ولا يمكن تغييره. الاسم والبريد والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير بيانات الحساب الأساسية قبل الموافقة.</Text>
-        {profileChangeStatus === 'pending' && <Text style={styles.small}>طلب تعديل بياناتك قيد مراجعة الإدارة. لا يمكنك إرسال طلب آخر حتى تتم مراجعته.</Text>}
+        <Text style={styles.small}>رقم الهاتف والبريد والاسم والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل موافقة المدير.</Text>
+        {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
         <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
         <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
         {(driver?.vehicle_id || applicationStatus || (driver && driver.approval_status !== 'approved')) && <>
@@ -1204,10 +1212,12 @@ export default function HomeScreen() {
         <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
         <Text style={styles.label}>البريد الإلكتروني</Text>
         <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
+        <Text style={styles.label}>رقم الهاتف</Text>
+        <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
         <Text style={styles.label}>المدينة</Text>
         <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="المدينة" />
-        <Text style={styles.small}>رقم الهاتف ثابت ولا يمكن تغييره. الاسم والبريد والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير بيانات الحساب الأساسية قبل الموافقة.</Text>
-        {profileChangeStatus === 'pending' && <Text style={styles.small}>طلب تعديل بياناتك قيد مراجعة الإدارة. لا يمكنك إرسال طلب آخر حتى تتم مراجعته.</Text>}
+        <Text style={styles.small}>رقم الهاتف والبريد والاسم والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل موافقة المدير.</Text>
+        {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
         <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
         <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
         {(driver?.vehicle_id || applicationStatus || (driver && driver.approval_status !== 'approved')) && <>

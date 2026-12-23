@@ -3,6 +3,7 @@ const appJson = require('./app.json');
 module.exports = ({ config } = {}) => {
   const expo = config || appJson.expo;
   const androidMapsKey = process.env.GOOGLE_MAPS_API_KEY || expo.android?.config?.googleMaps?.apiKey || '';
+  const easProjectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || expo.extra?.eas?.projectId || '';
   const plugins = (expo.plugins || []).map((plugin) => {
     if (plugin === 'react-native-maps') {
       return androidMapsKey
@@ -15,6 +16,10 @@ module.exports = ({ config } = {}) => {
   return {
     ...expo,
     plugins,
+    extra: {
+      ...expo.extra,
+      eas: { ...expo.extra?.eas, projectId: easProjectId },
+    },
     android: {
       ...expo.android,
       config: {
