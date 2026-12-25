@@ -1,6 +1,0 @@
-file,change
-apps/driver-app/app/index.tsx,Record accepted milestone after successful assignment acceptance and add stage-aware Google Maps directions handoff
-CHANGELOG-DRIVER-SESSION-3.md,Document session 3 changes and limitations
-FINAL-TEST-REPORT-DRIVER-SESSION-3.md,Document checks performed and checks not run
-SESSION-3-DRIVER-WORKLOG.md,Record the session 3 base and implementation scope
-MODIFIED-FILES-DRIVER-SESSION-3.csv,Inventory session 3 changes
