@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "MenuGo Driver",
@@ -75,10 +76,10 @@
       "resizeMode": "contain",
       "backgroundColor": "#0d1f3a"
     },
-    "owner": "menugo-delivery",
+    "owner": "menugo-driver",
     "extra": {
       "eas": {
-        "projectId": "ebef49c3-f728-4bcc-8e44-c8682dc52f64"
+        "projectId": "978eafa1-5cbb-4188-ba9e-39a1109abfcd"
       }
     }
   }
