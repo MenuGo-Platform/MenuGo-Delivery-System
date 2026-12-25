@@ -23,7 +23,7 @@
     "build": "pnpm build:web && pnpm --filter @delivery/driver-app build && pnpm --filter @delivery/api build && pnpm --filter @delivery/direct-delivery-worker build",
     "test": "node --test packages/shared/tests/*.test.mjs scripts/tests/*.test.mjs",
     "audit:session-42": "node scripts/session-42-audit.mjs",
-    "verify": "pnpm lockfile:check && pnpm lint && pnpm typecheck && pnpm check:driver-deps && pnpm build && pnpm test && pnpm audit:security && pnpm audit:notifications && pnpm audit:session-38 && pnpm audit:advertising && pnpm audit:session-39 && pnpm audit:session-40 && pnpm audit:session-41 && pnpm audit:session-42 && pnpm audit:session-43 && pnpm audit:session-44 && pnpm audit:session-45 && pnpm audit:session-46 && pnpm audit:session-support-reports && pnpm audit:session-1-withdrawal-gps && pnpm audit:session-map-gps && pnpm audit:session-driver-profile && pnpm audit:session-otp && pnpm audit:session-wallet && pnpm audit:session-8-final",
+    "verify": "pnpm lockfile:check && pnpm lint && pnpm typecheck && pnpm check:driver-deps && pnpm build && pnpm test && pnpm audit:security && pnpm audit:notifications && pnpm audit:session-38 && pnpm audit:advertising && pnpm audit:session-39 && pnpm audit:session-40 && pnpm audit:session-41 && pnpm audit:session-42 && pnpm audit:session-43 && pnpm audit:session-44 && pnpm audit:session-45 && pnpm audit:session-46 && pnpm audit:session-support-reports && pnpm audit:session-1-withdrawal-gps && pnpm audit:session-map-gps && pnpm audit:session-driver-profile && pnpm audit:session-otp && pnpm audit:session-wallet && pnpm audit:session-8-final && pnpm audit:session-driver-stats",
     "audit:session-43": "node scripts/session-43-audit.mjs",
     "audit:session-44": "node scripts/session-44-audit.mjs",
     "preflight:help": "node scripts/production-preflight.mjs --help",
@@ -38,7 +38,9 @@
     "audit:session-driver-profile": "node scripts/session-driver-profile-audit.mjs",
     "audit:session-8-final": "node scripts/session-8-final-audit.mjs",
     "audit:session-otp": "node scripts/session-otp-audit.mjs",
-    "audit:session-wallet": "node scripts/session-wallet-audit.mjs"
+    "audit:session-wallet": "node scripts/session-wallet-audit.mjs",
+    "audit:session-driver-stats": "node scripts/session-4-driver-statistics-audit.mjs",
+    "audit:session-5-driver-statistics": "node scripts/session-5-driver-statistics-audit.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.3",

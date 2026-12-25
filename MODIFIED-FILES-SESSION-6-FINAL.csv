@@ -1,0 +1,12 @@
+path,change
+apps/admin-web/src/DriverAnnouncements.tsx,Replace browser confirm with shared in-app confirmation dialog
+apps/admin-web/src/DriverPayoutRequests.tsx,Replace browser confirm with shared in-app confirmation dialog
+.github/workflows/ci.yml,Add frozen-install CI verification workflow
+.github/workflows/generate-lockfile.yml,Add manual lockfile generation validation and artifact workflow
+.github/workflows/deploy-customer-pages.yml,Build all three portals and require frozen lockfile installation
+scripts/session-38-audit.mjs,Accept correct relative PWA scope for GitHub Pages subpath deployment
+scripts/session-40-audit.mjs,Check chronological Session 40 migration ordering instead of requiring it to remain last
+CHANGELOG-SESSION-6-FINAL.md,Document session changes and release blockers
+SESSION-6-FINAL-WORKLOG.md,Record scope and verification state
+FINAL-TEST-REPORT-SESSION-6.md,Record passed and blocked tests
+MODIFIED-FILES-SESSION-6-FINAL.csv,Record modified paths

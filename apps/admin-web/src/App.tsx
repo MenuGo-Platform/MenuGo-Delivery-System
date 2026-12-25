@@ -11,6 +11,7 @@ import PlatformAnalytics from './PlatformAnalytics';
 import NotificationCenter from './NotificationCenter';
 import DriverProfileChangeRequests from './DriverProfileChangeRequests';
 import DeliveryProofReview from './DeliveryProofReview';
+import DriverStatistics from './DriverStatistics';
 import { useAppFeedback } from '@delivery/ui';
 
 type StaffNotification = { id: string; title: string; body: string; data?: Record<string, unknown> | null; read_at: string | null; created_at: string };
@@ -194,7 +195,7 @@ export default function App() {
   const [notificationAccess, setNotificationAccess] = useState(false);
   const [supportOnly, setSupportOnly] = useState(false);
   const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]); const [staffNotificationsOpen, setStaffNotificationsOpen] = useState(false);
-  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications'>('drivers');
+  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'driver_statistics'>('drivers');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<AdminLiveDriver[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -1048,6 +1049,7 @@ export default function App() {
         {financeAccess && <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>التقارير والإحصائيات</button>}
         {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}>الإشعارات والتكاملات</button>}
         <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}>السائقون ({drivers.length})</button>
+        {operationsAccess && <button className={tab === 'driver_statistics' ? 'active' : ''} onClick={() => setTab('driver_statistics')}>إحصائيات السائقين</button>}
         <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>
         {operationsAccess && <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}>طلبات تعديل ملفات السائقين</button>}
         <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}>إثباتات التسليم</button>
@@ -1069,6 +1071,7 @@ export default function App() {
       {tab === 'notifications' && notificationAccess && <NotificationCenter />}
       {tab === 'delivery_proofs' && <DeliveryProofReview />}
       {tab === 'driver_profile_requests' && operationsAccess && <DriverProfileChangeRequests />}
+      {tab === 'driver_statistics' && operationsAccess && <DriverStatistics />}
 
 
       {tab === 'restaurants' && restaurantAccess && <RestaurantManagement />}

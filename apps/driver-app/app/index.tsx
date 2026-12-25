@@ -25,8 +25,7 @@ import type { Session } from '@supabase/supabase-js';
 import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
 import { LIVE_LOCATION_TASK } from '../tasks/live-location';
-
-type DriverWallet = { driver_id: string; earnings_balance_syp: number; cash_due_syp: number; history: Array<{ id: string | number; kind?: string; amount_syp: number; balance_delta_syp?: number; entry_type?: string; note?: string | null; created_at: string }> };
+import DriverStatistics from '../components/DriverStatistics';
 
 type DriverRecord = {
   id: string;
@@ -58,7 +57,7 @@ type OrderSummary = {
 
 type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
 type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
-type DriverNotificationChannel = 'push' | 'email';
+type DriverNotificationChannel = 'push';
 type AssignmentCard = {
   id: string;
   status: 'offered' | 'accepted';
@@ -149,8 +148,14 @@ export default function HomeScreen() {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [city, setCity] = useState('');
-  const [email, setEmail] = useState('');
-  const [recoverySecret, setRecoverySecret] = useState('');
+  const [recoveryStep, setRecoveryStep] = useState<'phone' | 'otp' | 'new_password'>('phone');
+  const [recoverySessionId, setRecoverySessionId] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryProof, setRecoveryProof] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [registrationStep, setRegistrationStep] = useState<'details' | 'otp'>('details');
+  const [registrationSessionId, setRegistrationSessionId] = useState('');
+  const [registrationCode, setRegistrationCode] = useState('');
   const [vehicleType, setVehicleType] = useState<'bicycle'|'motorcycle'|'car'|'van'|'other'>('car');
   const [plateNumber, setPlateNumber] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
@@ -166,12 +171,11 @@ export default function HomeScreen() {
   const [directPurchaseAmount, setDirectPurchaseAmount] = useState('');
   const [pushRegistrationStatus, setPushRegistrationStatus] = useState('لم يتم تفعيل إشعارات الجهاز بعد.');
   const [driverNotifications, setDriverNotifications] = useState<DriverNotification[]>([]);
-  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false, email: false });
+  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false });
   const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
   const [preferenceMessage, setPreferenceMessage] = useState('');
   const [profileVisible, setProfileVisible] = useState(false);
   const [profileName, setProfileName] = useState('');
-  const [profileEmail, setProfileEmail] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileCity, setProfileCity] = useState('');
   const [profileOriginal, setProfileOriginal] = useState<Record<string, string>>({});
@@ -181,8 +185,8 @@ export default function HomeScreen() {
   const [vehicleModel, setVehicleModel] = useState('');
   const [vehicleColor, setVehicleColor] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
-  const [wallet, setWallet] = useState<DriverWallet | null>(null);
-  const [walletLoading, setWalletLoading] = useState(false);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarSelectionNotice, setAvatarSelectionNotice] = useState('');
 
   const loadDashboard = useCallback(async (userId: string) => {
     if (!supabase) return;
@@ -258,16 +262,6 @@ export default function HomeScreen() {
     setAssignments(cards);
   }, []);
 
-  const loadDriverWallet = useCallback(async () => {
-    if (!supabase || !driver?.id || driver.approval_status !== 'approved') { setWallet(null); return; }
-    setWalletLoading(true);
-    const { data, error } = await supabase.rpc('driver_get_wallet');
-    if (error) setMessage(error.message);
-    else setWallet(data as DriverWallet);
-    setWalletLoading(false);
-  }, [driver?.id, driver?.approval_status]);
-
-  useEffect(() => { void loadDriverWallet(); }, [loadDriverWallet]);
 
   useEffect(() => {
     const applyRegistrationIntent = (url: string | null) => {
@@ -306,14 +300,14 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!supabase || !session?.user.id) {
-      setProfileName(''); setProfileEmail(''); setProfilePhone(''); setProfilePassword(''); setProfileCity(''); setProfileOriginal({}); setProfileChangeStatus(null);
+      setProfileName(''); setProfilePhone(''); setProfilePassword(''); setProfileCity(''); setProfileOriginal({}); setProfileChangeStatus(null);
       setVehicleMake(''); setVehicleModel(''); setVehicleColor('');
       setProfileVisible(false);
       return;
     }
     let active = true;
     const loadProfile = async () => {
-      const { data } = await supabase!.from('profiles').select('full_name,email,phone').eq('id', session.user.id).maybeSingle();
+      const { data } = await supabase!.from('profiles').select('full_name,phone,avatar_url').eq('id', session.user.id).maybeSingle();
       if (!active) return;
       const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,make,model,color)').eq('user_id', session.user.id).maybeSingle();
       if (!active) return;
@@ -323,12 +317,13 @@ export default function HomeScreen() {
       const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
       const values: Record<string, string> = {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
-        email: data?.email ?? session.user.email ?? '', phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '',
+        phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '',
         vehicle_type: currentVehicle?.vehicle_type ?? application?.vehicle_type ?? 'car', plate_number: currentVehicle?.plate_number ?? application?.vehicle_plate_number ?? '',
         make: currentVehicle?.make ?? '', model: currentVehicle?.model ?? '', color: currentVehicle?.color ?? '',
       };
       setProfileOriginal(values);
-      setProfileName(values.full_name); setProfileEmail(values.email); setProfilePhone(values.phone); setProfileCity(values.city);
+      setProfileName(values.full_name); setProfilePhone(values.phone); setProfileCity(values.city);
+      setAvatarPreview(data?.avatar_url ?? null);
       setVehicleType(values.vehicle_type as 'bicycle'|'motorcycle'|'car'|'van'|'other');
       setPlateNumber(values.plate_number); setVehicleMake(values.make); setVehicleModel(values.model); setVehicleColor(values.color);
       setProfileChangeStatus(pendingRequest?.status === 'pending' ? 'pending' : null);
@@ -340,7 +335,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!supabase || !session?.user.id) {
       setDriverNotifications([]);
-      setDriverNotificationPreferences({ push: false, email: false });
+      setDriverNotificationPreferences({ push: false });
       return;
     }
     const userId = session.user.id;
@@ -355,7 +350,7 @@ export default function HomeScreen() {
       setDriverNotifications((notificationResult.data ?? []) as DriverNotification[]);
       if (!preferenceResult.error && preferenceResult.data) {
         const data = preferenceResult.data as Record<string, boolean>;
-        setDriverNotificationPreferences({ push: Boolean(data.push), email: Boolean(data.email) });
+        setDriverNotificationPreferences({ push: Boolean(data.push) });
       }
     };
     void refreshNotifications();
@@ -665,55 +660,148 @@ export default function HomeScreen() {
     if (!supabase) { setMessage('إعدادات Supabase غير مكتملة.'); return; }
     if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) { setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...'); return; }
     if (authMode === 'recover') {
-      if (recoverySecret.trim().length < 8 || newPassword.length < 8) { setMessage('أدخل رمز الاستعادة وكلمة مرور جديدة من 8 أحرف على الأقل.'); return; }
-      setBusy(true); setMessage('');
-      const { data, error } = await supabase.functions.invoke('recover-driver-password', {
-        body: { phone: phone.trim(), recoverySecret, newPassword },
+      if (recoveryStep === 'phone') {
+        setBusy(true); setMessage('جارٍ إرسال رمز استعادة كلمة المرور إلى واتساب...');
+        const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
+          body: { action: 'send', purpose: 'password_recovery', phone: phone.trim() },
+        });
+        setBusy(false);
+        if (error || data?.sent !== true || typeof data?.session_id !== 'string') {
+          setMessage(data?.error || error?.message || 'تعذر إرسال رمز واتساب. حاول لاحقاً.'); return;
+        }
+        setRecoverySessionId(data.session_id); setRecoveryCode(''); setRecoveryStep('otp');
+        setMessage('أرسلنا رمز التحقق إلى واتساب. أدخله للمتابعة.'); return;
+      }
+      if (recoveryStep === 'otp') {
+        if (!recoverySessionId || !/^\d{4,8}$/.test(recoveryCode.trim())) {
+          setMessage('أدخل رمز واتساب المكوّن من 4 إلى 8 أرقام.'); return;
+        }
+        setBusy(true); setMessage('جارٍ التحقق من الرمز...');
+        const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
+          body: { action: 'verify', session_id: recoverySessionId, code: recoveryCode.trim() },
+        });
+        setBusy(false);
+        if (error || data?.verified !== true || typeof data?.proof !== 'string') {
+          setMessage(data?.error || data?.reason || error?.message || 'رمز التحقق غير صحيح أو انتهت صلاحيته.'); return;
+        }
+        setRecoveryProof(data.proof); setRecoveryStep('new_password');
+        setMessage('تم التحقق من رقم الهاتف. أدخل كلمة المرور الجديدة.'); return;
+      }
+      if (newPassword.length < 8 || newPassword !== confirmPassword) {
+        setMessage('أدخل كلمة مرور جديدة من 8 أحرف على الأقل وأعد كتابتها بشكل مطابق.'); return;
+      }
+      if (!recoveryProof) { setMessage('انتهت جلسة التحقق. ابدأ الاستعادة من جديد.'); setRecoveryStep('phone'); return; }
+      setBusy(true); setMessage('جارٍ تحديث كلمة المرور...');
+      const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
+        body: { action: 'reset_password', proof: recoveryProof, new_password: newPassword },
       });
       setBusy(false);
-      if (error || !data?.ok) { setMessage(data?.error || error?.message || 'تعذر استعادة الحساب.'); return; }
-      setPassword(newPassword); setRecoverySecret(''); setNewPassword(''); setAuthMode('login');
-      setMessage(data.message || 'تم تحديث كلمة المرور. يمكنك تسجيل الدخول الآن.');
+      if (error || data?.reset !== true) { setMessage(data?.error || error?.message || 'تعذر تحديث كلمة المرور.'); return; }
+      setPassword(''); setNewPassword(''); setConfirmPassword(''); setRecoveryProof('');
+      setRecoverySessionId(''); setRecoveryCode(''); setRecoveryStep('phone'); setAuthMode('login');
+      setMessage('تم تحديث كلمة المرور. يمكنك تسجيل الدخول الآن برقم هاتفك وكلمة المرور الجديدة.');
       return;
     }
     if (password.length < 8) { setMessage('كلمة المرور يجب ألا تقل عن 8 أحرف.'); return; }
-    if (authMode === 'register' && (!fullName.trim() || !city.trim() || recoverySecret.trim().length < 8 || !plateNumber.trim())) { setMessage('أدخل الاسم والمدينة ورمز الاستعادة (8 أحرف على الأقل) ورقم المركبة.'); return; }
-    if (authMode === 'register' && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setMessage('تحقق من صيغة البريد الإلكتروني.'); return; }
-    setBusy(true); setMessage('');
-    if (authMode === 'login') {
-      const { error } = await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
-      setBusy(false); setMessage(error ? error.message : 'تم تسجيل الدخول. يبقى استقبال المهام مشروطاً بموافقة الإدارة.');
+    if (authMode === 'register') {
+      if (registrationStep === 'otp') {
+        setMessage('أدخل رمز واتساب في الخانة المخصصة ثم اضغط تأكيد الرمز.');
+        return;
+      }
+      if (!fullName.trim() || !city.trim() || !plateNumber.trim()) { setMessage('أدخل الاسم الكامل والبلدة ورقم المركبة.'); return; }
+      if (password !== confirmPassword) { setMessage('كلمتا المرور غير متطابقتين.'); return; }
+      setBusy(true); setMessage('');
+      const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
+        body: { action: 'send', purpose: 'driver_registration', phone: phone.trim() },
+      });
+      setBusy(false);
+      if (error || !data?.sent || typeof data?.session_id !== 'string') {
+        setMessage(data?.error || error?.message || 'تعذر إرسال رمز واتساب. حاول لاحقاً.');
+        return;
+      }
+      setRegistrationSessionId(data.session_id);
+      setRegistrationCode('');
+      setRegistrationStep('otp');
+      setMessage('أرسلنا رمز التحقق إلى واتساب. أدخل الرمز الذي وصلك لإكمال التسجيل.');
       return;
     }
-    const { data, error } = await supabase.auth.signUp({ phone: phone.trim(), password, options: { data: { full_name: fullName.trim() } } });
-    if (error || !data.user) { setBusy(false); setMessage(error?.message ?? 'تعذر إنشاء الحساب.'); return; }
-    if (!data.session) { setBusy(false); setMessage('الحساب أُنشئ لكن Supabase يطلب تأكيد الهاتف. عطّل Confirm phone من إعدادات Auth لاستخدام النظام دون SMS.'); return; }
-    if (email.trim()) {
-      const { error: emailError } = await supabase.auth.updateUser({ email: email.trim() });
-      if (emailError) { setBusy(false); setMessage(`تم إنشاء الحساب، لكن تعذر إرسال رسالة تحقق البريد: ${emailError.message}`); return; }
-    }
-    const { error: applicationError } = await supabase.rpc('submit_driver_application_secure', {
-      p_full_name: fullName.trim(), p_phone: phone.trim(), p_city: city.trim(),
-      p_email: email.trim() || null, p_vehicle_type: vehicleType,
-      p_plate_number: plateNumber.trim(), p_recovery_secret: recoverySecret
+    setBusy(true); setMessage('');
+    const { error } = await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
+    setBusy(false); setMessage(error ? error.message : 'تم تسجيل الدخول. يبقى استقبال المهام مشروطاً بموافقة الإدارة.');
+  }
+
+  async function resendDriverRegistrationCode() {
+    if (!supabase) return;
+    setBusy(true); setMessage('جارٍ إرسال رمز واتساب جديد...');
+    const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
+      body: { action: 'send', purpose: 'driver_registration', phone: phone.trim() },
     });
     setBusy(false);
-    setMessage(applicationError ? `تم إنشاء الحساب لكن تعذر إرسال طلب الانضمام: ${applicationError.message}` : 'تم إرسال طلب انضمامك. تحقق من بريدك إن أضفته. لن تتمكن من استقبال المهام قبل موافقة المدير.');
+    if (error || !data?.sent || typeof data?.session_id !== 'string') {
+      setMessage(data?.error || error?.message || 'تعذر إرسال رمز جديد. انتظر قليلاً ثم حاول مجدداً.');
+      return;
+    }
+    setRegistrationSessionId(data.session_id);
+    setRegistrationCode('');
+    setMessage('تم إرسال رمز جديد إلى واتساب. استخدم أحدث رمز وصلك.');
+  }
+
+  async function verifyDriverRegistration() {
+    if (!supabase || !registrationSessionId) { setMessage('اطلب رمز تحقق جديداً أولاً.'); return; }
+    if (!/^\d{4,8}$/.test(registrationCode.trim())) { setMessage('أدخل رمز واتساب المكوّن من 4 إلى 8 أرقام.'); return; }
+    if (!fullName.trim() || !city.trim() || !plateNumber.trim() || password.length < 8 || password !== confirmPassword) {
+      setMessage('راجع بيانات التسجيل وكلمتي المرور قبل المتابعة.'); return;
+    }
+    setBusy(true); setMessage('جارٍ التحقق من الرمز...');
+    const verification = await supabase.functions.invoke('driver-whatsapp-otp', {
+      body: { action: 'verify', session_id: registrationSessionId, code: registrationCode.trim() },
+    });
+    if (verification.error || verification.data?.verified !== true || typeof verification.data?.proof !== 'string') {
+      setBusy(false);
+      setMessage(verification.data?.error || verification.data?.reason || verification.error?.message || 'رمز التحقق غير صحيح أو انتهت صلاحيته.');
+      return;
+    }
+    setMessage('تم التحقق من الرقم. جارٍ إنشاء حساب السائق...');
+    const registration = await supabase.functions.invoke('driver-whatsapp-otp', {
+      body: {
+        action: 'register', proof: verification.data.proof, phone: phone.trim(),
+        full_name: fullName.trim(), city: city.trim(), password,
+        vehicle_type: vehicleType, vehicle_plate_number: plateNumber.trim(),
+      },
+    });
+    if (registration.error || registration.data?.registered !== true) {
+      setBusy(false);
+      setMessage(registration.data?.error || registration.error?.message || 'تم التحقق لكن تعذر إنشاء الحساب. اطلب رمزاً جديداً وحاول مجدداً.');
+      return;
+    }
+    const login = await supabase.auth.signInWithPassword({ phone: phone.trim(), password });
+    setBusy(false);
+    setRegistrationSessionId(''); setRegistrationCode(''); setRegistrationStep('details');
+    setConfirmPassword(''); setPassword(''); setAuthMode('login');
+    setMessage(login.error
+      ? 'تم إنشاء طلب تسجيلك بنجاح. سجّل الدخول الآن برقم الهاتف وكلمة المرور بعد اعتماد الحساب حسب إعدادات الإدارة.'
+      : 'تم التحقق من رقمك وإرسال طلب انضمامك بنجاح. استقبال المهام متاح بعد موافقة الإدارة.');
+  }
+
+  async function chooseDriverPhoto() {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) { setMessage('يرجى السماح بالوصول إلى الصور لاختيار صورة الملف الشخصي.'); return; }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+    setAvatarPreview(result.assets[0].uri);
+    setAvatarSelectionNotice('تم اختيار الصورة للمعاينة. حفظها بشكل دائم يحتاج إضافة صلاحية آمنة لرفع صور الملفات الشخصية في التخزين.');
   }
 
   async function saveProfile() {
     if (!supabase || !session?.user.id) return;
     if (!profileName.trim()) { setMessage('أدخل الاسم الكامل.'); return; }
-    if (profileEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileEmail.trim())) {
-      setMessage('تحقق من صيغة البريد الإلكتروني.'); return;
-    }
     if (profilePassword && profilePassword.length < 8) { setMessage('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.'); return; }
     if (profilePhone.trim() && !/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) {
       setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...'); return;
     }
     const changes: Record<string, string> = {};
     const proposed: Record<string, string> = {
-      full_name: profileName.trim(), email: profileEmail.trim(), phone: profilePhone.trim(), city: profileCity.trim(),
+      full_name: profileName.trim(), phone: profilePhone.trim(), city: profileCity.trim(),
       vehicle_type: vehicleType, plate_number: plateNumber.trim(), make: vehicleMake.trim(),
       model: vehicleModel.trim(), color: vehicleColor.trim(),
     };
@@ -1035,39 +1123,59 @@ export default function HomeScreen() {
         {authMode === 'register' && <>
           <Text style={styles.label}>الاسم الكامل</Text>
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder="الاسم الكامل" />
-          <Text style={styles.label}>المدينة</Text>
-          <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="المدينة" />
-          <Text style={styles.label}>البريد الإلكتروني (اختياري)</Text>
-          <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
-          <Text style={styles.label}>رمز الاستعادة السري (إلزامي، 8 أحرف على الأقل)</Text>
-          <TextInput style={styles.input} value={recoverySecret} onChangeText={setRecoverySecret} placeholder="رمز خاص لاستعادة الحساب" secureTextEntry autoCapitalize="none" />
+          <Text style={styles.label}>البلدة</Text>
+          <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="البلدة" />
           <Text style={styles.label}>نوع المركبة</Text>
           <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
           <Text style={styles.label}>رقم المركبة / اللوحة (أدخل «غير متوفر» للدراجة الهوائية)</Text>
           <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+          <Text style={styles.label}>كلمة المرور</Text>
+          <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="8 أحرف على الأقل" secureTextEntry autoCapitalize="none" />
+          <Text style={styles.label}>إعادة كلمة المرور</Text>
+          <TextInput style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="أعد كتابة كلمة المرور" secureTextEntry autoCapitalize="none" />
+          {registrationStep === 'otp' && <>
+            <Text style={styles.body}>سيصل رمز التحقق إلى رقمك عبر WhatsApp. أدخل الرمز الذي وصلك لإكمال إنشاء الحساب.</Text>
+            <Text style={styles.label}>رمز التحقق من واتساب</Text>
+            <TextInput style={styles.input} value={registrationCode} onChangeText={(value) => setRegistrationCode(value.replace(/\D/g, '').slice(0, 8))} placeholder="أدخل الرمز" keyboardType="number-pad" maxLength={8} textAlign="center" />
+            <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={verifyDriverRegistration}>
+              <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : 'تأكيد الرمز وإكمال التسجيل'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity disabled={busy} onPress={resendDriverRegistrationCode}>
+              <Text style={styles.link}>إعادة إرسال رمز واتساب</Text>
+            </TouchableOpacity>
+          </>}
         </>}
         {authMode === 'recover' && <>
-          <Text style={styles.label}>رمز الاستعادة السري</Text>
-          <TextInput style={styles.input} value={recoverySecret} onChangeText={setRecoverySecret} placeholder="رمز الاستعادة" secureTextEntry autoCapitalize="none" />
-          <Text style={styles.label}>كلمة المرور الجديدة</Text>
-          <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="8 أحرف على الأقل" secureTextEntry autoCapitalize="none" />
+          {recoveryStep === 'phone' && <Text style={styles.body}>سنرسل رمز التحقق إلى رقم هاتفك عبر WhatsApp لاستعادة كلمة المرور.</Text>}
+          {recoveryStep === 'otp' && <>
+            <Text style={styles.body}>أدخل رمز التحقق الذي وصلك عبر واتساب.</Text>
+            <Text style={styles.label}>رمز واتساب</Text>
+            <TextInput style={styles.input} value={recoveryCode} onChangeText={(value) => setRecoveryCode(value.replace(/\D/g, '').slice(0, 8))} placeholder="أدخل الرمز" keyboardType="number-pad" maxLength={8} textAlign="center" />
+            <TouchableOpacity disabled={busy} onPress={() => { setRecoveryStep('phone'); setRecoverySessionId(''); setRecoveryCode(''); setRecoveryProof(''); setMessage('اطلب رمزاً جديداً عند الحاجة. انتبه إلى مهلة إعادة الإرسال.'); }}><Text style={styles.link}>إعادة طلب رمز واتساب</Text></TouchableOpacity>
+          </>}
+          {recoveryStep === 'new_password' && <>
+            <Text style={styles.label}>كلمة المرور الجديدة</Text>
+            <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="8 أحرف على الأقل" secureTextEntry autoCapitalize="none" />
+            <Text style={styles.label}>تأكيد كلمة المرور الجديدة</Text>
+            <TextInput style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="أعد كتابة كلمة المرور" secureTextEntry autoCapitalize="none" />
+          </>}
         </>}
         <Text style={styles.label}>رقم الهاتف مع رمز الدولة</Text>
-        <TextInput style={styles.input} value={phone} onChangeText={(value) => setPhone(normalizeDigits(value))} placeholder="+963..." keyboardType="phone-pad" textAlign="left" autoCapitalize="none" />
-        {authMode !== 'recover' && <>
+        <TextInput style={styles.input} value={phone} onChangeText={(value) => setPhone(normalizeDigits(value))} placeholder="+963..." keyboardType="phone-pad" textAlign="left" autoCapitalize="none" editable={authMode === 'recover' ? recoveryStep === 'phone' : authMode !== 'register' || registrationStep === 'details'} />
+        {authMode === 'login' && <>
           <Text style={styles.label}>كلمة المرور</Text>
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoCapitalize="none" />
         </>}
-        <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={authenticateDriver}>
-          <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إنشاء حساب وإرسال طلب انضمام' : authMode === 'recover' ? 'استعادة كلمة المرور' : 'تسجيل الدخول'}</Text>
-        </TouchableOpacity>
-        {authMode === 'login' && <TouchableOpacity onPress={() => { setRecoverySecret(''); setNewPassword(''); setAuthMode('recover'); setMessage(''); }}><Text style={styles.link}>نسيت كلمة المرور؟ استعادة بالرمز السري</Text></TouchableOpacity>}
+        {(authMode !== 'register' || registrationStep === 'details') && <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={authenticateDriver}>
+          <Text style={styles.primaryButtonText}>{busy ? 'يرجى الانتظار...' : authMode === 'register' ? 'إرسال رمز واتساب' : authMode === 'recover' ? (recoveryStep === 'phone' ? 'إرسال رمز واتساب' : recoveryStep === 'otp' ? 'تأكيد الرمز' : 'حفظ كلمة المرور الجديدة') : 'تسجيل الدخول'}</Text>
+        </TouchableOpacity>}
+        {authMode === 'login' && <TouchableOpacity onPress={() => { setRecoveryStep('phone'); setRecoverySessionId(''); setRecoveryCode(''); setRecoveryProof(''); setNewPassword(''); setConfirmPassword(''); setAuthMode('recover'); setMessage(''); }}><Text style={styles.link}>نسيت كلمة المرور؟</Text></TouchableOpacity>}
         {authMode === 'recover' ? (
-          <TouchableOpacity onPress={() => { setAuthMode('login'); setRecoverySecret(''); setNewPassword(''); setMessage(''); }}>
+          <TouchableOpacity onPress={() => { setAuthMode('login'); setRecoveryStep('phone'); setRecoverySessionId(''); setRecoveryCode(''); setRecoveryProof(''); setNewPassword(''); setConfirmPassword(''); setMessage(''); }}>
             <Text style={styles.link}>العودة إلى تسجيل الدخول</Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity onPress={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setMessage(''); }}>
+          <TouchableOpacity onPress={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setRegistrationStep('details'); setRegistrationSessionId(''); setRegistrationCode(''); setConfirmPassword(''); setMessage(''); }}>
             <Text style={styles.link}>{authMode === 'register' ? 'لدي حساب بالفعل' : 'التسجيل كسائق جديد'}</Text>
           </TouchableOpacity>
         )}
@@ -1075,6 +1183,48 @@ export default function HomeScreen() {
       </View>
       </ScrollView>
       </KeyboardAvoidingView>
+    </SafeAreaView>;
+  }
+
+  if (profileVisible && session) {
+    return <SafeAreaView style={styles.page}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <View><Text style={styles.kicker}>حساب السائق</Text><Text style={styles.title}>ملفي الشخصي</Text></View>
+          <TouchableOpacity onPress={() => setProfileVisible(false)}><Text style={styles.link}>إغلاق</Text></TouchableOpacity>
+        </View>
+        <View style={styles.card}>
+          <View style={{alignItems:'center', gap:10, marginBottom:12}}>
+            {avatarPreview ? <Image source={{uri:avatarPreview}} style={{width:104,height:104,borderRadius:52}} /> : <View style={{width:104,height:104,borderRadius:52,backgroundColor:'#e6f4f1',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:34,color:'#0f766e'}}>👤</Text></View>}
+            <TouchableOpacity style={styles.secondaryButton} onPress={() => void chooseDriverPhoto()}><Text style={styles.secondaryButtonText}>اختيار صورة السائق (اختياري)</Text></TouchableOpacity>
+            {!!avatarSelectionNotice && <Text style={styles.small}>{avatarSelectionNotice}</Text>}
+          </View>
+          <Text style={styles.label}>الاسم الكامل</Text>
+          <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
+          <Text style={styles.label}>رقم الهاتف</Text>
+          <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
+          <Text style={styles.label}>البلدة</Text>
+          <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="البلدة" />
+          <Text style={styles.preferenceTitle}>بيانات المركبة</Text>
+          <Text style={styles.label}>نوع المركبة</Text>
+          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
+          <Text style={styles.label}>رقم المركبة / اللوحة</Text>
+          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+          {!!driver?.vehicle_id && <>
+            <Text style={styles.label}>الشركة المصنعة</Text><TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="الشركة" />
+            <Text style={styles.label}>الطراز</Text><TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="الطراز" />
+            <Text style={styles.label}>اللون</Text><TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="اللون" />
+          </>}
+          <Text style={styles.small}>أي تعديل على بيانات الملف أو المركبة يُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل الموافقة.</Text>
+          {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
+          <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
+          <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
+          <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}><Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الإرسال...' : 'إرسال التعديلات للموافقة'}</Text></TouchableOpacity>
+          {!!message && <Text style={styles.message}>{message}</Text>}
+          <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الملف الشخصي</Text></TouchableOpacity>
+        </View>
+      </ScrollView>
     </SafeAreaView>;
   }
 
@@ -1086,41 +1236,7 @@ export default function HomeScreen() {
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الحساب</Text></View>
           <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
         </View>
-      {profileVisible && <View style={styles.card}>
-        <Text style={styles.sectionTitle}>الملف الشخصي والإعدادات</Text>
-        <Text style={styles.label}>الاسم الكامل</Text>
-        <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
-        <Text style={styles.label}>البريد الإلكتروني</Text>
-        <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
-        <Text style={styles.label}>رقم الهاتف</Text>
-        <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
-        <Text style={styles.label}>المدينة</Text>
-        <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="المدينة" />
-        <Text style={styles.small}>رقم الهاتف والبريد والاسم والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل موافقة المدير.</Text>
-        {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
-        <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
-        <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
-        {(driver?.vehicle_id || applicationStatus || (driver && driver.approval_status !== 'approved')) && <>
-          <Text style={styles.preferenceTitle}>تفاصيل المركبة</Text>
-          <Text style={styles.label}>نوع المركبة</Text>
-          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
-          <Text style={styles.label}>رقم المركبة / اللوحة</Text>
-          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
-          {driver?.vehicle_id && <>
-            <Text style={styles.label}>الشركة المصنعة</Text>
-            <TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="مثال: Toyota" />
-            <Text style={styles.label}>الموديل</Text>
-            <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="موديل المركبة" />
-            <Text style={styles.label}>اللون</Text>
-            <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
-          </>}
-        </>}
-        {!driver?.vehicle_id && <Text style={styles.small}>نوع المركبة ورقم اللوحة يمكن طلب تعديلهما قبل ربط المركبة؛ باقي التفاصيل تظهر بعد ربطها من الإدارة.</Text>}
-        <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}>
-          <Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الإرسال...' : 'إرسال التعديلات للموافقة'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الإعدادات</Text></TouchableOpacity>
-      </View>}
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{applicationStatus ? statusLabel[applicationStatus] ?? 'طلب انضمام قيد المتابعة' : 'لا يوجد ملف سائق مرتبط بحسابك'}</Text>
           <Text style={styles.body}>
@@ -1149,41 +1265,7 @@ export default function HomeScreen() {
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الاعتماد</Text></View>
           <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
         </View>
-      {profileVisible && <View style={styles.card}>
-        <Text style={styles.sectionTitle}>الملف الشخصي والإعدادات</Text>
-        <Text style={styles.label}>الاسم الكامل</Text>
-        <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
-        <Text style={styles.label}>البريد الإلكتروني</Text>
-        <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
-        <Text style={styles.label}>رقم الهاتف</Text>
-        <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
-        <Text style={styles.label}>المدينة</Text>
-        <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="المدينة" />
-        <Text style={styles.small}>رقم الهاتف والبريد والاسم والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل موافقة المدير.</Text>
-        {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
-        <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
-        <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
-        {(driver?.vehicle_id || applicationStatus || (driver && driver.approval_status !== 'approved')) && <>
-          <Text style={styles.preferenceTitle}>تفاصيل المركبة</Text>
-          <Text style={styles.label}>نوع المركبة</Text>
-          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
-          <Text style={styles.label}>رقم المركبة / اللوحة</Text>
-          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
-          {driver?.vehicle_id && <>
-            <Text style={styles.label}>الشركة المصنعة</Text>
-            <TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="مثال: Toyota" />
-            <Text style={styles.label}>الموديل</Text>
-            <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="موديل المركبة" />
-            <Text style={styles.label}>اللون</Text>
-            <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
-          </>}
-        </>}
-        {!driver?.vehicle_id && <Text style={styles.small}>نوع المركبة ورقم اللوحة يمكن طلب تعديلهما قبل ربط المركبة؛ باقي التفاصيل تظهر بعد ربطها من الإدارة.</Text>}
-        <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}>
-          <Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الإرسال...' : 'إرسال التعديلات للموافقة'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الإعدادات</Text></TouchableOpacity>
-      </View>}
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{statusLabel[driver.approval_status] ?? 'حسابك غير معتمد'}</Text>
           <Text style={styles.body}>لن تظهر لك عروض التوصيل ولن تتمكن من تفعيل استقبال الطلبات قبل موافقة الإدارة.</Text>
@@ -1206,56 +1288,7 @@ export default function HomeScreen() {
         <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity></View>
       </View>
 
-      {profileVisible && <View style={styles.card}>
-        <Text style={styles.sectionTitle}>الملف الشخصي والإعدادات</Text>
-        <Text style={styles.label}>الاسم الكامل</Text>
-        <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
-        <Text style={styles.label}>البريد الإلكتروني</Text>
-        <TextInput style={styles.input} value={profileEmail} onChangeText={setProfileEmail} placeholder="name@example.com" keyboardType="email-address" autoCapitalize="none" textAlign="left" />
-        <Text style={styles.label}>رقم الهاتف</Text>
-        <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
-        <Text style={styles.label}>المدينة</Text>
-        <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="المدينة" />
-        <Text style={styles.small}>رقم الهاتف والبريد والاسم والمدينة وبيانات المركبة تُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل موافقة المدير.</Text>
-        {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
-        <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
-        <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
-        {(driver?.vehicle_id || applicationStatus || (driver && driver.approval_status !== 'approved')) && <>
-          <Text style={styles.preferenceTitle}>تفاصيل المركبة</Text>
-          <Text style={styles.label}>نوع المركبة</Text>
-          <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
-          <Text style={styles.label}>رقم المركبة / اللوحة</Text>
-          <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
-          {driver?.vehicle_id && <>
-            <Text style={styles.label}>الشركة المصنعة</Text>
-            <TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="مثال: Toyota" />
-            <Text style={styles.label}>الموديل</Text>
-            <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="موديل المركبة" />
-            <Text style={styles.label}>اللون</Text>
-            <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
-          </>}
-        </>}
-        {!driver?.vehicle_id && <Text style={styles.small}>نوع المركبة ورقم اللوحة يمكن طلب تعديلهما قبل ربط المركبة؛ باقي التفاصيل تظهر بعد ربطها من الإدارة.</Text>}
-        <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}>
-          <Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الإرسال...' : 'إرسال التعديلات للموافقة'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الإعدادات</Text></TouchableOpacity>
-      </View>}
-      <View style={styles.card}>
-        <View style={styles.walletHeading}><Text style={styles.sectionTitle}>محفظتي وأرباحي</Text><TouchableOpacity onPress={() => void loadDriverWallet()} disabled={walletLoading}><Text style={styles.link}>{walletLoading ? 'تحديث...' : 'تحديث'}</Text></TouchableOpacity></View>
-        {wallet ? <>
-          <View style={styles.walletMetrics}>
-            <View style={styles.walletMetric}><Text style={styles.small}>إجمالي الأرباح المستحقة</Text><Text style={styles.walletAmount}>{formatSyp(Number(wallet.earnings_balance_syp))}</Text></View>
-            <View style={styles.walletMetric}><Text style={styles.small}>النقد المحصّل بعهدتك</Text><Text style={styles.walletAmount}>{formatSyp(Number(wallet.cash_due_syp))}</Text></View>
-          </View>
-          <Text style={styles.small}>هذه المحفظة للعرض والمتابعة فقط. تتم تسوية المستحقات من خلال الإدارة، ولا توجد طلبات سحب من التطبيق.</Text>
-          <Text style={styles.preferenceTitle}>سجل الأرباح</Text>
-          {!wallet.history?.length ? <Text style={styles.small}>لا توجد حركات مالية مسجلة حتى الآن.</Text> : wallet.history.filter(item => item.entry_type !== 'driver_payment' && item.kind !== 'payout_request').slice(0,20).map(item=><View key={`${item.kind ?? 'ledger'}-${item.id}`} style={styles.walletHistoryRow}>
-            <View style={{flex:1}}><Text style={styles.preferenceLabel}>{item.entry_type==='order_driver_earning' ? 'أرباح طلب توصيل' : item.entry_type ?? 'حركة مالية'}</Text><Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')} · {item.note ?? ''}</Text></View>
-            <View><Text style={styles.walletHistoryAmount}>{formatSyp(Number(item.amount_syp))}</Text></View>
-          </View>)}
-        </> : <Text style={styles.small}>{walletLoading ? 'جارٍ تحميل المحفظة...' : 'تعذر تحميل بيانات المحفظة حالياً.'}</Text>}
-      </View>
+
 
       <View style={styles.statusCard}>
         <Text style={styles.label}>حالة استقبال الطلبات</Text>
@@ -1276,13 +1309,17 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.card}>
+        <DriverStatistics />
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.sectionTitle}>إشعارات المهام</Text>
         <Text style={styles.body}>{pushRegistrationStatus}</Text>
         <TouchableOpacity style={styles.secondaryButton} onPress={() => void enablePushNotifications()} disabled={busy}>
           <Text style={styles.secondaryButtonText}>تفعيل إشعارات هذا الجهاز</Text>
         </TouchableOpacity>
         <Text style={styles.preferenceTitle}>قنوات إضافية (اختيارية)</Text>
-        {([['push','إشعارات Push'],['email','البريد الإلكتروني']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
+        {([['push','إشعارات Push']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
           <Text style={styles.preferenceLabel}>{label}</Text>
           <Switch value={driverNotificationPreferences[channel]} disabled={preferenceSaving !== null}
             onValueChange={value => {
@@ -1486,12 +1523,6 @@ const styles = StyleSheet.create({
   milestoneBox: { backgroundColor: '#f8fafc', borderRadius: 12, padding: 12, gap: 8 },
   reasonChoice: { borderWidth: 1, borderColor: '#cbd5e1', padding: 10, borderRadius: 9 },
   proofPreview: { gap: 8, marginVertical: 8, alignItems: 'flex-start' },
-  walletHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  walletMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  walletMetric: { flexGrow: 1, minWidth: '30%', backgroundColor: '#f0fdfa', padding: 10, borderRadius: 10 },
-  walletAmount: { color: '#0f766e', fontWeight: '900', fontSize: 17, textAlign: 'right' },
-  walletHistoryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#edf0f4', paddingTop: 10, gap: 10 },
-  walletHistoryAmount: { color: '#0f766e', fontWeight: '800', textAlign: 'right' },
   proofImage: { width: 180, height: 130, borderRadius: 10, backgroundColor: '#e5e7eb' },
   link: { color: '#0f766e', fontWeight: '700', paddingVertical: 4 },
   reasonSelected: { backgroundColor: '#ccfbf1', borderColor: '#0f766e' },

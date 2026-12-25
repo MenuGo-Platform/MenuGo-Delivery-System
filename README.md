@@ -202,3 +202,16 @@ The customer, admin and restaurant web portals are built independently and assem
 ## Session 4 — Support, reports and final verification
 
 The customer support ticket flow, staff support desk, rating overview, management reports and append-only company expense ledger are consolidated and statically audited. Run `pnpm audit:session-support-reports` as part of `pnpm verify`. Review `docs/SESSION-4-SUPPORT-REPORTS-FINAL-TEST.md` for the exact scope, test evidence and the live Supabase support RPC contract drift found during read-only inspection. Production readiness is not implied until the live RPC is reconciled, staging role tests pass, and all workspace builds and end-to-end tests complete.
+
+## Driver statistics — Session 4
+
+Session 4 adds the database-backed accepted-order statistics ledger and RPC services.
+See `SESSION-4-DRIVER-WORKLOG.md`, `CHANGELOG-DRIVER-SESSION-4.md`, and
+`supabase/tests/SESSION-04-DRIVER-STATISTICS-CHECKS.sql` before applying the migration.
+The migration has not been applied to production. Statistics use UTC dates and retain
+the most recent 90 days.
+
+## Driver Session 6 — final verification handoff
+Session 6 adds the final source-level verification report and repairs the CI, lockfile-generation, and three-portal Pages workflows. Browser confirmation prompts in driver announcements and payout review now use the shared in-app dialog. Driver statistics source checks pass (database/service 12/12; UI 11/11). See `SESSION-6-FINAL-WORKLOG.md`, `CHANGELOG-SESSION-6-FINAL.md`, and `FINAL-TEST-REPORT-SESSION-6.md`.
+
+**Release remains blocked:** this archive omits five SQL migrations referenced by the source/audits, including the driver profile hardening, delivery OTP, and payout migrations. They were not reconstructed from assumptions. Full frozen dependency installation, workspace typecheck/build, Supabase staging/RLS/RPC tests, Expo/APK build, and Android device acceptance tests remain outstanding. No production database changes were made.

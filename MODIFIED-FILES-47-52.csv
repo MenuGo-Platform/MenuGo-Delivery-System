@@ -1,0 +1,43 @@
+﻿File Path,Session,Change Type,Description,Reason
+.github/workflows/ci.yml,47,New,إنشاء فحص آلي للمشروع والتحقق من التثبيت والبناء والاختبارات,إصلاح منظومة البناء والاعتماديات والنشر
+.github/workflows/generate-lockfile.yml,47,New,إنشاء Workflow لتوليد ملف قفل pnpm والتحقق منه,إصلاح منظومة البناء والاعتماديات والنشر
+.github/workflows/deploy-customer-pages.yml,47,Modified,إصلاح تثبيت الاعتماديات والنشر الأولي,إصلاح منظومة البناء والاعتماديات والنشر
+apps/admin-web/src/App.tsx,48,Modified,حماية صفحة دخول المدير والتحقق من صلاحيات الحساب,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+apps/admin-web/src/PlatformAnalytics.tsx,48,Modified,تنظيف الواجهة وإزالة معلومات التطوير,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+apps/admin-web/src/NotificationCenter.tsx,48,Modified,إزالة أرقام الجلسات التجريبية,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+apps/admin-web/src/ReportsCenter.tsx,48,Modified,تنظيف واجهة التقارير,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+apps/admin-web/src/CustomerManagement.tsx,48,Modified,تنظيف واجهة إدارة العملاء,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+apps/admin-web/src/AdvertisingCampaigns.tsx,48,Modified,تنظيف واجهة الحملات الإعلانية,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+scripts/tests/session-47-48-admin-access.test.mjs,48,New,اختبارات منع تراجع حماية المدير,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+docs/SESSION-47-48.md,48,New,توثيق أعمال الجلستين,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+docs/SESSION-47-48-CHECKLIST.md,48,New,قائمة تحقق الجلستين,حماية حساب المدير الحالي وصلاحية owner وتنظيف الواجهات
+packages/shared/src/index.ts,49,Modified,إضافة normalizeDigits وتوحيد تنسيق العملة إلى الأرقام اللاتينية,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+packages/shared/tests/currency.test.mjs,49,Modified,تحديث اختبار تنسيق العملة للأرقام الإنجليزية,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+apps/customer-web/src/App.tsx,49,Modified,تطبيع أرقام الهواتف وبعض الحقول الرقمية,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+apps/admin-web/src/App.tsx,49,Modified,تطبيع إدخال رقم الهاتف,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+apps/restaurant-web/src/App.tsx,49,Modified,تطبيع إدخال رقم الهاتف,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+apps/driver-app/app/index.tsx,49,Modified,تطبيع أرقام الهواتف والمبالغ في تطبيق السائق,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+apps/admin-web/src/RestaurantManagement.tsx,49,Modified,تطبيع رقم الهاتف في إدارة المطاعم,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+apps/admin-web/src/CustomerManagement.tsx,49,Modified,تطبيع رقم هاتف المستلم,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+scripts/tests/session-49-50-formatting.test.mjs,50,New,اختبارات تطبيع الأرقام والخط والتنسيقات,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+docs/SESSION-49-50.md,50,New,توثيق أعمال الجلستين,توحيد الأرقام الإنجليزية في المدخلات والمخرجات
+apps/customer-web/src/styles.css,50,Modified,اعتماد Tajawal في واجهة العملاء,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/styles.css,50,Modified,اعتماد Tajawal في لوحة الإدارة,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/restaurant-web/src/styles.css,50,Modified,اعتماد Tajawal في واجهة المطاعم,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/customer-web/public/offline.html,50,Modified,توحيد الخط في صفحة عدم الاتصال,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/AdvertisingCampaigns.tsx,50,Modified,تنظيف واجهة الحملات الإعلانية,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/CustomerManagement.tsx,50,Modified,تنظيف واجهة إدارة العملاء,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/SupportDesk.tsx,50,Modified,تنظيف واجهة الدعم الفني,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/OperationsMap.tsx,50,Modified,تنظيف واجهة خريطة العمليات,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/ReportsCenter.tsx,50,Modified,تنظيف واجهة التقارير,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/NotificationCenter.tsx,50,Modified,تنظيف واجهة الإشعارات,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+apps/admin-web/src/PlatformAnalytics.tsx,50,Modified,تنظيف واجهة الإحصائيات,اعتماد الخط العربي وتنظيف المظهر مع الحفاظ على التصميم
+.github/workflows/deploy-customer-pages.yml,51,Modified,بناء التطبيقات الثلاثة وتجميعها في حزمة Pages واحدة مع منع النشر عند فشل أي بناء,توحيد النشر وضمان عدم نشر نسخة ناقصة
+apps/restaurant-web/vite.config.ts,51,Modified,تحديد base للمطاعم /MenuGo-Delivery-System/restaurant/,تشغيل واجهة المطاعم تحت مسار مستقل
+apps/restaurant-web/src/App.tsx,51,Modified,جعل مسار شعار المطعم معتمداً على Vite BASE_URL,إصلاح الشعار تحت مسار النشر الفرعي
+apps/restaurant-web/index.html,51,Modified,جعل مسار favicon معتمداً على BASE_URL,إصلاح أيقونة المطعم بعد النشر
+apps/admin-web/index.html,51,Modified,جعل مسار favicon معتمداً على BASE_URL,إصلاح أيقونة المدير بعد النشر
+apps/customer-web/public/.nojekyll,51,New,إضافة ملف منع معالجة Jekyll,حماية الملفات الثابتة في GitHub Pages
+scripts/tests/session-51-52-release.test.mjs,52,New,اختبارات مسارات Vite وتجميع الحزمة والشعارات وملف nojekyll وأمان مفاتيح الخدمة,منع تراجع إعدادات النشر
+docs/SESSION-51-52.md,52,New,توثيق تنفيذ الجلستين وحالة التحقق ومتطلبات النشر,توثيق التسليم والقيود التشغيلية
+README.md,52,Modified,إضافة مسارات النشر الموحدة ومتطلبات ملف القفل,تحديث تعليمات المشروع

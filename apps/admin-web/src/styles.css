@@ -462,3 +462,16 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 
 /* Session 1 — authorised delivery proof review. */
 .delivery-proof-panel{display:grid;gap:14px}.delivery-proof-card{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:14px 0;border-top:1px solid #e8ebf1}.delivery-proof-facts{display:grid;gap:6px;min-width:0}.delivery-proof-facts span,.delivery-proof-facts a{font-size:14px;color:#647084;overflow-wrap:anywhere}.delivery-proof-facts a{color:#3730a3}.delivery-proof-image{width:min(260px,40%);min-width:150px}.delivery-proof-image img{display:block;width:100%;max-height:220px;object-fit:contain;border:1px solid #e8ebf1;border-radius:10px;background:#f8fafc}.delivery-proof-image button{white-space:nowrap}@media(max-width:620px){.delivery-proof-card{flex-direction:column}.delivery-proof-image{width:100%;max-width:320px}}
+
+/* Session 5 — driver order statistics */
+.driver-statistics-panel { display: grid; gap: 18px; }
+.driver-statistics-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.driver-statistics-filters label { display: grid; gap: 6px; color: var(--muted, #64748b); font-size: 13px; }
+.driver-statistics-filters input[type="date"] { min-height: 40px; padding: 8px 10px; border: 1px solid var(--border, #dbe3ea); border-radius: 8px; background: white; color: inherit; }
+.driver-statistics-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.driver-statistics-summary .stat-card { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); }
+.driver-statistics-summary .stat-card span { color: var(--muted, #64748b); font-size: 13px; }
+.driver-statistics-summary .stat-card strong { color: var(--text, #0f766e); font-size: 26px; }
+.driver-statistics-panel .notice.error { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-radius: 10px; background: #fff1f2; color: #be123c; }
+.driver-statistics-panel .table-wrap table { width: 100%; border-collapse: collapse; }
+.driver-statistics-panel .table-wrap th, .driver-statistics-panel .table-wrap td { padding: 12px; text-align: right; border-bottom: 1px solid var(--border, #e2e8f0); }

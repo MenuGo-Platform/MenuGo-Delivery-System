@@ -1,0 +1,5 @@
+file,change
+supabase/migrations/20261211004300_session3_delivery_milestones.sql,Allow only the final delivered milestone after the core RPC completes the assignment and only when the order is delivered
+CHANGELOG-SESSION-3.md,Document session 3 changes and remaining limitations
+FINAL-TEST-REPORT-SESSION-3.md,Document performed checks and blocked tests
+MODIFIED-FILES-SESSION-3.csv,Session 3 changed-file inventory

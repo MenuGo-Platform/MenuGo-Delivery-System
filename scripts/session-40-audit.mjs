@@ -23,9 +23,10 @@ const session40 = read('supabase/migrations/20261204004000_database_integrity_an
 const normalized40 = normalize(session40);
 
 check(
-  migrations.at(-1) === '20261204004000_database_integrity_and_security_hardening.sql',
-  'Session 40 is the last ordered migration and follows Session 39.',
-  'Session 40 migration is missing or not last in migration order.'
+  migrations.includes('20261204004000_database_integrity_and_security_hardening.sql')
+    && migrations.indexOf('20261204004000_database_integrity_and_security_hardening.sql') > migrations.indexOf('20261204003900_advertising_campaigns_and_web_push.sql'),
+  'Session 40 migration exists and follows Session 39 in chronological order.',
+  'Session 40 migration is missing or does not follow Session 39 in migration order.'
 );
 check(
   normalized40.includes('next_attempt_at=coalesce(v_next,now())'),

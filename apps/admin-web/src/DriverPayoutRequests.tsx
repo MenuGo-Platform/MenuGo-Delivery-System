@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatSyp } from '@delivery/shared';
 import { supabase } from './lib/supabase';
+import { useAppFeedback } from '@delivery/ui';
 
 type PayoutRequest = {
   request_id: string; driver_id: string; driver_name: string; driver_phone: string | null;
@@ -12,6 +13,7 @@ type PayoutRequest = {
 const statusLabels: Record<string, string> = { pending: 'بانتظار المراجعة', approved: 'موافق عليه — بانتظار الدفع', rejected: 'مرفوض', paid: 'تم الدفع', cancelled: 'ملغي' };
 
 export default function DriverPayoutRequests() {
+  const { confirm: confirmAction } = useAppFeedback();
   const [rows, setRows] = useState<PayoutRequest[]>([]);
   const [filter, setFilter] = useState('pending');
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -35,7 +37,8 @@ export default function DriverPayoutRequests() {
     const note = (notes[row.request_id] ?? '').trim();
     if (decision === 'reject' && note.length < 3) { setMessage('اكتب سبب الرفض قبل المتابعة.'); return; }
     const label = decision === 'approve' ? 'الموافقة على الطلب' : decision === 'reject' ? 'رفض الطلب' : 'تأكيد دفع المبلغ';
-    if (!window.confirm(`هل تريد ${label} بقيمة ${formatSyp(Number(row.amount_syp))} للسائق ${row.driver_name}؟`)) return;
+    const approved = await confirmAction({ title: 'تأكيد إجراء طلب السحب', message: `هل تريد ${label} بقيمة ${formatSyp(Number(row.amount_syp))} للسائق ${row.driver_name}؟`, confirmLabel: 'تأكيد', danger: decision !== 'approve' });
+    if (!approved) return;
     setBusyId(row.request_id); setMessage('');
     const { error } = await supabase.rpc('admin_review_driver_payout_request', {
       p_request_id: row.request_id, p_decision: decision, p_review_note: note || null,

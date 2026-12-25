@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
+import { useAppFeedback } from '@delivery/ui';
 
 type DriverOption = { user_id: string; full_name: string };
 
 export default function DriverAnnouncements() {
+  const { confirm: confirmAction } = useAppFeedback();
   const [drivers, setDrivers] = useState<DriverOption[]>([]);
   const [target, setTarget] = useState('all');
   const [title, setTitle] = useState('');
@@ -32,7 +34,8 @@ export default function DriverAnnouncements() {
       setNotice('اختر سائقاً نشطاً من القائمة.'); return;
     }
     const audience = target === 'all' ? 'جميع السائقين النشطين' : drivers.find(driver => driver.user_id === target)?.full_name ?? 'السائق المحدد';
-    if (!window.confirm(`هل تريد إرسال هذا الإشعار إلى ${audience}؟`)) return;
+    const approved = await confirmAction({ title: 'تأكيد إرسال الإشعار', message: `هل تريد إرسال هذا الإشعار إلى ${audience}؟`, confirmLabel: 'إرسال الإشعار' });
+    if (!approved) return;
     setSending(true); setNotice('');
     const { data, error } = await supabase.rpc('admin_send_driver_notification', {
       p_title: cleanTitle,

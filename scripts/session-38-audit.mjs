@@ -32,7 +32,7 @@ const offending = webSourceFiles.flatMap(file => {
 check('No browser alert/confirm/prompt dialogs in web source', offending.length === 0, offending.join(', '));
 
 const manifest = JSON.parse(read('apps/customer-web/public/manifest.webmanifest'));
-check('Customer PWA manifest has standalone mode', manifest.display === 'standalone' && manifest.start_url && manifest.scope === '/');
+check('Customer PWA manifest has standalone mode', manifest.display === 'standalone' && manifest.start_url && manifest.scope === './');
 check('Customer PWA icons exist', manifest.icons.every(icon => fs.existsSync(path.join(root, 'apps/customer-web/public', icon.src.replace(/^\//, '')))));
 check('Customer service worker excludes Supabase APIs', /rest\\\/v1\|auth\\\/v1\|functions\\\/v1/.test(read('apps/customer-web/public/service-worker.js')));
 check('Driver app icon assets exist', ['icon.png', 'splash.png', 'adaptive-icon.png'].every(name => fs.existsSync(path.join(root, 'apps/driver-app/assets', name))));
