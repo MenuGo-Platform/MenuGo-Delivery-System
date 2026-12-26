@@ -1,0 +1,8 @@
+path,change_type,description
+apps/driver-app/lib/secure-session-chunks.mjs,modified,"Write recovery manifest before chunk writes so interrupted inactive generations can be discovered and cleaned after restart"
+apps/driver-app/tests/secure-session-chunks.test.mjs,modified,"Add regression test for process interruption and restart cleanup of orphaned session chunks"
+SESSION-5-BATCH-2-CHANGELOG.md,added,"Batch 2 implementation changelog and explicit blockers"
+SESSION-5-BATCH-2-TEST-REPORT.md,added,"Executed tests and blocked validation checks"
+SESSION-5-BATCH-2-MODIFIED-FILES.csv,added,"Batch 2 file change inventory"
+SESSION-5-SOURCE-AVAILABILITY.md,added,"Presence/absence inventory of required source files"
+SESSION-5-FINAL-STATUS-REPORT.md,added,"Combined Batch 1 and Batch 2 status report"

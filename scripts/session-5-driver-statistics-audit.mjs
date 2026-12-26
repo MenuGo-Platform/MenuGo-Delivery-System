@@ -8,13 +8,13 @@ const checks = [
   ['driver statistics component is mounted in approved driver home', driver.includes('<DriverStatistics />')],
   ['driver component uses authenticated self-only statistics service', driverUi.includes('getDriverOrderStatistics')],
   ['driver displays today and current-month totals', driverUi.includes('طلبات اليوم') && driverUi.includes('طلبات هذا الشهر')],
-  ['driver displays daily history', driverUi.includes('السجل اليومي') && driverUi.includes('row.stat_date')],
+  ['driver displays daily history', driverUi.includes('السجل اليومي') && driverUi.includes('row.date')],
   ['driver has loading, error, retry and refresh states', ['ActivityIndicator','role="status"','تعذر تحميل الإحصائيات','إعادة المحاولة','onRefresh'].every(x => driverUi.includes(x)) || (driverUi.includes('ActivityIndicator') && driverUi.includes('تعذر تحميل الإحصائيات') && driverUi.includes('إعادة المحاولة') && driverUi.includes('load(true)'))],
   ['admin statistics tab is restricted to operations access', admin.includes("operationsAccess && <button className={tab === 'driver_statistics'") && admin.includes("tab === 'driver_statistics' && operationsAccess")],
-  ['admin component calls staff statistics service', adminUi.includes('getStaffDriverOrderStatistics')],
+  ['admin component calls staff statistics service', adminUi.includes('getAdminDriverOrderStatistics')],
   ['admin supports custom date range', adminUi.includes('type="date"') && adminUi.includes('fromDate') && adminUi.includes('toDate')],
   ['admin displays daily/monthly/per-period totals', adminUi.includes('إجمالي اليوم') && adminUi.includes('إجمالي الشهر الحالي') && adminUi.includes('إجمالي الفترة المحددة')],
-  ['admin shows per-driver performance rows', adminUi.includes('summary.drivers.map') && adminUi.includes('driver.today') && adminUi.includes('driver.month')],
+  ['admin shows per-driver performance rows', adminUi.includes('statistics.drivers.map') && adminUi.includes('driver.today_accepted_orders') && adminUi.includes('driver.month_accepted_orders')],
   ['admin loading, error, empty and retry states exist', adminUi.includes('جارٍ تحميل') && adminUi.includes('role="alert"') && adminUi.includes('لا توجد بيانات') && adminUi.includes('إعادة المحاولة')],
 ];
 let failed=0;

@@ -1,4 +1,3 @@
-
 {
   "expo": {
     "name": "MenuGo Driver",
@@ -9,6 +8,7 @@
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
+      "expo-secure-store",
       [
         "expo-location",
         {

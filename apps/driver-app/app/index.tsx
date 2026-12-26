@@ -796,12 +796,10 @@ export default function HomeScreen() {
     if (!supabase || !session?.user.id) return;
     if (!profileName.trim()) { setMessage('أدخل الاسم الكامل.'); return; }
     if (profilePassword && profilePassword.length < 8) { setMessage('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.'); return; }
-    if (profilePhone.trim() && !/^\+[1-9]\d{7,14}$/.test(profilePhone.trim())) {
-      setMessage('أدخل رقم الهاتف مع رمز الدولة، مثل +963...'); return;
-    }
+    // Phone is immutable in profile requests until a verified Auth-phone change flow exists.
     const changes: Record<string, string> = {};
     const proposed: Record<string, string> = {
-      full_name: profileName.trim(), phone: profilePhone.trim(), city: profileCity.trim(),
+      full_name: profileName.trim(), city: profileCity.trim(),
       vehicle_type: vehicleType, plate_number: plateNumber.trim(), make: vehicleMake.trim(),
       model: vehicleModel.trim(), color: vehicleColor.trim(),
     };
@@ -1203,7 +1201,8 @@ export default function HomeScreen() {
           <Text style={styles.label}>الاسم الكامل</Text>
           <TextInput style={styles.input} value={profileName} onChangeText={setProfileName} placeholder="الاسم الكامل" />
           <Text style={styles.label}>رقم الهاتف</Text>
-          <TextInput style={styles.input} value={profilePhone} onChangeText={setProfilePhone} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
+          <TextInput style={[styles.input, { opacity: 0.7 }]} value={profilePhone} editable={false} selectTextOnFocus={false} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
+          <Text style={styles.small}>رقم الهاتف للقراءة فقط حالياً، ولا يمكن تغييره من الملف الشخصي.</Text>
           <Text style={styles.label}>البلدة</Text>
           <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="البلدة" />
           <Text style={styles.preferenceTitle}>بيانات المركبة</Text>

@@ -1,0 +1,20 @@
+status,path,change
+added,apps/driver-app/lib/secure-session-chunks.mjs,Crash-safe chunked storage engine
+added,apps/driver-app/lib/secure-session-chunks.d.ts,TypeScript declarations
+added,apps/driver-app/lib/secure-session-storage.ts,SecureStore adapter and safe legacy migration
+added,apps/driver-app/tests/secure-session-chunks.test.mjs,Secure storage regression tests
+added,scripts/session5-profile-safety-audit.mjs,Phone/profile safety regression audit
+added,SESSION-5-BATCH-1-CHANGELOG.md,Batch 1 change log
+added,SESSION-5-BATCH-1-TEST-REPORT.md,Batch 1 test report
+added,SESSION-5-BATCH-1-MODIFIED-FILES.csv,Batch 1 file manifest
+modified,apps/driver-app/lib/supabase.ts,Use SecureStore-backed auth storage
+modified,apps/driver-app/app/_layout.tsx,AppState-aware auth token refresh lifecycle
+modified,apps/driver-app/lib/driver-statistics.ts,Requested driver statistics RPC and JSONB parser
+modified,apps/driver-app/components/DriverStatistics.tsx,Render server totals and daily history
+modified,apps/admin-web/src/lib/driver-statistics.ts,Requested admin statistics RPC and response parser
+modified,apps/admin-web/src/DriverStatistics.tsx,Render server totals and driver rows; refetch on date changes
+modified,apps/driver-app/app/index.tsx,Phone omitted from profile request and shown read-only
+modified,apps/driver-app/package.json,Add expo-secure-store dependency
+modified,apps/driver-app/app.json,Add SecureStore plugin and align provided EAS identity
+modified,scripts/session-4-driver-statistics-audit.mjs,Check current requested RPC names and arguments
+modified,scripts/session-5-driver-statistics-audit.mjs,Check daily history and admin server response contract

@@ -17,8 +17,8 @@ const checks = [
   ['90-day date range enforced', /v_today - 89/i.test(migration)],
   ['cleanup deletes only statistics rows', /delete from public\.driver_daily_order_stats[\s\S]*accepted_at < now\(\) - interval '90 days'/i.test(migration)],
   ['cron job scheduled daily', /'15 3 \* \* \*'/i.test(migration)],
-  ['driver app service calls driver RPC', /get_driver_order_statistics/i.test(driverService)],
-  ['admin service calls staff RPC', /get_staff_driver_order_statistics/i.test(adminService)],
+  ['driver app service calls driver RPC', /get_my_driver_order_statistics/i.test(driverService) && /p_from: fromDate/.test(driverService) && /p_to: toDate/.test(driverService)],
+  ['admin service calls staff RPC', /get_admin_driver_order_statistics/i.test(adminService) && /p_from: fromDate/.test(adminService) && /p_to: toDate/.test(adminService)],
 ];
 let failed = 0;
 for (const [name, ok] of checks) {
