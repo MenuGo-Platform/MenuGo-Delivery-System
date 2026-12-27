@@ -1,3 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runSession43Audit } from '../session-43-audit.mjs';
+
 const result = runSession43Audit();
 
 if (result.deferred) {
