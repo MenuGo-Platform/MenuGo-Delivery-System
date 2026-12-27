@@ -932,7 +932,7 @@ export default function App() {
     const { data, error } = await supabase.rpc('create_customer_whatsapp_order_session23', {
       p_restaurant_id: restaurant.id,
       p_fulfillment_type: fulfillmentType,
-      p_address_id: fulfillmentType === 'delivery' ? selectedAddressId ?? undefined : undefined,
+      p_address_id: asNullableRpcUuid(fulfillmentType === 'delivery' ? selectedAddressId : null),
       p_items: payload,
       p_restaurant_notes: restaurantNotes,
       p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes || undefined : undefined,
