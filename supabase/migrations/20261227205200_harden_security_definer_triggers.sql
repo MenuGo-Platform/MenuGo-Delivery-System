@@ -1,11 +1,15 @@
 -- Restrict direct API execution of SECURITY DEFINER trigger/event-trigger functions.
--- Existing triggers continue to invoke these functions as their owner.
-alter function public.record_driver_daily_accepted_order() set search_path = '';
-
+-- The daily accepted-order function exists in the connected project but is absent
+-- from the repository's historical migration chain, so harden it conditionally.
 do $$
 declare
+  v_daily_function regprocedure := to_regprocedure('public.record_driver_daily_accepted_order()');
   v_function regprocedure;
 begin
+  if v_daily_function is not null then
+    execute format('alter function %s set search_path = %L', v_daily_function, '');
+  end if;
+
   for v_function in
     select p.oid::regprocedure
     from pg_proc p

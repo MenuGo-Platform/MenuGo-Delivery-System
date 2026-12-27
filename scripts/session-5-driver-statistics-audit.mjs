@@ -20,7 +20,7 @@ const checks = [
 const triggerHardening = read('supabase/migrations/20261227205200_harden_security_definer_triggers.sql');
 const triggerHardeningLower = triggerHardening.toLowerCase();
 const triggerHardeningChecks = [
-  ['daily accepted-order trigger uses an empty search_path', /alter function public\.record_driver_daily_accepted_order\(\) set search_path = ''/i.test(triggerHardening)],
+  ['daily accepted-order trigger is hardened when present', triggerHardeningLower.includes("to_regprocedure('public.record_driver_daily_accepted_order()')") && triggerHardeningLower.includes('alter function %s set search_path = %l')],
   ['SECURITY DEFINER trigger functions are revoked from API roles', triggerHardeningLower.includes("p.prorettype in ('trigger'::regtype, 'event_trigger'::regtype)") && triggerHardeningLower.includes('revoke execute on function %s from public, anon, authenticated, service_role')],
 ];
 checks.push(...triggerHardeningChecks);
