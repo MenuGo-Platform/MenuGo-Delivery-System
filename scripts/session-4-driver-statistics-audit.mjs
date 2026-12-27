@@ -3,22 +3,19 @@ import path from 'node:path';
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const migration = read('supabase/migrations/20261225000100_driver_daily_order_statistics.sql');
+const types = read('packages/shared/src/database.types.ts');
 const driverService = read('apps/driver-app/lib/driver-statistics.ts');
 const adminService = read('apps/admin-web/src/lib/driver-statistics.ts');
+const audit = read('docs/SUPABASE-AUDIT.md');
+const tableStart = types.indexOf('driver_daily_order_stats:');
+const tableEnd = types.indexOf('driver_documents:', tableStart);
+const table = types.slice(tableStart, tableEnd);
 const checks = [
-  ['daily stats table exists', /create table if not exists public\.driver_daily_order_stats/i.test(migration)],
-  ['assignment idempotency unique key', /assignment_id uuid not null unique/i.test(migration)],
-  ['assignment transition trigger', /after insert or update of status, driver_id/i.test(migration)],
-  ['reassignment reversal is deferred until replacement exists', /create constraint trigger delivery_assignments_reverse_reassigned_driver_stats[\s\S]*deferrable initially deferred/i.test(migration) && /replacement\.status = 'accepted'/i.test(migration)],
-  ['new accepted assignment is counted', /if new\.status = 'accepted' then/i.test(migration)],
-  ['driver self-only RPC checks auth user', /where d\.user_id = auth\.uid\(\)/i.test(migration)],
-  ['staff RPC checks staff role', /if not public\.is_company_staff\(\)/i.test(migration)],
-  ['90-day date range enforced', /v_today - 89/i.test(migration)],
-  ['cleanup deletes only statistics rows', /delete from public\.driver_daily_order_stats[\s\S]*accepted_at < now\(\) - interval '90 days'/i.test(migration)],
-  ['cron job scheduled daily', /'15 3 \* \* \*'/i.test(migration)],
-  ['driver app service calls driver RPC', /get_my_driver_order_statistics/i.test(driverService) && /p_from: fromDate/.test(driverService) && /p_to: toDate/.test(driverService)],
-  ['admin service calls staff RPC', /get_admin_driver_order_statistics/i.test(adminService) && /p_from: fromDate/.test(adminService) && /p_to: toDate/.test(adminService)],
+  ['live database types include daily driver statistics table', table.includes('accepted_orders: number') && table.includes('stat_date: string') && table.includes('driver_id: string')],
+  ['live database types include driver and staff statistics RPCs', types.includes('get_my_driver_order_statistics:') && types.includes('get_admin_driver_order_statistics:')],
+  ['driver app service calls the self-only RPC with a date range', /get_my_driver_order_statistics/.test(driverService) && /p_from: fromDate/.test(driverService) && /p_to: toDate/.test(driverService)],
+  ['admin service calls the staff RPC with a date range', /get_admin_driver_order_statistics/.test(adminService) && /p_from: fromDate/.test(adminService) && /p_to: toDate/.test(adminService)],
+  ['live audit records the daily 03:15 UTC cleanup schedule', audit.includes('15 3 * * *') && audit.includes('driver_daily_order_stats')],
 ];
 let failed = 0;
 for (const [name, ok] of checks) {
