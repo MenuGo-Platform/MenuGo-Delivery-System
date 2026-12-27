@@ -196,7 +196,7 @@ export default function App() {
   const [notificationAccess, setNotificationAccess] = useState(false);
   const [supportOnly, setSupportOnly] = useState(false);
   const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]); const [staffNotificationsOpen, setStaffNotificationsOpen] = useState(false);
-  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'driver_statistics' | 'driver_payouts'>('drivers');
+  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'driver_statistics' | 'driver_payouts' | 'delivery_proofs'>('drivers');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<AdminLiveDriver[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
