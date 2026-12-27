@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { APP_NAME, formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
+import type { Database } from '@delivery/shared';
 import { supabase } from './lib/supabase';
 import AdminLiveMap, { type AdminLiveDriver } from './LiveDriverMap';
 import OperationsMap, { type OperationsMapDriver } from './OperationsMap';
