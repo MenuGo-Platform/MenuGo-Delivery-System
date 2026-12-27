@@ -26,6 +26,7 @@ import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
 import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 import DriverStatistics from '../components/DriverStatistics';
+import DriverWallet from '../components/DriverWallet';
 
 type DriverRecord = {
   id: string;
@@ -1321,6 +1322,7 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.card}>
+        <DriverWallet />
         <DriverStatistics />
       </View>
 
