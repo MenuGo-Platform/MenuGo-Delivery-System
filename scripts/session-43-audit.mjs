@@ -105,8 +105,11 @@ function extractCallsFromFile(file, source) {
       while (/\s/.test(source[cursor] ?? '')) cursor += 1;
       if (source[cursor] === '{') {
         const end = findBalanced(source, cursor, '{', '}');
-        if (end >= 0) keys = objectKeys(source.slice(cursor + 1, end));
-        else unknownPayload = true;
+        if (end >= 0) {
+          const payload = source.slice(cursor + 1, end);
+          if (payload.includes('...')) unknownPayload = true;
+          else keys = objectKeys(payload);
+        } else unknownPayload = true;
       } else unknownPayload = true;
     }
     calls.push({ name, keys, unknownPayload, file: path.relative(root, file) });
