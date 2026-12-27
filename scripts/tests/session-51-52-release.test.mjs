@@ -29,7 +29,7 @@ test('admin and restaurant branding uses Vite BASE_URL for subpath deployments',
 test('Pages deployment is manual and packages all three portals only after successful builds', async () => {
   const workflow = await read('.github/workflows/deploy-customer-pages.yml');
   assert.ok(workflow.includes('workflow_dispatch:'));
-  assert.doesNotMatch(workflow, /^\\s*push:/m, 'deployment must not run automatically during the pre-production audit');
+  assert.doesNotMatch(workflow, /^\s*push:/m, 'deployment must not run automatically during the pre-production audit');
   for (const app of ['customer-web', 'admin-web', 'restaurant-web']) {
     assert.ok(workflow.includes(`pnpm --filter @delivery/${app} build`), `missing ${app} build`);
   }
