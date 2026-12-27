@@ -1,26 +1,28 @@
 import fs from 'node:fs';
 
-const driver = fs.readFileSync('apps/driver-app/app/index.tsx', 'utf8');
-const admin = fs.readFileSync('apps/admin-web/src/App.tsx', 'utf8');
-const supabase = fs.readFileSync('apps/driver-app/lib/supabase.ts', 'utf8');
-const envExample = fs.readFileSync('apps/driver-app/.env.example', 'utf8');
-const appConfig = fs.readFileSync('apps/driver-app/app.config.js', 'utf8');
-const migration = fs.readFileSync('supabase/migrations/20261223190000_session8_driver_profile_delivery_wallet_hardening.sql', 'utf8');
+const read = (file) => fs.readFileSync(file, 'utf8');
+const driver = read('apps/driver-app/app/index.tsx');
+const wallet = read('apps/driver-app/components/DriverWallet.tsx');
+const admin = read('apps/admin-web/src/App.tsx');
+const adminPayout = read('apps/admin-web/src/DriverPayoutRequests.tsx');
+const supabase = read('apps/driver-app/lib/supabase.ts');
+const envExample = read('apps/driver-app/.env.example');
+const appConfig = read('apps/driver-app/app.config.js');
+const types = read('packages/shared/src/database.types.ts');
 const failures = [];
 const checks = [
-  ['Driver app has no payout request RPC or withdrawal form', !/driver_request_payout|submitPayoutRequest|payoutMethod|payoutDetails|طلب سحب الأرباح|إرسال طلب السحب/.test(driver)],
-  ['Driver wallet keeps earnings and cash custody summary', /earnings_balance_syp/.test(driver) && /cash_due_syp/.test(driver)],
-  ['Driver wallet hides legacy payout request and payment history rows', /kind !== 'payout_request'/.test(driver) && /entry_type !== 'driver_payment'/.test(driver)],
-  ['Admin no longer imports or displays payout request management', !/DriverPayoutRequests|tab === 'payouts'|طلبات سحب أرباح السائقين/.test(admin)],
-  ['Admin payout request component is removed', !fs.existsSync('apps/admin-web/src/DriverPayoutRequests.tsx')],
-  ['Database migration disables withdrawal RPCs by name', /driver_request_payout/.test(migration) && /admin_list_driver_payout_requests/.test(migration) && /admin_review_driver_payout_request/.test(migration) && /drop function %s/.test(migration)],
-  ['Database migration preserves historical payout rows and ledger', /retained for audit only/.test(migration) && !/drop table|truncate|delete from/i.test(migration) && /revoke insert, update, delete/.test(migration)],
+  ['Driver app has no payout request RPC or withdrawal form', !/driver_request_payout|submitPayoutRequest|payoutMethod|payoutDetails|إرسال طلب السحب/.test(driver + wallet) && !types.includes('driver_request_payout:')],
+  ['Driver wallet reads earnings and cash custody through the authenticated wallet RPC', wallet.includes("supabase.rpc('driver_get_wallet')") && wallet.includes('earnings_balance_syp') && wallet.includes('cash_due_syp')],
+  ['Driver wallet displays ledger history without enabling withdrawals', wallet.includes('history') && wallet.includes('طلب السحب غير متاح من تطبيق السائق حالياً')],
+  ['Admin payout queue remains restricted to finance access', /financeAccess && <button className=\{tab === 'driver_payouts'/.test(admin) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(admin)],
+  ['Admin payout queue uses protected list/review RPCs', adminPayout.includes('admin_list_driver_payout_requests') && adminPayout.includes('admin_review_driver_payout_request') && types.includes('admin_review_driver_payout_request:')],
   ['Driver Supabase client reads Expo public URL and publishable key from environment', /EXPO_PUBLIC_SUPABASE_URL/.test(supabase) && /EXPO_PUBLIC_SUPABASE_ANON_KEY/.test(supabase)],
   ['Driver env template targets the expected Supabase project without embedding a key', /https:\/\/megrugtuidopwbuckpoo\.supabase\.co/.test(envExample) && /^EXPO_PUBLIC_SUPABASE_ANON_KEY=$/m.test(envExample)],
   ['Android Google Maps key is wired through build-time configuration', /GOOGLE_MAPS_API_KEY/.test(appConfig) && /^GOOGLE_MAPS_API_KEY=$/m.test(envExample)],
   ['Start shift checks Android location services and foreground permission', /hasServicesEnabledAsync/.test(driver) && /requestForegroundPermissionsAsync/.test(driver)],
   ['Dispatch GPS heartbeat reports Supabase RPC errors instead of swallowing them', /تعذر حفظ موقعك في قاعدة البيانات/.test(driver)],
   ['Active delivery tracking checks that device GPS services are enabled', /خدمة GPS مغلقة في الهاتف/.test(driver)],
+  ['Driver delivery confirmation uses OTP and GPS accuracy', driver.includes('driver_confirm_delivery') && driver.includes('p_accuracy_meters: position.coords.accuracy') && types.includes('driver_confirm_delivery:')],
 ];
 for (const [label, passed] of checks) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${label}`);
