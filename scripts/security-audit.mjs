@@ -94,13 +94,30 @@ check(
   'Session 34 hardening migration is missing the RLS safety net or append-only database triggers.'
 );
 
-const functionPattern = /create\s+(?:or\s+replace\s+)?function\s+[\w.]+\s*\([\s\S]*?\bas\s+\$[\w]*\$/gi;
+const payoutRpcHardening = read('supabase/migrations/20261227210100_harden_driver_payout_admin_rpc_search_path.sql').toLowerCase();
+const payoutRpcHardeningComplete = payoutRpcHardening.includes("alter function public.admin_list_driver_payout_requests(text) set search_path = ''")
+  && payoutRpcHardening.includes("alter function public.admin_review_driver_payout_request(uuid, text, text) set search_path = ''");
+check(
+  payoutRpcHardeningComplete,
+  'Payout SECURITY DEFINER RPCs receive a later empty-search_path hardening migration.',
+  'Payout SECURITY DEFINER RPCs are missing their later empty-search_path hardening migration.'
+);
+
+const hardenedFunctionNames = new Set(
+  payoutRpcHardeningComplete
+    ? ['public.admin_list_driver_payout_requests', 'public.admin_review_driver_payout_request']
+    : []
+);
+const functionPattern = /create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\([\s\S]*?\bas\s+\$[\w]*\$/gi;
 const unsafeDefiners = [];
 for (const file of migrationFiles) {
   const source = fs.readFileSync(file, 'utf8');
   for (const match of source.matchAll(functionPattern)) {
     const declaration = match[0];
-    if (/\bsecurity\s+definer\b/i.test(declaration) && !/\bset\s+search_path\s*=/i.test(declaration)) {
+    const functionName = match[1].toLowerCase();
+    if (/\bsecurity\s+definer\b/i.test(declaration)
+      && !/\bset\s+search_path\s*=/i.test(declaration)
+      && !hardenedFunctionNames.has(functionName)) {
       unsafeDefiners.push(`${path.relative(root, file)}:${declaration.slice(0, 100).replace(/\s+/g, ' ')}`);
     }
   }
