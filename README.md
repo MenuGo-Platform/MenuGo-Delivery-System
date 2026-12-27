@@ -13,8 +13,8 @@
 - `supabase`: إعدادات Supabase وملفات migrations واختبارات قاعدة البيانات.
 
 ## متطلبات التطوير
-- Node.js 20 أو أحدث.
-- pnpm 9.
+- Node.js 22.13.0 أو أحدث (وفق `engines` في `package.json`).
+- pnpm 9.15.0 (الإصدار المثبّت في `packageManager`).
 - حساب GitHub.
 - حساب Cloudflare.
 - مشروع Supabase مستقل للاختبار، ثم مشروع إنتاج منفصل لاحقاً.
