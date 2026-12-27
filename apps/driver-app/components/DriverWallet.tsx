@@ -35,9 +35,9 @@ function parseWallet(value: unknown): WalletData | null {
   const history = Array.isArray(record.history)
     ? record.history.flatMap((item): WalletEntry[] => {
         const entry = asRecord(item);
-        if (!entry || typeof entry.id !== 'string' || typeof entry.entry_type !== 'string' || typeof entry.created_at !== 'string') return [];
+        if (!entry || (typeof entry.id !== 'string' && typeof entry.id !== 'number') || typeof entry.entry_type !== 'string' || typeof entry.created_at !== 'string') return [];
         return [{
-          id: entry.id,
+          id: String(entry.id),
           amount_syp: asNumber(entry.amount_syp),
           balance_delta_syp: asNumber(entry.balance_delta_syp),
           entry_type: entry.entry_type,
