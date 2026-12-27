@@ -895,7 +895,7 @@ export default function App() {
   async function driverAction(driver: Driver, action: string) {
     const reason = await requestText({ title: 'سبب الإجراء الإداري', message: 'يرجى إدخال السبب. سيُحفظ مع الإجراء في سجل التدقيق.', placeholder: 'اكتب السبب هنا', multiline: true, confirmLabel: 'متابعة' });
     if (!reason?.trim()) return;
-    const map: Record<string, { rpc: string; args: Record<string, unknown>; done: string }> = {
+    const map: Record<string, { rpc: keyof Database['public']['Functions']; args: Record<string, unknown>; done: string }> = {
       suspend: { rpc: 'driver_admin_suspend', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تم إيقاف السائق مؤقتاً.' },
       reactivate: { rpc: 'driver_admin_reactivate', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تمت إعادة تفعيل السائق.' },
       terminate: { rpc: 'driver_admin_terminate', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تم فصل السائق نهائياً مع الاحتفاظ بسجلاته.' },
