@@ -25,3 +25,9 @@ verify_jwt = false
 
 [functions.send-sms]
 verify_jwt = false
+
+[functions.smooth-processor]
+verify_jwt = true
+
+[functions.super-worker]
+verify_jwt = true
