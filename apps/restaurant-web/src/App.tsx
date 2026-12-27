@@ -151,7 +151,7 @@ export default function App() {
     const latText = String(fd.get('latitude') ?? '').trim(), lngText = String(fd.get('longitude') ?? '').trim();
     const lat = latText ? Number(latText) : null, lng = lngText ? Number(lngText) : null;
     if ((lat === null) !== (lng === null) || (lat !== null && (!Number.isFinite(lat) || lng === null || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180))) { setBusy(false); setMessage('أدخل خط العرض والطول معاً أو اتركهما فارغين.'); return; }
-    const { data, error } = await supabase.rpc('submit_restaurant_application', { p_name: String(fd.get('name')), p_slug: String(fd.get('slug')), p_description: String(fd.get('description') || '') || null, p_phone: String(fd.get('phone')), p_address_line: String(fd.get('address')), p_city: String(fd.get('city')), p_latitude: lat, p_longitude: lng });
+    const { data, error } = await supabase.rpc('submit_restaurant_application', { p_name: String(fd.get('name')), p_slug: String(fd.get('slug')), p_description: String(fd.get('description') || ''), p_phone: String(fd.get('phone')), p_address_line: String(fd.get('address')), p_city: String(fd.get('city')), p_latitude: lat ?? undefined, p_longitude: lng ?? undefined });
     setBusy(false); if (error) setMessage(error.message); else { setMessage(`تم استلام طلب المطعم. رقم الطلب: ${data}`); await loadRestaurants(); }
   }
   async function addCategory(event: FormEvent) {
