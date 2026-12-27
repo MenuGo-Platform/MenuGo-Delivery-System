@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
           recipients: [phone],
           message: `رمز التحقق الخاص بك في MenuGo هو: ${otp}`,
         }),
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(12000),
       },
     )
 
