@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: menugo-verify-${{ github.ref }}
@@ -31,6 +31,22 @@ jobs:
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.0
+
+      - name: Generate and validate lockfile
+        run: pnpm lockfile:generate
+
+      - name: Commit generated lockfile
+        shell: bash
+        run: |
+          if git diff --quiet -- pnpm-lock.yaml; then
+            echo "pnpm-lock.yaml is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git commit -m "chore: regenerate pnpm lockfile"
+          git push
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
