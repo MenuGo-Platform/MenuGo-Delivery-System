@@ -429,7 +429,7 @@ export default function App() {
     if (!supabase) return;
     const [statementResult, ordersResult] = await Promise.all([
       supabase.rpc('admin_get_financial_statement', {
-        p_entity_type: account.entity_type, p_entity_id: account.entity_id, p_from: null, p_to: null,
+        p_entity_type: account.entity_type, p_entity_id: account.entity_id, p_from: undefined, p_to: undefined,
       }),
       supabase.rpc('admin_get_financial_entity_orders', {
         p_entity_type: account.entity_type, p_entity_id: account.entity_id,
