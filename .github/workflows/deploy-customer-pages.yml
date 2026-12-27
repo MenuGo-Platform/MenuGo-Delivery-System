@@ -92,6 +92,7 @@ jobs:
           mkdir -p apps/customer-web/dist/admin-login apps/customer-web/dist/restaurant
           cp -R apps/admin-web/dist/. apps/customer-web/dist/admin-login/
           cp -R apps/restaurant-web/dist/. apps/customer-web/dist/restaurant/
+          touch apps/customer-web/dist/.nojekyll
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
