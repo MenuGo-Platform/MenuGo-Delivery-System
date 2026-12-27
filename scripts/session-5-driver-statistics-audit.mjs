@@ -17,7 +17,7 @@ const checks = [
   ['admin shows per-driver performance rows', adminUi.includes('statistics.drivers.map') && adminUi.includes('driver.today_accepted_orders') && adminUi.includes('driver.month_accepted_orders')],
   ['admin loading, error, empty and retry states exist', adminUi.includes('جارٍ تحميل') && adminUi.includes('role="alert"') && adminUi.includes('لا توجد بيانات') && adminUi.includes('إعادة المحاولة')],
 ];
-const triggerHardening = read('supabase/migrations/20261227205200_harden_security_definer_triggers.sql');
+const triggerHardening = read('supabase/migrations/20261227214338_harden_security_definer_triggers.sql');
 const triggerHardeningLower = triggerHardening.toLowerCase();
 const triggerHardeningChecks = [
   ['daily accepted-order trigger is hardened when present', triggerHardeningLower.includes("to_regprocedure('public.record_driver_daily_accepted_order()')") && triggerHardeningLower.includes('alter function %s set search_path = %l')],
