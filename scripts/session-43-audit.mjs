@@ -42,7 +42,7 @@ function splitTopLevel(source, delimiter = ',') {
     if (char === "'" || char === '"' || char === '`') { quote = char; continue; }
     if ('([{'.includes(char)) stack.push(char);
     else if (')]}'.includes(char)) stack.pop();
-    else if (char === delimiter && stack.length === 0) { parts.push(source.slice(start, index).trim()); start = index + 1; }
+    else if ((char === delimiter || char === ';' || char === '\n') && stack.length === 0) { parts.push(source.slice(start, index).trim()); start = index + 1; }
   }
   if (source.slice(start).trim()) parts.push(source.slice(start).trim());
   return parts;
