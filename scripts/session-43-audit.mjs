@@ -171,7 +171,7 @@ export function runSession43Audit() {
     { ok: types.includes('driver_confirm_delivery:') && types.includes('customer_issue_delivery_otp:') && types.includes('driver_get_wallet:'), label: 'Delivery OTP and driver wallet RPCs are present in the live schema types' },
     { ok: read('docs/SUPABASE-AUDIT.md').includes('Migration history drift'), label: 'Remote/local migration drift is documented and blocks deployment' },
   ];
-  return { checks, rpcCallCount: calls.length, functionCount: definitions.size, missingRpcCalls: missing, mismatchedRpcCalls: mismatched };
+  return { checks, rpcCallCount: calls.length, functionCount: definitions.size, missingRpcCalls: missing, mismatchedRpcCalls: mismatched.map((call) => ({ ...call, availableOverloads: definitions.get(call.name) ?? [] })) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
