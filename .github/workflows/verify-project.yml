@@ -62,3 +62,17 @@ jobs:
 
       - name: Run remaining driver statistics audit
         run: pnpm audit:session-5-driver-statistics
+
+      - name: Start isolated local Supabase stack
+        run: pnpm exec supabase start
+
+      - name: Apply all local migrations on PostgreSQL 17
+        run: pnpm exec supabase db reset --local --no-seed
+
+      - name: Lint the local Supabase schema
+        run: pnpm exec supabase db lint --local --fail-on error
+
+      - name: Stop isolated local Supabase stack
+        if: always()
+        continue-on-error: true
+        run: pnpm exec supabase stop --no-backup
