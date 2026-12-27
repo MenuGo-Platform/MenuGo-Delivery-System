@@ -264,7 +264,7 @@ export default function HomeScreen() {
 
 
   useEffect(() => {
-    const applyRegistrationIntent = (url: string | null) => {
+    const applyRegistrationIntent = (url: string | null | undefined) => {
       if (!url) return;
       try {
         const parsed = new URL(url);
@@ -315,7 +315,7 @@ export default function HomeScreen() {
       const { data: pendingRequest } = await supabase!.from('driver_profile_change_requests').select('status').eq('user_id', session.user.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
       const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
-      const values: Record<string, string> = {
+      const values = {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
         phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '',
         vehicle_type: currentVehicle?.vehicle_type ?? application?.vehicle_type ?? 'car', plate_number: currentVehicle?.plate_number ?? application?.vehicle_plate_number ?? '',
@@ -399,7 +399,8 @@ export default function HomeScreen() {
   // only while the approved driver is marked available; accepted assignments
   // use the separate foreground/background live-tracking lifecycle below.
   useEffect(() => {
-    if (!supabase || !session?.user.id || !driver?.id
+    const client = supabase;
+    if (!client || !session?.user.id || !driver?.id
       || driver.approval_status !== 'approved' || driver.availability_status !== 'available') return;
     let active = true;
     const publishLocation = async () => {
@@ -418,7 +419,7 @@ export default function HomeScreen() {
         }
         const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         if (!active) return;
-        const { data, error } = await supabase.rpc('driver_record_dispatch_location', {
+        const { data, error } = await client.rpc('driver_record_dispatch_location', {
           p_latitude: position.coords.latitude,
           p_longitude: position.coords.longitude,
           p_accuracy_meters: position.coords.accuracy,
@@ -1523,7 +1524,6 @@ const styles = StyleSheet.create({
   reasonChoice: { borderWidth: 1, borderColor: '#cbd5e1', padding: 10, borderRadius: 9 },
   proofPreview: { gap: 8, marginVertical: 8, alignItems: 'flex-start' },
   proofImage: { width: 180, height: 130, borderRadius: 10, backgroundColor: '#e5e7eb' },
-  link: { color: '#0f766e', fontWeight: '700', paddingVertical: 4 },
   reasonSelected: { backgroundColor: '#ccfbf1', borderColor: '#0f766e' },
   reasonText: { color: '#334155', textAlign: 'right', fontWeight: '700' },
   content: { padding: 18, paddingBottom: 36, gap: 14 },
