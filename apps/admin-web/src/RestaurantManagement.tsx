@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { parseSypAmount } from '@delivery/shared';
-import { supabase } from './lib/supabase';
+import { nullableRpcArg, supabase } from './lib/supabase';
 import { useAppFeedback } from '@delivery/ui';
 
 type RestaurantMember = {
@@ -157,12 +157,12 @@ export default function RestaurantManagement() {
     const { data, error } = await supabase.rpc('admin_create_managed_restaurant', {
       p_name: createForm.name.trim(), p_slug: createForm.slug.trim(), p_phone: createForm.phone.trim(),
       p_address_line: createForm.address_line.trim(), p_city: createForm.city.trim(),
-      p_description: createForm.description.trim() || null, p_latitude: valid.lat, p_longitude: valid.lng,
+      p_description: nullableRpcArg<string>(createForm.description.trim() || null), p_latitude: nullableRpcArg<number>(valid.lat), p_longitude: nullableRpcArg<number>(valid.lng),
       p_minimum_order_syp: valid.minimum, p_estimated_prep_minutes: valid.prep,
       p_restaurant_portal_enabled: createForm.restaurant_portal_enabled,
       p_online_orders_enabled: createForm.online_orders_enabled,
       p_whatsapp_orders_enabled: createForm.whatsapp_orders_enabled,
-      p_phone_orders_enabled: createForm.phone_orders_enabled, p_management_notes: createForm.management_notes.trim() || null,
+      p_phone_orders_enabled: createForm.phone_orders_enabled, p_management_notes: nullableRpcArg<string>(createForm.management_notes.trim() || null),
     });
     setBusy(false);
     if (error) { setMessage(`تعذر إضافة المطعم: ${error.message}`); return; }
@@ -176,11 +176,11 @@ export default function RestaurantManagement() {
     setBusy(true);
     const { error } = await supabase.rpc('admin_update_restaurant_profile', {
       p_restaurant_id: selected.id, p_name: form.name.trim(), p_slug: form.slug.trim(), p_phone: form.phone.trim(),
-      p_address_line: form.address_line.trim(), p_city: form.city.trim(), p_description: form.description.trim() || null,
-      p_latitude: valid.lat, p_longitude: valid.lng, p_minimum_order_syp: valid.minimum,
+      p_address_line: form.address_line.trim(), p_city: form.city.trim(), p_description: nullableRpcArg<string>(form.description.trim() || null),
+      p_latitude: nullableRpcArg<number>(valid.lat), p_longitude: nullableRpcArg<number>(valid.lng), p_minimum_order_syp: valid.minimum,
       p_estimated_prep_minutes: valid.prep, p_restaurant_portal_enabled: form.restaurant_portal_enabled,
       p_online_orders_enabled: form.online_orders_enabled, p_whatsapp_orders_enabled: form.whatsapp_orders_enabled,
-      p_phone_orders_enabled: form.phone_orders_enabled, p_management_notes: form.management_notes.trim() || null,
+      p_phone_orders_enabled: form.phone_orders_enabled, p_management_notes: nullableRpcArg<string>(form.management_notes.trim() || null),
     });
     setBusy(false);
     if (error) { setMessage(`تعذر حفظ بيانات المطعم: ${error.message}`); return; }
@@ -194,7 +194,7 @@ export default function RestaurantManagement() {
     if (decision === 'rejected' && note.trim().length < 3) { setMessage('سبب الرفض إلزامي ويجب أن يكون واضحاً.'); return; }
     setBusy(true);
     const { error } = await supabase.rpc('review_restaurant_application', {
-      p_restaurant_id: id, p_decision: decision, p_rejection_note: note.trim() || null,
+      p_restaurant_id: id, p_decision: decision, p_rejection_note: note.trim() || undefined,
     });
     setBusy(false);
     if (error) { setMessage(`تعذرت مراجعة الطلب: ${error.message}`); return; }
