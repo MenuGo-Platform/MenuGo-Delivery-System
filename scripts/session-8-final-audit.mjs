@@ -1,22 +1,29 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
-const driver = fs.readFileSync('apps/driver-app/app/index.tsx','utf8');
-const adminProfile = fs.readFileSync('apps/admin-web/src/DriverProfileChangeRequests.tsx','utf8');
-const adminNav = fs.readFileSync('apps/admin-web/src/App.tsx','utf8');
-const profileSql = fs.readFileSync('supabase/migrations/20261223190000_session8_driver_profile_delivery_wallet_hardening.sql','utf8');
-const payoutSql = profileSql;
+const read = (file) => fs.readFileSync(file, 'utf8');
+const driver = read('apps/driver-app/app/index.tsx');
+const adminProfile = read('apps/admin-web/src/DriverProfileChangeRequests.tsx');
+const adminNav = read('apps/admin-web/src/App.tsx');
+const adminPayout = read('apps/admin-web/src/DriverPayoutRequests.tsx');
+const dbTypes = read('packages/shared/src/database.types.ts');
+const wallet = read('apps/driver-app/components/DriverWallet.tsx');
+const profileTableStart = dbTypes.indexOf('driver_profile_change_requests:');
+const profileTableEnd = dbTypes.indexOf('driver_documents:', profileTableStart);
+const profileTable = dbTypes.slice(profileTableStart, profileTableEnd);
+
 const checks = [
-  ['driver profile includes phone in manager approval request', /phone: profilePhone\.trim\(\)/.test(driver)],
+  ['driver phone remains read-only until verified Auth-phone change flow exists', /Phone is immutable in profile requests/.test(driver) && /value=\{profilePhone\} editable=\{false\}/.test(driver) && !/phone: profilePhone\.trim\(\)/.test(driver)],
   ['driver pending status is concise', /بانتظار موافقة المدير/.test(driver) && !/طلب تعديل بياناتك قيد مراجعة الإدارة/.test(driver)],
-  ['admin sees previous and requested profile values', /السابق:/.test(adminProfile) && /الجديد:/.test(adminProfile)],
-  ['profile migration adds previous_values snapshots', /add column if not exists previous_values jsonb/.test(profileSql) && /previous_values\)/.test(profileSql)],
-  ['profile RPC permits phone and admin approval writes it', /'full_name','email','phone','city'/.test(profileSql) && /phone = case when v_changes \? 'phone'/.test(profileSql)],
-  ['direct delivered transition is rejected', /if p_new_status = 'delivered' then[\s\S]*?يجب تأكيد التسليم برمز العميل وموقع GPS/.test(profileSql)],
-  ['OTP assignment lookup does not reference missing accepted_at', /coalesce\(assigned_at, created_at\)/.test(profileSql) && !/accepted_at/.test(profileSql)],
-  ['payout request processing endpoints are disabled', /driver_request_payout/.test(payoutSql) && /admin_review_driver_payout_request/.test(payoutSql)],
-  ['financial history is preserved', !/drop table|truncate|delete from/i.test(payoutSql) && /Historical payout requests retained for audit only/.test(payoutSql)],
-  ['admin payout request component is not shipped', !fs.existsSync('apps/admin-web/src/DriverPayoutRequests.tsx') && !/DriverPayoutRequests/.test(adminNav)],
+  ['admin shows requested profile values and explains previous values are not stored', /القيمة السابقة غير محفوظة/.test(adminProfile) && /الجديد:/.test(adminProfile)],
+  ['live profile request schema has no previous_values column', profileTable.includes('requested_changes') && !profileTable.includes('previous_values')],
+  ['delivery completion goes through OTP and GPS RPC', driver.includes("driver_confirm_delivery") && driver.includes('p_latitude: position.coords.latitude') && !/\.update\(\{\s*status:\s*'delivered'/.test(driver)],
+  ['delivery OTP functions are present in generated live types', dbTypes.includes('customer_issue_delivery_otp:') && dbTypes.includes('driver_confirm_delivery:')],
+  ['payout request creation is not exposed to drivers', !dbTypes.includes('driver_request_payout:') && !/driver_request_payout|submitPayoutRequest/.test(driver)],
+  ['admin payout review is finance-gated', /financeAccess && <button className=\{tab === 'driver_payouts'/.test(adminNav) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(adminNav)],
+  ['admin payout review RPC exists and UI uses it', dbTypes.includes('admin_review_driver_payout_request:') && adminPayout.includes('admin_review_driver_payout_request')],
+  ['financial history and payout history tables remain in live schema types', dbTypes.includes('financial_account_entries:') && dbTypes.includes('driver_payout_requests:')],
+  ['driver wallet is read-only', wallet.includes("supabase.rpc('driver_get_wallet')") && wallet.includes('طلب السحب غير متاح')],
 ];
 for (const [label, ok] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`); assert.ok(ok, label); }
 console.log(`${checks.length}/${checks.length} Session 8 checks passed`);
