@@ -35,6 +35,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Validate Supabase CLI configuration
+        run: pnpm supabase:version && pnpm supabase:config:validate
+
       - name: Run full project verification
         run: pnpm verify
 
