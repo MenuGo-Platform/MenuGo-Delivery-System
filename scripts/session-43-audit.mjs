@@ -191,7 +191,7 @@ export function runSession43Audit() {
     { ok: (definitions.get('support_update_ticket') ?? []).some((overload) => overload.names.includes('p_action')) && (definitions.get('support_update_ticket') ?? []).some((overload) => overload.names.includes('p_is_internal')), label: 'Support action RPC and legacy overload are both represented in generated types' },
     { ok: authOnlyRpcGrantsOk, label: 'Authenticated-only RPCs cannot be executed by anon' },
     { ok: types.includes('driver_confirm_delivery:') && types.includes('customer_issue_delivery_otp:') && types.includes('driver_get_wallet:'), label: 'Delivery OTP and driver wallet RPCs are present in the live schema types' },
-    { ok: read('docs/SUPABASE-AUDIT.md').includes('Migration history drift'), label: 'Remote/local migration drift is documented and blocks deployment' },
+    { ok: read('docs/SUPABASE-AUDIT.md').includes('Migration history drift'), label: 'Remote/local migration drift is documented and blocks database deployment' },
   ];
   return { checks, rpcCallCount: calls.length, functionCount: definitions.size, missingRpcCalls: missing, mismatchedRpcCalls: mismatched.map((call) => ({ ...call, availableOverloads: definitions.get(call.name) ?? [] })) };
 }
