@@ -71,19 +71,27 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
+      - name: Build restaurant portal
+        run: pnpm --filter @delivery/restaurant-web build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
       - name: Verify build outputs
         shell: bash
         run: |
           set -euo pipefail
           test -d apps/customer-web/dist
           test -d apps/admin-web/dist
+          test -d apps/restaurant-web/dist
 
-      - name: Combine customer and admin websites
+      - name: Combine customer, admin and restaurant websites
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p apps/customer-web/dist/admin-login
+          mkdir -p apps/customer-web/dist/admin-login apps/customer-web/dist/restaurant
           cp -R apps/admin-web/dist/. apps/customer-web/dist/admin-login/
+          cp -R apps/restaurant-web/dist/. apps/customer-web/dist/restaurant/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
