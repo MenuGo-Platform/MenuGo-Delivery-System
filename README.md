@@ -236,9 +236,15 @@ pnpm audit:session-5-driver-statistics
 ```bash
 pnpm supabase:version
 pnpm supabase:config:validate
+pnpm supabase:start
+pnpm supabase:db:reset
+pnpm supabase:db:lint
+pnpm supabase:stop
 ```
 
-الأوامر التالية تقرأ من المشروع المستضاف بعد ربط مجلد العمل به عبر `supabase link`:
+أوامر `start` و`db:reset` و`db:lint` و`stop` تعمل على قاعدة Supabase المحلية فقط؛ لا تضف `--remote` إليها. إعادة الضبط تحذف بيانات قاعدة التطوير المحلية وتعيد تطبيق ملفات الترحيل المحلية.
+
+الأوامر التالية تقرأ من المشروع المستضاف بعد ربط مجلد العمل به عبر `supabase link`، وهي تستخدم `--remote` صراحةً:
 
 ```bash
 pnpm supabase:migrations:list
