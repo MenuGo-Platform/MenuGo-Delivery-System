@@ -61,7 +61,8 @@ Deno.serve(async (req: Request) => {
     let data: any = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
     if (!response.ok) {
-      console.error("Supabase REST error", response.status, JSON.stringify(data).slice(0, 400));
+      const errorCode = data && typeof data === "object" && "code" in data ? data.code : "unknown";
+      console.error("Supabase REST error", response.status, errorCode);
       throw new Error("Database operation failed");
     }
     return data;
@@ -95,7 +96,7 @@ Deno.serve(async (req: Request) => {
       const purpose = body.purpose === "password_recovery" ? "password_recovery" : "driver_registration";
       if (!/^\+[1-9]\d{7,14}$/.test(phone)) return json({ error: "Phone must use international E.164 format" }, 400);
 
-      const ip = (req.headers.get("x-real-ip") || req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 64) || null;
+      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 64) || null;
       const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
       const recent = await db("/rest/v1/driver_whatsapp_otp_sessions?phone=eq." + encodeURIComponent(phone) +
         "&purpose=eq." + purpose + "&created_at=gte." + encodeURIComponent(since) + "&select=id");
@@ -127,10 +128,10 @@ Deno.serve(async (req: Request) => {
           .filter((value): value is string => typeof value === "string")
           .join(" | ") || (typeof result === "object" && Object.keys(result).length === 0 ? responseText : "");
         const safeProviderMessage = providerMessage
-          .replace(/Bearer\\s+\\S+/gi, "Bearer [REDACTED]")
-          .replace(/(?:api[_-]?key|token|secret)[=: ]+[^\\s,;"]+/gi, "$1=[REDACTED]")
-          .replace(/\\+?[1-9]\\d{7,14}/g, "[PHONE REDACTED]")
-          .replace(/\\b\\d{4,8}\\b/g, "[CODE REDACTED]")
+          .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
+          .replace(/((?:api[_-]?key|token|secret)[=: ]+)[^\s,;"]+/gi, "$1[REDACTED]")
+          .replace(/\+?[1-9]\d{7,14}/g, "[PHONE REDACTED]")
+          .replace(/\b\d{4,8}\b/g, "[CODE REDACTED]")
           .slice(0, 500);
         console.error("Scriwo send failed", response.status, safeProviderMessage || "missing_request_id");
         return json({ error: response.status === 429 ? "Scriwo rate limit reached. Wait before requesting another code." : "WhatsApp OTP could not be sent" }, response.status === 429 ? 429 : 502);
@@ -245,7 +246,7 @@ Deno.serve(async (req: Request) => {
 
     return json({ error: "Unsupported action. Use send, verify, register or reset_password." }, 400);
   } catch (error) {
-    console.error("driver-whatsapp-otp failed:", error);
-    return json({ error: error instanceof Error ? error.message : "Unexpected server error" }, 500);
+    console.error("driver-whatsapp-otp failed");
+    return json({ error: "Unexpected server error" }, 500);
   }
 });
