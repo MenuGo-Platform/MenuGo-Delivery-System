@@ -63,6 +63,9 @@ jobs:
       - name: Run remaining driver statistics audit
         run: pnpm audit:session-5-driver-statistics
 
+      - name: Run full Supabase contract audits
+        run: pnpm audit:supabase-migrations
+
       - name: Start isolated local Supabase stack
         run: pnpm supabase:start
 
