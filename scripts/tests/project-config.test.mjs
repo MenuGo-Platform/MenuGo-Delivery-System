@@ -11,8 +11,10 @@ test('the repository pins its package manager and supported Node baseline', asyn
   const manifest = await readJson('package.json');
   assert.equal(manifest.packageManager, 'pnpm@9.15.0');
   assert.equal(manifest.engines.node, '>=22.13.0');
-  const workflow = await readFile(path.join(root, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(workflow, /node-version:\s*['"]?22\.16\.0/);
+  const workflow = await readFile(path.join(root, '.github/workflows/verify-project.yml'), 'utf8');
+  assert.match(workflow, /node-version:\s*['"]?22\.13\.0/);
+  assert.match(workflow, /pnpm install --frozen-lockfile/);
+  assert.match(workflow, /pnpm verify/);
 });
 
 test('the complete build, typecheck, lint, test, and verify commands are defined', async () => {
