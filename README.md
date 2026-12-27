@@ -215,3 +215,16 @@ the most recent 90 days.
 Session 6 adds the final source-level verification report and repairs the CI, lockfile-generation, and three-portal Pages workflows. Browser confirmation prompts in driver announcements and payout review now use the shared in-app dialog. Driver statistics source checks pass (database/service 12/12; UI 11/11). See `SESSION-6-FINAL-WORKLOG.md`, `CHANGELOG-SESSION-6-FINAL.md`, and `FINAL-TEST-REPORT-SESSION-6.md`.
 
 **Release remains blocked:** this archive omits five SQL migrations referenced by the source/audits, including the driver profile hardening, delivery OTP, and payout migrations. They were not reconstructed from assumptions. Full frozen dependency installation, workspace typecheck/build, Supabase staging/RLS/RPC tests, Expo/APK build, and Android device acceptance tests remain outstanding. No production database changes were made.
+
+## التحقق البرمجي قبل التسليم
+
+من جذر المستودع، نفّذ بالترتيب:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm verify
+pnpm test:shared
+pnpm audit:session-5-driver-statistics
+```
+
+يتضمن `pnpm verify` فحص ملف القفل، وفحص المصدر والأنواع، وتوافق اعتماديات Expo، وبناء تطبيقات الويب والسائق والخدمات، والاختبارات والتدقيقات المضمّنة. نجاح هذه الأوامر لا يغني عن اختبار قاعدة Supabase وسياسات RLS، أو اختبار التطبيق على أجهزة فعلية، أو مراجعة إعدادات الإنتاج والنشر.
