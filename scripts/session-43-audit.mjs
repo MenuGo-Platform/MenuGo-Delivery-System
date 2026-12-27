@@ -175,11 +175,20 @@ export function runSession43Audit() {
       && overload.required.every((key) => keySet.has(key)));
   });
 
+  const authOnlyRpcMigration = read('supabase/migrations/20261227210000_restrict_auth_only_rpc_anonymous_access.sql');
+  const authOnlyRpcNames = ['create_customer_order','create_customer_order_with_notes','get_order_contact_details','restaurant_update_order_status','review_restaurant_application','save_customer_address','submit_restaurant_application'];
+  const authOnlyRpcGrantsOk = authOnlyRpcNames.every((name) =>
+    new RegExp('revoke execute on function public\\\\.' + name + '\\\\(', 'i').test(authOnlyRpcMigration)
+    && new RegExp('grant execute on function public\\\\.' + name + '\\\\(', 'i').test(authOnlyRpcMigration)
+  ) && (authOnlyRpcMigration.match(/from public, anon/gi) ?? []).length === authOnlyRpcNames.length
+    && (authOnlyRpcMigration.match(/to authenticated, service_role/gi) ?? []).length === authOnlyRpcNames.length;
+
   const checks = [
     { ok: definitions.size >= 100, label: 'Generated types contain the live public RPC inventory', detail: `${definitions.size} functions` },
     { ok: calls.length >= 100 && missing.length === 0, label: 'All literal app/Worker RPC calls exist in the live database types', detail: `${calls.length} calls; ${missing.length} missing` },
     { ok: mismatched.length === 0, label: 'Literal RPC payload keys match live function argument names', detail: `${mismatched.length} mismatched calls` },
     { ok: (definitions.get('support_update_ticket') ?? []).some((overload) => overload.names.includes('p_action')) && (definitions.get('support_update_ticket') ?? []).some((overload) => overload.names.includes('p_is_internal')), label: 'Support action RPC and legacy overload are both represented in generated types' },
+    { ok: authOnlyRpcGrantsOk, label: 'Authenticated-only RPCs cannot be executed by anon' },
     { ok: types.includes('driver_confirm_delivery:') && types.includes('customer_issue_delivery_otp:') && types.includes('driver_get_wallet:'), label: 'Delivery OTP and driver wallet RPCs are present in the live schema types' },
     { ok: read('docs/SUPABASE-AUDIT.md').includes('Migration history drift'), label: 'Remote/local migration drift is documented and blocks deployment' },
   ];
