@@ -45,7 +45,7 @@ check(
   'A worker batch limit lacks explicit NULL validation.'
 );
 
-const payoutRequestsMigration = read('supabase/migrations/20261226181000_driver_payout_requests_base.sql').toLowerCase();
+const payoutRequestsMigration = read('supabase/migrations/20261227214336_driver_payout_requests_base.sql').toLowerCase();
 check(
   payoutRequestsMigration.includes('create table if not exists public.driver_payout_requests')
     && payoutRequestsMigration.includes('enable row level security')
@@ -56,7 +56,7 @@ check(
   'Driver payout requests table is recreated with live RLS and service-role-only table grants.',
   'Driver payout requests table migration is missing live RLS or service-role-only grants.'
 );
-const payoutRpcHardening = read('supabase/migrations/20261227210100_harden_driver_payout_admin_rpc_search_path.sql').toLowerCase();
+const payoutRpcHardening = read('supabase/migrations/20261227214316_harden_driver_payout_admin_rpc_search_path.sql').toLowerCase();
 const payoutRpcHardeningComplete = payoutRpcHardening.includes("alter function public.admin_list_driver_payout_requests(text) set search_path = ''")
   && payoutRpcHardening.includes("alter function public.admin_review_driver_payout_request(uuid, text, text) set search_path = ''");
 check(
