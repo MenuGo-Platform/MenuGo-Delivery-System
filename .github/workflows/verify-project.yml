@@ -67,10 +67,10 @@ jobs:
         run: pnpm exec supabase start
 
       - name: Apply all local migrations on PostgreSQL 17
-        run: pnpm exec supabase db reset --local --no-seed
+        run: pnpm exec supabase db reset --no-seed
 
       - name: Lint the local Supabase schema
-        run: pnpm exec supabase db lint --local --fail-on error
+        run: pnpm exec supabase db lint --fail-on error
 
       - name: Stop isolated local Supabase stack
         if: always()
