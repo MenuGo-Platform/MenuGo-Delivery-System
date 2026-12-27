@@ -63,3 +63,5 @@ export function normalizeDigits(value: string): string {
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
 }
+
+export type { Database } from './database.types';
