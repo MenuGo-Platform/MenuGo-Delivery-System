@@ -40,7 +40,7 @@ export default function DriverAnnouncements() {
     const { data, error } = await supabase.rpc('admin_send_driver_notification', {
       p_title: cleanTitle,
       p_body: cleanBody,
-      p_target_user_id: target === 'all' ? null : target,
+      p_target_user_id: target === 'all' ? undefined : target,
     });
     setSending(false);
     if (error) { setNotice(`تعذر إرسال الإشعار: ${error.message}`); return; }
