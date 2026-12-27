@@ -98,8 +98,16 @@ async function encryptWebPushPayload(subscription: BrowserPushSubscription, payl
   }
   const receiverKey = await crypto.subtle.importKey('raw', receiverPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   const senderKeys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-  const senderPublic = new Uint8Array(await crypto.subtle.exportKey('raw', senderKeys.publicKey));
-  const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: receiverKey }, senderKeys.privateKey, 256));
+  // ECDH generateKey returns a key pair at runtime; narrow the union in the Workers type definitions.
+  const senderKeyPair = senderKeys as CryptoKeyPair;
+  const senderPublic = new Uint8Array(await crypto.subtle.exportKey('raw', senderKeyPair.publicKey));
+  // Web Crypto's ECDH deriveBits parameter is named `public`; adapt the older Workers type signature.
+  const deriveEcdhBits = crypto.subtle.deriveBits.bind(crypto.subtle) as unknown as (
+    algorithm: { name: 'ECDH'; public: CryptoKey },
+    baseKey: CryptoKey,
+    length: number,
+  ) => Promise<ArrayBuffer>;
+  const sharedSecret = new Uint8Array(await deriveEcdhBits({ name: 'ECDH', public: receiverKey }, senderKeyPair.privateKey, 256));
 
   // RFC 8291: derive IKM from the auth secret and ECDH shared secret.
   const authPrk = await hmacSha256(authSecret, sharedSecret);
