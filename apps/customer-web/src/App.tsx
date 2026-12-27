@@ -5,13 +5,12 @@ import MapPicker from './components/MapPicker';
 import DualLocationMapPicker from './components/DualLocationMapPicker';
 import LiveDriverMap from './components/LiveDriverMap';
 import PwaInstallButton from './PwaInstallButton';
-import { getAnalyticsTrackingContext, readAnalyticsConsent, saveAnalyticsConsent, trackCustomerAnalytics, trackCustomerOrderConversion, 
+import { getAnalyticsTrackingContext, readAnalyticsConsent, saveAnalyticsConsent, trackCustomerAnalytics, trackCustomerOrderConversion, type AnalyticsConsent } from './lib/analytics';
+
 // Supabase's generated RPC types model UUID arguments as string even when the SQL function accepts NULL.
 function asNullableRpcUuid(value: string | null): string {
   return value as unknown as string;
 }
-
-type AnalyticsConsent } from './lib/analytics';
 
 type Restaurant = { id: string; name: string; slug: string; description: string | null; city: string; address_line: string; phone: string | null; logo_path: string | null; cover_path: string | null; estimated_prep_minutes: number; online_orders_enabled: boolean; whatsapp_orders_enabled: boolean; phone_orders_enabled: boolean };
 type NearbyRestaurant = { restaurant_id: string; distance_meters: number; is_open_now: boolean | null; is_deliverable: boolean; delivery_zone_name: string | null };
