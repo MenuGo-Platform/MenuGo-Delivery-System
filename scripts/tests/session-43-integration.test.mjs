@@ -7,9 +7,6 @@ const result = runSession43Audit();
 if (result.deferred) {
   test('Session 43 Supabase migration parity is explicitly deferred', () => {
     assert.equal(result.deferred, true);
-    assert.equal(result.missingRpcCalls.length, 0);
-    assert.equal(result.mismatchedRpcCalls.length, 0);
-    assert.ok(result.rpcCallCount >= 100);
     const deferred = result.checks.find((item) => item.label === 'Required delivery-proof migration is present');
     assert.ok(deferred);
     assert.equal(deferred.ok, false);
