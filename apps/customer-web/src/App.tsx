@@ -704,9 +704,9 @@ export default function App() {
             p_public_code: qrCode,
             p_source: url.searchParams.get('utm_source') || 'customer_web',
             p_coarse_region: undefined,
-            p_campaign: url.searchParams.get('utm_campaign'),
-            p_visitor_key: analyticsIdentity?.visitorKey ?? null,
-            p_session_key: analyticsIdentity?.sessionKey ?? null,
+            p_campaign: url.searchParams.get('utm_campaign') ?? undefined,
+            p_visitor_key: analyticsIdentity?.visitorKey ?? undefined,
+            p_session_key: analyticsIdentity?.sessionKey ?? undefined,
             p_device_type: analyticsIdentity?.deviceType ?? 'unknown',
             p_browser_family: analyticsIdentity?.browserFamily ?? 'other',
           });
@@ -925,7 +925,7 @@ export default function App() {
     const { data, error } = await supabase.rpc('create_customer_whatsapp_order_session23', {
       p_restaurant_id: restaurant.id,
       p_fulfillment_type: fulfillmentType,
-      p_address_id: fulfillmentType === 'delivery' ? selectedAddressId : null,
+      p_address_id: fulfillmentType === 'delivery' ? selectedAddressId ?? undefined : undefined,
       p_items: payload,
       p_restaurant_notes: restaurantNotes,
       p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes || undefined : undefined,
