@@ -1,4 +1,4 @@
--- Restrict direct API execution of SECURITY DEFINER trigger/event-trigger functions.
+-- Restrict direct API execution of SECURITY DEFINER table-trigger functions.
 -- The daily accepted-order function exists in the connected project but is absent
 -- from the repository's historical migration chain, so harden it conditionally.
 do $$
@@ -15,7 +15,7 @@ begin
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
-      and p.prorettype in ('trigger'::regtype, 'event_trigger'::regtype)
+      and p.prorettype = 'trigger'::regtype
       and p.prosecdef
   loop
     execute format(
