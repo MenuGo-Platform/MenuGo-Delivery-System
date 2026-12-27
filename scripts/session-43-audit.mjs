@@ -63,14 +63,14 @@ function extractLiveFunctions(typesSource) {
   if (sectionEnd < 0) return new Map();
   const section = typesSource.slice(sectionStart + 1, sectionEnd);
   const definitions = new Map();
-  const entries = [...section.matchAll(/^\\s{6}([a-zA-Z_][\\w]*):/gm)];
+  const entries = [...section.matchAll(/^\s{6}([a-zA-Z_][\w]*):/gm)];
 
   for (let index = 0; index < entries.length; index += 1) {
     const name = entries[index][1];
     const blockStart = entries[index].index + entries[index][0].length;
     const blockEnd = entries[index + 1]?.index ?? section.length;
     const block = section.slice(blockStart, blockEnd);
-    const argsMatches = [...block.matchAll(/\\bArgs:\\s*/g)];
+    const argsMatches = [...block.matchAll(/\bArgs:\s*/g)];
     const overloads = [];
 
     for (let argsIndex = 0; argsIndex < argsMatches.length; argsIndex += 1) {
