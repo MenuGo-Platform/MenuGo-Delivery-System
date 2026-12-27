@@ -975,7 +975,7 @@ export default function HomeScreen() {
   async function confirmDirectPurchase(orderId: string) {
     if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.rpc('driver_confirm_direct_purchase', { p_order_id: orderId, p_notes: null });
+    const { error } = await supabase.rpc('driver_confirm_direct_purchase', { p_order_id: orderId, p_notes: undefined });
     setBusy(false);
     if (error) setMessage(error.message);
     else setMessage('تم تسجيل إتمام الشراء.');
@@ -1051,15 +1051,17 @@ export default function HomeScreen() {
       let proofPath: string | null = null;
       try {
         const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        if (position.coords.accuracy === null) throw new Error('تعذر تحديد دقة GPS اللازمة لتأكيد التسليم.');
         proofPath = await uploadDeliveryProof(assignmentId);
         const { data, error } = await supabase.rpc('driver_confirm_delivery', {
           p_assignment_id: assignmentId, p_code: deliveryOtp,
           p_latitude: position.coords.latitude, p_longitude: position.coords.longitude,
           p_accuracy_meters: position.coords.accuracy,
-          p_proof_storage_path: proofPath,
+          p_proof_storage_path: proofPath ?? undefined,
         });
         if (error) throw error;
-        if (data && data.ok === false) throw new Error(data.message || 'تعذر تأكيد التسليم.');
+        const result = asRpcObject(data);
+        if (result?.ok === false) throw new Error(String(result.message || 'تعذر تأكيد التسليم.'));
       } catch (error) {
         if (proofPath && supabase) {
           await supabase.storage.from('delivery-proofs').remove([proofPath]).catch(() => undefined);
@@ -1069,7 +1071,7 @@ export default function HomeScreen() {
         return;
       }
       const { error: milestoneError } = await supabase.rpc('driver_record_delivery_milestone', {
-        p_assignment_id: assignmentId, p_milestone: 'delivered', p_failure_reason: null,
+        p_assignment_id: assignmentId, p_milestone: 'delivered', p_failure_reason: undefined,
       });
       setBusy(false);
       setDeliveryOtp('');
@@ -1092,7 +1094,7 @@ export default function HomeScreen() {
       : nextStatus === 'delivered' ? 'delivered' : null;
     if (milestone) {
       const { error: milestoneError } = await supabase.rpc('driver_record_delivery_milestone', {
-        p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: null,
+        p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: undefined,
       });
       if (milestoneError) setMessage(`تم تحديث حالة الطلب، لكن تعذر حفظ سجل المرحلة: ${milestoneError.message}`);
       else setMessage(`تم تحديث حالة التوصيل: ${statusLabel[nextStatus] ?? nextStatus}`);
