@@ -49,7 +49,7 @@ export default function SupportDesk() {
   const load = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
-    const filter = statusFilter === 'all' ? null : statusFilter;
+    const filter = statusFilter === 'all' ? undefined : statusFilter;
     const [queue, agentRows, ratingRows] = await Promise.all([
       supabase.rpc('support_get_ticket_queue', { p_status: filter, p_limit: 200 }),
       supabase.rpc('support_get_agents'),
@@ -100,10 +100,10 @@ export default function SupportDesk() {
     setBusy(true); setError(''); setNotice('');
     const { error: rpcError } = await supabase.rpc('support_update_ticket', {
       p_ticket_id: selected.id, p_action: action,
-      p_message: typeof extras.message === 'string' ? extras.message : null,
-      p_status: typeof extras.status === 'string' ? extras.status : null,
-      p_assigned_to: typeof extras.assignedTo === 'string' ? extras.assignedTo || null : null,
-      p_priority: typeof extras.priority === 'string' ? extras.priority : null,
+      p_message: typeof extras.message === 'string' ? extras.message : undefined,
+      p_status: typeof extras.status === 'string' ? extras.status : undefined,
+      p_assigned_to: typeof extras.assignedTo === 'string' ? extras.assignedTo || undefined : undefined,
+      p_priority: typeof extras.priority === 'string' ? extras.priority : undefined,
     });
     setBusy(false);
     if (rpcError) { setError(`تعذر حفظ الإجراء: ${rpcError.message}`); return; }
