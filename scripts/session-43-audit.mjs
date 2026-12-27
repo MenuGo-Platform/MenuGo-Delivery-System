@@ -63,36 +63,48 @@ function extractLiveFunctions(typesSource) {
   if (sectionEnd < 0) return new Map();
   const section = typesSource.slice(sectionStart + 1, sectionEnd);
   const definitions = new Map();
-  const pattern = /^\s{6}([a-zA-Z_][\w]*):\s*\{\s*Args:\s*/gm;
-  let match;
-  while ((match = pattern.exec(section))) {
-    const name = match[1];
-    let cursor = pattern.lastIndex;
-    const returnsIndex = section.indexOf('Returns:', cursor);
-    const argsSource = section.slice(cursor, returnsIndex < 0 ? section.length : returnsIndex);
-    if (argsSource.includes('Record<PropertyKey, never>')) {
-      definitions.set(name, [{ names: [], required: [], file: 'generated live database types' }]);
-      continue;
-    }
+  const entries = [...section.matchAll(/^\\s{6}([a-zA-Z_][\\w]*):/gm)];
+
+  for (let index = 0; index < entries.length; index += 1) {
+    const name = entries[index][1];
+    const blockStart = entries[index].index + entries[index][0].length;
+    const blockEnd = entries[index + 1]?.index ?? section.length;
+    const block = section.slice(blockStart, blockEnd);
+    const argsMatches = [...block.matchAll(/\\bArgs:\\s*/g)];
     const overloads = [];
-    let objectCursor = 0;
-    while (objectCursor < argsSource.length) {
-      const objectStart = argsSource.indexOf('{', objectCursor);
-      if (objectStart < 0) break;
-      const objectEnd = findBalanced(argsSource, objectStart, '{', '}');
-      if (objectEnd < 0) break;
-      const args = argsSource.slice(objectStart + 1, objectEnd);
-      const names = [];
-      const required = [];
-      for (const part of splitTopLevel(args)) {
-        const arg = part.match(/^\s*([a-zA-Z_][\w]*)(\?)?\s*:/);
-        if (!arg) continue;
-        names.push(arg[1]);
-        if (!arg[2]) required.push(arg[1]);
+
+    for (let argsIndex = 0; argsIndex < argsMatches.length; argsIndex += 1) {
+      const cursor = argsMatches[argsIndex].index + argsMatches[argsIndex][0].length;
+      const nextArgsIndex = argsMatches[argsIndex + 1]?.index ?? block.length;
+      const returnsIndex = block.indexOf('Returns:', cursor);
+      const end = returnsIndex >= 0 && returnsIndex < nextArgsIndex ? returnsIndex : nextArgsIndex;
+      const argsSource = block.slice(cursor, end);
+
+      if (argsSource.includes('Record<PropertyKey, never>')) {
+        overloads.push({ names: [], required: [], file: 'generated live database types' });
+        continue;
       }
-      overloads.push({ names, required, file: 'generated live database types' });
-      objectCursor = objectEnd + 1;
+
+      let objectCursor = 0;
+      while (objectCursor < argsSource.length) {
+        const objectStart = argsSource.indexOf('{', objectCursor);
+        if (objectStart < 0) break;
+        const objectEnd = findBalanced(argsSource, objectStart, '{', '}');
+        if (objectEnd < 0) break;
+        const args = argsSource.slice(objectStart + 1, objectEnd);
+        const names = [];
+        const required = [];
+        for (const part of splitTopLevel(args)) {
+          const arg = part.match(/^\\s*([a-zA-Z_][\\w]*)(\\?)?\\s*:/);
+          if (!arg) continue;
+          names.push(arg[1]);
+          if (!arg[2]) required.push(arg[1]);
+        }
+        overloads.push({ names, required, file: 'generated live database types' });
+        objectCursor = objectEnd + 1;
+      }
     }
+
     if (overloads.length) definitions.set(name, overloads);
   }
   return definitions;
