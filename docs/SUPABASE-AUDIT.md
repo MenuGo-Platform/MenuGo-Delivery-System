@@ -58,8 +58,8 @@ All four deployed function names are now represented in the repository and in `s
 
 | Function | JWT gateway | Source status |
 |---|---:|---|
-| `driver-whatsapp-otp` | off | Tracked; local source fixes broken provider-log redaction and returns generic server errors. |
-| `send-sms` | off | Tracked; local source includes the deployed TextBee device ID and timeout, and no longer logs provider response bodies. |
+| `driver-whatsapp-otp` | off | Tracked; local source fixes broken provider-log redaction and returns generic server errors. The deployed version remains unchanged until a controlled redeploy. |
+| `send-sms` | off | Tracked; local source includes the deployed TextBee device ID and timeout, and no longer logs provider response bodies. The deployed version still logs provider response bodies until redeployed. |
 | `super-worker` | on | Tracked with owner identifiers moved to environment variables; the deployed version still contains hardcoded owner identifiers until safely redeployed. |
 | `smooth-processor` | on | Tracked as the deployed sample function. |
 
@@ -83,7 +83,7 @@ No critical advisor findings were returned. The following warnings need targeted
 - The trigger function `record_driver_daily_accepted_order()` uses `search_path=public` and is executable by anon. It should use an empty search path and have direct EXECUTE grants revoked; existing triggers can continue to invoke it.
 - `is_non_customer_service_profile` and several auth-only RPCs are anon-executable even though their intended callers are authenticated.
 - Supabase Auth leaked-password protection is disabled; enable it in the Auth security settings.
-- 43 RLS policies have auth-function init-plan opportunities; 97 tables/policy combinations have multiple permissive policies.
+- 43 RLS policies have auth-function init-plan opportunities; 97 multiple-permissive-policy findings.
 - Three duplicate-index groups were found. Remove duplicates only after confirming the chosen index and workload.
 - 70 foreign keys lack a matching leading index; most affected tables are currently small.
 - 69 indexes are reported unused. Do not drop them without workload history.
