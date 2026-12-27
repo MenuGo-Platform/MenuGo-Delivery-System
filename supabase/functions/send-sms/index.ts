@@ -78,14 +78,8 @@ Deno.serve(async (req: Request) => {
       },
     )
 
-    const responseText = await smsResponse.text()
-
     if (!smsResponse.ok) {
-      console.error(
-        'TextBee rejected SMS:',
-        smsResponse.status,
-        responseText,
-      )
+      console.error('TextBee rejected SMS:', smsResponse.status)
 
       return new Response(
         JSON.stringify({
@@ -110,10 +104,7 @@ Deno.serve(async (req: Request) => {
     return new Response(
       JSON.stringify({
         error: {
-          message:
-            error instanceof Error
-              ? error.message
-              : 'Unable to send SMS',
+          message: 'Unable to send SMS',
         },
       }),
       {
