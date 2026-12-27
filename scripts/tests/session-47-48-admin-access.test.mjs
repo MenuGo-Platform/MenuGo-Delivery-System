@@ -39,7 +39,7 @@ test('CI installs only from a committed frozen lockfile before verification', ()
 });
 
 test('lockfile workflow creates and validates a real lockfile without fabricating it in source', () => {
-  const workflow = read('.github/workflows/generate-pnpm-lock.yml');
+  const workflow = read('.github/workflows/verify-project.yml');
   assert.match(workflow, /pnpm lockfile:generate/);
   assert.match(workflow, /git add pnpm-lock\.yaml/);
   assert.match(workflow, /git push/);
