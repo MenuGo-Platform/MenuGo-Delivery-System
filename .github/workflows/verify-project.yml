@@ -4,9 +4,7 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - fix/github-preflight-2026-12
+  workflow_dispatch:
 
 permissions:
   contents: read
