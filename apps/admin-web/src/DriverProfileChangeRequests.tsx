@@ -6,10 +6,9 @@ type RequestRow = {
   user_id: string;
   driver_id: string | null;
   requested_changes: Record<string, string | null>;
-  previous_values?: Record<string, string | null>;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
-  profile?: { full_name: string; phone: string | null } | null;
+  profile?: { full_name: string | null; phone: string | null } | null;
 };
 
 const labels: Record<string, string> = {
@@ -31,7 +30,7 @@ export default function DriverProfileChangeRequests() {
     if (!supabase) { setMessage('إعدادات Supabase غير مكتملة.'); setLoading(false); return; }
     setLoading(true);
     const { data, error } = await supabase.from('driver_profile_change_requests')
-      .select('id,user_id,driver_id,requested_changes,previous_values,status,created_at')
+      .select('id,user_id,driver_id,requested_changes,status,created_at')
       .eq('status', 'pending').order('created_at', { ascending: true });
     setLoading(false);
     if (error) { setMessage(`تعذر تحميل طلبات تعديل الملفات: ${error.message}`); return; }
@@ -51,7 +50,7 @@ export default function DriverProfileChangeRequests() {
     setSaving(id); setMessage('');
     const { error } = await supabase.rpc('admin_review_driver_profile_change_request', {
       p_request_id: id, p_decision: decision,
-      p_rejection_reason: decision === 'rejected' ? 'لم تتم الموافقة على التعديل من الإدارة.' : null,
+      p_rejection_reason: decision === 'rejected' ? 'لم تتم الموافقة على التعديل من الإدارة.' : undefined,
     });
     setSaving(null);
     if (error) { setMessage(`تعذر مراجعة الطلب: ${error.message}`); return; }
@@ -71,13 +70,12 @@ export default function DriverProfileChangeRequests() {
           <strong>{row.profile?.full_name || 'سائق'}</strong><p>{row.profile?.phone || 'رقم الهاتف غير متاح'}</p>
           <p className="muted">{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</p>
           <dl>{Object.entries(row.requested_changes).map(([key, value]) => {
-            const previous = row.previous_values?.[key] ?? null;
             const display = (raw: string | null | undefined) => key === 'vehicle_type'
               ? vehicleLabels[String(raw)] ?? raw ?? '—'
               : raw || '—';
             return <div key={key}>
               <dt>{labels[key] ?? key}</dt>
-              <dd><span className="muted">السابق: {display(previous)}</span><br/><strong>الجديد: {display(value)}</strong></dd>
+              <dd><span className="muted">القيمة السابقة غير محفوظة في سجل الطلب.</span><br/><strong>الجديد: {display(value)}</strong></dd>
             </div>;
           })}</dl>
         </div>

@@ -49,7 +49,7 @@ export default function SupportDesk() {
   const load = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
-    const filter = statusFilter === 'all' ? null : statusFilter;
+    const filter = statusFilter === 'all' ? undefined : statusFilter;
     const [queue, agentRows, ratingRows] = await Promise.all([
       supabase.rpc('support_get_ticket_queue', { p_status: filter, p_limit: 200 }),
       supabase.rpc('support_get_agents'),
@@ -95,22 +95,35 @@ export default function SupportDesk() {
     setPriority(selected?.priority ?? 'normal');
   }, [selectedId]);
 
-  async function updateTicket(action: string, extras: Record<string, unknown> = {}) {
+  async function updateTicket(action: 'status' | 'assign' | 'priority' | 'reply' | 'internal_note' | 'manager_intervention', extras: Record<string, unknown> = {}) {
     if (!supabase || !selected) return;
     setBusy(true); setError(''); setNotice('');
-    const { error: rpcError } = await supabase.rpc('support_update_ticket', {
-      p_ticket_id: selected.id, p_action: action,
-      p_message: typeof extras.message === 'string' ? extras.message : null,
-      p_status: typeof extras.status === 'string' ? extras.status : null,
-      p_assigned_to: typeof extras.assignedTo === 'string' ? extras.assignedTo || null : null,
-      p_priority: typeof extras.priority === 'string' ? extras.priority : null,
-    });
-    setBusy(false);
-    if (rpcError) { setError(`تعذر حفظ الإجراء: ${rpcError.message}`); return; }
-    setNotice('تم حفظ الإجراء وإضافته إلى سجل معالجة الشكوى.');
-    if (action === 'reply') setReply('');
-    if (action === 'internal_note') setInternalNote('');
-    await load();
+    try {
+      const isResolution = extras.status === 'resolved' && typeof extras.resolutionSummary === 'string';
+      const { error: rpcError } = await supabase.rpc('support_update_ticket', {
+        p_ticket_id: selected.id,
+        p_action: action,
+        p_message: typeof extras.message === 'string'
+          ? extras.message
+          : isResolution ? extras.resolutionSummary as string : undefined,
+        p_status: typeof extras.status === 'string' ? extras.status : undefined,
+        p_assigned_to: typeof extras.assignedTo === 'string' ? extras.assignedTo || undefined : undefined,
+        p_priority: typeof extras.priority === 'string' ? extras.priority : undefined,
+      });
+      if (rpcError) {
+        setError('تعذر حفظ الإجراء. تحقق من البيانات وحاول مرة أخرى.');
+        return;
+      }
+      setNotice('تم حفظ الإجراء وإضافته إلى سجل معالجة الشكوى.');
+      if (action === 'reply') setReply('');
+      if (action === 'internal_note' || action === 'manager_intervention') setInternalNote('');
+      if (isResolution) setResolution('');
+      await load();
+    } catch {
+      setError('تعذر الاتصال بالخادم لحفظ الإجراء.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <section className="panel support-desk-panel">
@@ -152,14 +165,14 @@ export default function SupportDesk() {
           </div>
           <article className="support-original-complaint"><small>{categoryLabels[selected.category] ?? selected.category} · {new Date(selected.created_at).toLocaleString('ar-SY-u-nu-latn')}</small><p>{selected.description}</p></article>
           <div className="support-controls">
-            <label>تعيين لموظف<select value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">غير معيّن</option>{agents.map(agent => <option value={agent.id} key={agent.id}>{agent.full_name} · {agent.roles.join('، ')}</option>)}</select></label>
+            <label>تعيين لموظف<select value={assignee} onChange={event => setAssignee(event.target.value)}><option value="" disabled={Boolean(selected.assigned_to)}>غير معيّن</option>{agents.map(agent => <option value={agent.id} key={agent.id}>{agent.full_name} · {agent.roles.join('، ')}</option>)}</select></label>
             <button className="secondary" disabled={busy} onClick={() => void updateTicket('assign', { assignedTo: assignee })}>حفظ التعيين</button>
             <label>الأولوية<select value={priority} onChange={event => setPriority(event.target.value)}>{Object.entries(priorityLabels).map(([key,label]) => <option value={key} key={key}>{label}</option>)}</select></label>
             <button className="secondary" disabled={busy} onClick={() => void updateTicket('priority', { priority })}>حفظ الأولوية</button>
           </div>
           <div className="support-action-row">
             {selected.status !== 'in_progress' && selected.status !== 'closed' && <button disabled={busy} onClick={() => void updateTicket('status', { status: 'in_progress' })}>بدء المعالجة</button>}
-            {selected.status !== 'resolved' && selected.status !== 'closed' && <><input aria-label="ملخص الحل" value={resolution} onChange={event => setResolution(event.target.value)} placeholder="ملخص الحل"/><button disabled={busy || resolution.trim().length < 3} onClick={() => void updateTicket('status', { status: 'resolved', message: resolution.trim() })}>تسجيل الحل</button></>}
+            {selected.status !== 'resolved' && selected.status !== 'closed' && <><input aria-label="ملخص الحل" value={resolution} onChange={event => setResolution(event.target.value)} placeholder="ملخص الحل"/><button disabled={busy || resolution.trim().length < 3} onClick={() => void updateTicket('status', { status: 'resolved', resolutionSummary: resolution.trim() })}>تسجيل الحل</button></>}
             {managerAccess && selected.status !== 'closed' && <button className="danger-button" disabled={busy} onClick={() => void updateTicket('status', { status: 'closed' })}>إغلاق نهائي</button>}
           </div>
           <div className="support-thread"><h4>سجل المعالجة والردود</h4>

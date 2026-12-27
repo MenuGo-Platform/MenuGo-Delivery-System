@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { supabase } from './lib/supabase';
+import { nullableRpcArg, supabase } from './lib/supabase';
 
 type Audience = 'all_customers' | 'customers_with_orders' | 'customers_without_orders';
 type CampaignStatus = 'draft' | 'scheduled' | 'queued' | 'sending' | 'sent' | 'paused' | 'cancelled' | 'failed';
@@ -83,16 +83,16 @@ export default function AdvertisingCampaigns() {
     setSaving(true); setMessage('');
     const scheduleIso = action === 'schedule' ? new Date(scheduledAt).toISOString() : action === 'draft' && scheduledAt ? new Date(scheduledAt).toISOString() : null;
     const { data: savedId, error: saveError } = await supabase.rpc('admin_save_advertising_campaign', {
-      p_campaign_id: campaignId,
+      p_campaign_id: nullableRpcArg<string>(campaignId),
       p_title: title.trim(),
       p_body: body.trim(),
-      p_image_url: imageUrl.trim() || null,
-      p_action_url: actionUrl.trim() || null,
-      p_action_label: actionLabel.trim() || null,
+      p_image_url: nullableRpcArg<string>(imageUrl.trim() || null),
+      p_action_url: nullableRpcArg<string>(actionUrl.trim() || null),
+      p_action_label: nullableRpcArg<string>(actionLabel.trim() || null),
       p_audience: audience,
       p_send_push: sendPush,
       p_show_on_website: showOnWebsite && audience === 'all_customers',
-      p_scheduled_at: scheduleIso,
+      p_scheduled_at: nullableRpcArg<string>(scheduleIso),
     });
     if (saveError || typeof savedId !== 'string') {
       setSaving(false); setMessage(`تعذر حفظ الحملة: ${saveError?.message ?? 'لم يُرجع النظام معرّف الحملة'}`); return;

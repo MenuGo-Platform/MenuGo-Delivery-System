@@ -7,14 +7,16 @@ import { supabase } from '../lib/supabase';
 
 export default function RootLayout() {
   useEffect(() => {
-    if (!supabase) return;
+    const client = supabase;
+    if (!client) return;
     const syncRefresh = (state: AppStateStatus) => {
-      if (state === 'active') void supabase.auth.startAutoRefresh();
-      else supabase.auth.stopAutoRefresh();
+      if (state === 'active') void client.auth.startAutoRefresh();
+      else void client.auth.stopAutoRefresh();
     };
-    syncRefresh(AppState.currentState);
+    if (AppState.currentState === 'active') void client.auth.startAutoRefresh();
+    else void client.auth.stopAutoRefresh();
     const subscription = AppState.addEventListener('change', syncRefresh);
-    return () => { subscription.remove(); supabase.auth.stopAutoRefresh(); };
+    return () => { subscription.remove(); void client.auth.stopAutoRefresh(); };
   }, []);
   return <Stack screenOptions={{ headerShown: false }} />;
 }

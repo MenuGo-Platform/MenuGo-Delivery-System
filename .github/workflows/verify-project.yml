@@ -1,0 +1,82 @@
+name: MenuGo full verification
+# Validate application builds, contracts, and a clean PostgreSQL 17 migration replay.
+
+on:
+  push:
+    branches:
+      - fix/github-preflight-2026-12
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: menugo-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Install, build, typecheck and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - name: Generate and validate lockfile
+        run: pnpm lockfile:generate
+
+      - name: Commit generated lockfile
+        shell: bash
+        run: |
+          if git diff --quiet -- pnpm-lock.yaml; then
+            echo "pnpm-lock.yaml is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git commit -m "chore: regenerate pnpm lockfile"
+          git push
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Supabase CLI configuration
+        run: pnpm supabase:version && pnpm supabase:config:validate
+
+      - name: Run full project verification
+        run: pnpm verify
+
+      - name: Run shared package tests
+        run: pnpm test:shared
+
+      - name: Run remaining driver statistics audit
+        run: pnpm audit:session-5-driver-statistics
+
+      - name: Run full Supabase contract audits
+        run: pnpm audit:supabase-migrations
+
+      - name: Start isolated local Supabase stack
+        run: pnpm supabase:start
+
+      - name: Apply all local migrations on PostgreSQL 17
+        run: pnpm supabase:db:reset
+
+      - name: Lint the local Supabase schema
+        run: pnpm supabase:db:lint
+
+      - name: Stop isolated local Supabase stack
+        if: always()
+        continue-on-error: true
+        run: pnpm supabase:stop

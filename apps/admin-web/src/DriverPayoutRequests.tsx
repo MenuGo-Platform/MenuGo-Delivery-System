@@ -24,7 +24,7 @@ export default function DriverPayoutRequests() {
   const load = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
-    const { data, error } = await supabase.rpc('admin_list_driver_payout_requests', { p_status: filter === 'all' ? null : filter });
+    const { data, error } = await supabase.rpc('admin_list_driver_payout_requests', { p_status: filter === 'all' ? undefined : filter });
     if (error) setMessage(error.message);
     else { setRows((data ?? []) as PayoutRequest[]); setMessage(''); }
     setLoading(false);
@@ -41,7 +41,7 @@ export default function DriverPayoutRequests() {
     if (!approved) return;
     setBusyId(row.request_id); setMessage('');
     const { error } = await supabase.rpc('admin_review_driver_payout_request', {
-      p_request_id: row.request_id, p_decision: decision, p_review_note: note || null,
+      p_request_id: row.request_id, p_decision: decision, p_review_note: note || undefined,
     });
     if (error) setMessage(error.message);
     else setMessage(decision === 'pay' ? 'تم تسجيل الدفع وإقفال طلب السحب.' : decision === 'approve' ? 'تمت الموافقة على طلب السحب.' : 'تم رفض طلب السحب.');

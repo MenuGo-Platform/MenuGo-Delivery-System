@@ -1,0 +1,1 @@
+alter table public.driver_whatsapp_otp_sessions add column if not exists request_ip text; create index if not exists driver_whatsapp_otp_sessions_ip_idx on public.driver_whatsapp_otp_sessions(request_ip, created_at desc) where request_ip is not null;

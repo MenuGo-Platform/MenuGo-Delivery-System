@@ -52,13 +52,13 @@ if (!TaskManager.isTaskDefined(LIVE_LOCATION_TASK)) {
         p_assignment_id: assignment.id,
         p_latitude: latest.coords.latitude,
         p_longitude: latest.coords.longitude,
-        p_accuracy_meters: latest.coords.accuracy,
+        p_accuracy_meters: latest.coords.accuracy ?? undefined,
         p_heading_degrees: latest.coords.heading !== null && latest.coords.heading >= 0
           ? latest.coords.heading
-          : null,
+          : undefined,
         p_speed_mps: latest.coords.speed !== null && latest.coords.speed >= 0
           ? latest.coords.speed
-          : null,
+          : undefined,
         p_recorded_at: new Date(latest.timestamp).toISOString(),
       });
     } catch {

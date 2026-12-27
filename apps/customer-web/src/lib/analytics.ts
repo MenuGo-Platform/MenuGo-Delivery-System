@@ -95,13 +95,13 @@ export async function trackCustomerAnalytics(eventType: AnalyticsEvent, restaura
     p_visitor_key: identity.visitorKey,
     p_session_key: identity.sessionKey,
     p_path: window.location.pathname || '/',
-    p_referrer_host: referrerHost(),
-    p_utm_source: campaignValue('utm_source'),
-    p_utm_medium: campaignValue('utm_medium'),
-    p_utm_campaign: campaignValue('utm_campaign'),
+    p_referrer_host: referrerHost() ?? undefined,
+    p_utm_source: campaignValue('utm_source') ?? undefined,
+    p_utm_medium: campaignValue('utm_medium') ?? undefined,
+    p_utm_campaign: campaignValue('utm_campaign') ?? undefined,
     p_device_type: classifyDevice(),
     p_browser_family: classifyBrowser(),
-    p_restaurant_id: restaurantId ?? null,
+    p_restaurant_id: restaurantId ?? undefined,
     p_analytics_consent: true,
   });
   if (error) console.debug('Website analytics event was not stored.', error.message);

@@ -9,12 +9,20 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
 test('driver app is aligned to stable Expo SDK 58 and React Native 0.88', () => {
   const pkg = JSON.parse(read('apps/driver-app/package.json'));
-  assert.equal(pkg.dependencies.expo, '~58.0.0');
+  assert.equal(pkg.dependencies.expo, '~58.1.5');
   assert.equal(pkg.dependencies.react, '19.3.0');
-  assert.equal(pkg.dependencies['react-native'], '0.88.1');
-  assert.equal(pkg.dependencies['expo-task-manager'], '~58.0.15');
+  assert.equal(pkg.dependencies['react-native'], '0.88.2');
+  assert.equal(pkg.dependencies['expo-task-manager'], '~58.0.17');
   assert.equal(pkg.dependencies['expo-location'], '~58.0.24');
-  assert.equal(pkg.dependencies['expo-notifications'], '~58.1.11');
+  assert.equal(pkg.dependencies['expo-notifications'], '~58.1.12');
+  assert.equal(pkg.dependencies['expo-router'], '~58.1.2');
+  assert.equal(pkg.dependencies['expo-dev-client'], '~58.0.23');
+  assert.equal(pkg.dependencies['expo-linking'], '~58.0.18');
+  assert.equal(pkg.dependencies['react-native-screens'], '~4.31.0');
+  assert.equal(pkg.dependencies['react-native-maps'], '1.29.11');
+  assert.equal(pkg.dependencies['react-dom'], '19.3.0');
+  assert.equal(pkg.dependencies['react-native-web'], '^0.21.4');
+  assert.equal(pkg.devDependencies.typescript, '~6.0.3');
 });
 
 test('Expo Router required native dependencies and development client are declared', () => {

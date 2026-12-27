@@ -31,18 +31,18 @@ test('admin login does not expose a hard-coded administrator email or developmen
 });
 
 test('CI installs only from a committed frozen lockfile before verification', () => {
-  const workflow = read('.github/workflows/ci.yml');
+  const workflow = read('.github/workflows/verify-project.yml');
   assert.match(workflow, /pnpm install --frozen-lockfile/);
   assert.match(workflow, /pnpm verify/);
   assert.match(workflow, /version: 9\.15\.0/);
-  assert.match(workflow, /node-version: 22\.16\.0/);
+  assert.match(workflow, /node-version: [\"']?22\.13\.0/);
 });
 
 test('lockfile workflow creates and validates a real lockfile without fabricating it in source', () => {
-  const workflow = read('.github/workflows/generate-lockfile.yml');
-  assert.match(workflow, /pnpm install --lockfile-only --no-frozen-lockfile/);
-  assert.match(workflow, /pnpm install --lockfile-only --frozen-lockfile/);
-  assert.match(workflow, /name: menugo-pnpm-lockfile/);
+  const workflow = read('.github/workflows/verify-project.yml');
+  assert.match(workflow, /pnpm lockfile:generate/);
+  assert.match(workflow, /git add pnpm-lock\.yaml/);
+  assert.match(workflow, /git push/);
   assert.equal(existsSync(path.join(root, 'pnpm-lock.yaml')), true);
 });
 

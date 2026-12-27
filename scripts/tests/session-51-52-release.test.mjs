@@ -26,19 +26,20 @@ test('admin and restaurant branding uses Vite BASE_URL for subpath deployments',
   assert.ok(await access(path.join(root, 'apps/restaurant-web/public/brand/menugo-mark.png')).then(() => true).catch(() => false));
 });
 
-test('Pages deployment builds all three portals and deploys only after all builds pass', async () => {
+test('Pages deployment runs on main updates and supports manual dispatch after successful builds', async () => {
   const workflow = await read('.github/workflows/deploy-customer-pages.yml');
+  assert.ok(workflow.includes('workflow_dispatch:'));
+  assert.match(workflow, /push:\s*branches:\s*- main/, 'production deployment must run after main updates');
   for (const app of ['customer-web', 'admin-web', 'restaurant-web']) {
     assert.ok(workflow.includes(`pnpm --filter @delivery/${app} build`), `missing ${app} build`);
-    assert.ok(workflow.includes(`apps/${app}/**`), `missing ${app} workflow path trigger`);
   }
   assert.ok(workflow.includes('pnpm install --frozen-lockfile'));
   assert.ok(workflow.includes('needs: build'));
-  assert.ok(workflow.includes('cp -a apps/admin-web/dist/. apps/customer-web/dist/admin-login/'));
-  assert.ok(workflow.includes('cp -a apps/restaurant-web/dist/. apps/customer-web/dist/restaurant/'));
+  assert.ok(workflow.includes('cp -R apps/admin-web/dist/. apps/customer-web/dist/admin-login/'));
+  assert.ok(workflow.includes('cp -R apps/restaurant-web/dist/. apps/customer-web/dist/restaurant/'));
   assert.ok(workflow.includes('touch apps/customer-web/dist/.nojekyll'));
   assert.ok(workflow.includes('actions/deploy-pages@v4'));
-});
+});;
 
 test('customer public output includes the Jekyll bypass marker', async () => {
   await access(path.join(root, 'apps/customer-web/public/.nojekyll'));

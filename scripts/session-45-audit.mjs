@@ -19,17 +19,18 @@ const plugins = appConfig.expo.plugins;
 const buildProperties = plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-build-properties');
 
 check('Node engine supports Expo SDK 58 minimum (22.13+)', rootPackage.engines?.node === '>=22.13.0');
-check('Expo SDK 58 dependency is declared', driverPackage.dependencies?.expo === '~58.0.0');
-check('React 19.3 and React Native 0.88.1 match the SDK 58 current template/toolchain', driverPackage.dependencies?.react === '19.3.0' && driverPackage.dependencies?.['react-native'] === '0.88.1');
+check('Expo SDK 58 dependency is declared', driverPackage.dependencies?.expo === '~58.1.5');
+check('React 19.3 and React Native 0.88.2 match the SDK 58 current template/toolchain', driverPackage.dependencies?.react === '19.3.0' && driverPackage.dependencies?.['react-native'] === '0.88.2');
 check('Expo location, notifications, router and task manager use SDK 58-compatible versions',
   driverPackage.dependencies?.['expo-location'] === '~58.0.24'
-  && driverPackage.dependencies?.['expo-notifications'] === '~58.1.11'
-  && driverPackage.dependencies?.['expo-router'] === '~58.0.34'
-  && driverPackage.dependencies?.['expo-task-manager'] === '~58.0.15'
-  && driverPackage.dependencies?.['expo-dev-client'] === '~58.0.22'
-  && driverPackage.dependencies?.['expo-linking'] === '~58.0.14'
-  && driverPackage.dependencies?.['react-native-screens'] === '~4.30.1'
+  && driverPackage.dependencies?.['expo-notifications'] === '~58.1.12'
+  && driverPackage.dependencies?.['expo-router'] === '~58.1.2'
+  && driverPackage.dependencies?.['expo-task-manager'] === '~58.0.17'
+  && driverPackage.dependencies?.['expo-dev-client'] === '~58.0.23'
+  && driverPackage.dependencies?.['expo-linking'] === '~58.0.18'
+  && driverPackage.dependencies?.['react-native-screens'] === '~4.31.0'
   && driverPackage.dependencies?.['react-native-safe-area-context'] === '~5.11.1');
+check('Expo web export dependencies are present', driverPackage.dependencies?.['react-dom'] === '19.3.0' && driverPackage.dependencies?.['react-native-web'] === '^0.21.4');
 check('Driver export script uses the supported Expo all-platform selector', driverPackage.scripts?.build === 'expo export --platform all' && driverPackage.scripts?.export === 'expo export --platform all');
 check('Expo Build Properties is installed and targets Android API 36',
   driverPackage.dependencies?.['expo-build-properties'] === '~58.0.12'

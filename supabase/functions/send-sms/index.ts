@@ -5,6 +5,8 @@ const corsHeaders = {
   'content-type': 'application/json',
 }
 
+const TEXTBEE_DEVICE_ID = '6b1b00f2fe7f17dbc81e1b6f'
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
     return new Response(
@@ -68,21 +70,16 @@ Deno.serve(async (req: Request) => {
           'content-type': 'application/json',
         },
         body: JSON.stringify({
+          deviceId: TEXTBEE_DEVICE_ID,
           recipients: [phone],
           message: `رمز التحقق الخاص بك في MenuGo هو: ${otp}`,
         }),
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(12000),
       },
     )
 
-    const responseText = await smsResponse.text()
-
     if (!smsResponse.ok) {
-      console.error(
-        'TextBee rejected SMS:',
-        smsResponse.status,
-        responseText,
-      )
+      console.error('TextBee rejected SMS:', smsResponse.status)
 
       return new Response(
         JSON.stringify({
@@ -107,10 +104,7 @@ Deno.serve(async (req: Request) => {
     return new Response(
       JSON.stringify({
         error: {
-          message:
-            error instanceof Error
-              ? error.message
-              : 'Unable to send SMS',
+          message: 'Unable to send SMS',
         },
       }),
       {

@@ -126,7 +126,7 @@ export default function CustomerManagement() {
     setLoading(true); setMessage('');
     const nextOffset = reset ? 0 : offset;
     const { data, error } = await supabase.rpc('admin_list_customers', {
-      p_search: search.trim() || null, p_limit: 100, p_offset: nextOffset,
+      p_search: search.trim() || undefined, p_limit: 100, p_offset: nextOffset,
     });
     setLoading(false);
     if (error) { setMessage(`تعذر تحميل العملاء: ${error.message}`); return; }

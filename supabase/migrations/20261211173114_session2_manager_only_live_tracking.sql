@@ -1,14 +1,9 @@
--- Session 2: restrict the all-drivers live map to management roles only.
--- Customers continue to use get_customer_live_driver_location for their own order.
--- Drivers continue to read only their own active assignment locations.
-
 drop policy if exists driver_live_locations_staff_read on public.driver_live_locations;
 create policy driver_live_locations_management_read on public.driver_live_locations
 for select to authenticated using (
   (public.has_role('owner') or public.has_role('admin'))
   and exists (
-    select 1
-    from public.orders o
+    select 1 from public.orders o
     join public.delivery_assignments a on a.order_id = o.id and a.id = assignment_id and a.status = 'accepted'
     where o.id = order_id and o.status in ('assigned','picked_up','on_the_way')
   )
@@ -40,6 +35,4 @@ end;
 $$;
 revoke all on function public.get_staff_live_driver_locations() from public, anon;
 grant execute on function public.get_staff_live_driver_locations() to authenticated;
-
-comment on function public.get_staff_live_driver_locations() is
-  'Management-only live map of drivers with active accepted delivery assignments. Customers use their own order-scoped tracking function.';
+comment on function public.get_staff_live_driver_locations() is 'Management-only live map of drivers with active accepted delivery assignments. Customers use their own order-scoped tracking function.';

@@ -17,6 +17,13 @@ const checks = [
   ['admin shows per-driver performance rows', adminUi.includes('statistics.drivers.map') && adminUi.includes('driver.today_accepted_orders') && adminUi.includes('driver.month_accepted_orders')],
   ['admin loading, error, empty and retry states exist', adminUi.includes('جارٍ تحميل') && adminUi.includes('role="alert"') && adminUi.includes('لا توجد بيانات') && adminUi.includes('إعادة المحاولة')],
 ];
+const triggerHardening = read('supabase/migrations/20261227214338_harden_security_definer_triggers.sql');
+const triggerHardeningLower = triggerHardening.toLowerCase();
+const triggerHardeningChecks = [
+  ['daily accepted-order trigger is hardened when present', triggerHardeningLower.includes("to_regprocedure('public.record_driver_daily_accepted_order()')") && triggerHardeningLower.includes('alter function %s set search_path = %l')],
+  ['SECURITY DEFINER trigger functions are revoked from API roles', triggerHardeningLower.includes("p.prorettype = 'trigger'::regtype") && triggerHardeningLower.includes('revoke execute on function %s from public, anon, authenticated, service_role')],
+];
+checks.push(...triggerHardeningChecks);
 let failed=0;
 for (const [name,ok] of checks) { console.log(`${ok?'PASS':'FAIL'} ${name}`); if(!ok) failed++; }
 console.log(`\\n${checks.length-failed}/${checks.length} checks passed`);

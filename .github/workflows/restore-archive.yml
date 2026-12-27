@@ -3,6 +3,8 @@ name: Restore MenuGo Archive
 
 on:
   push:
+    branches:
+      - fix/github-preflight-2026-12
     paths:
       - 'MenuGo-GitHub-Files.zip'
   workflow_dispatch:
@@ -17,6 +19,8 @@ jobs:
     steps:
       - name: Get repository
         uses: actions/checkout@v4
+        with:
+          ref: fix/github-preflight-2026-12
 
       - name: Extract project safely
         run: |
@@ -94,6 +98,6 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "Restore MenuGo project files"
-            git push
+            git push origin HEAD:fix/github-preflight-2026-12
           fi
           

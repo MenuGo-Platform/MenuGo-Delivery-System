@@ -1,5 +1,5 @@
 # Supabase local development configuration.
-# Project ID is intentionally not fixed until the user's Supabase project is selected.
+project_id = "megrugtuidopwbuckpoo"
 [api]
 enabled = true
 port = 54321
@@ -9,7 +9,7 @@ max_rows = 1000
 
 [db]
 port = 54322
-major_version = 15
+major_version = 17
 
 [studio]
 enabled = true
@@ -20,5 +20,14 @@ enabled = true
 site_url = "http://localhost:5173"
 additional_redirect_urls = ["http://localhost:5174", "http://localhost:5175"]
 
-[functions.recover-driver-password]
+[functions.driver-whatsapp-otp]
 verify_jwt = false
+
+[functions.send-sms]
+verify_jwt = false
+
+[functions.smooth-processor]
+verify_jwt = true
+
+[functions.super-worker]
+verify_jwt = true

@@ -13,8 +13,8 @@
 - `supabase`: إعدادات Supabase وملفات migrations واختبارات قاعدة البيانات.
 
 ## متطلبات التطوير
-- Node.js 20 أو أحدث.
-- pnpm 9.
+- Node.js 22.13.0 أو أحدث (وفق `engines` في `package.json`).
+- pnpm 9.15.0 (الإصدار المثبّت في `packageManager`).
 - حساب GitHub.
 - حساب Cloudflare.
 - مشروع Supabase مستقل للاختبار، ثم مشروع إنتاج منفصل لاحقاً.
@@ -203,15 +203,52 @@ The customer, admin and restaurant web portals are built independently and assem
 
 The customer support ticket flow, staff support desk, rating overview, management reports and append-only company expense ledger are consolidated and statically audited. Run `pnpm audit:session-support-reports` as part of `pnpm verify`. Review `docs/SESSION-4-SUPPORT-REPORTS-FINAL-TEST.md` for the exact scope, test evidence and the live Supabase support RPC contract drift found during read-only inspection. Production readiness is not implied until the live RPC is reconciled, staging role tests pass, and all workspace builds and end-to-end tests complete.
 
-## Driver statistics — Session 4
+## Driver statistics — live Supabase alignment
 
-Session 4 adds the database-backed accepted-order statistics ledger and RPC services.
-See `SESSION-4-DRIVER-WORKLOG.md`, `CHANGELOG-DRIVER-SESSION-4.md`, and
-`supabase/tests/SESSION-04-DRIVER-STATISTICS-CHECKS.sql` before applying the migration.
-The migration has not been applied to production. Statistics use UTC dates and retain
-the most recent 90 days.
+The connected Supabase project already contains `driver_daily_order_stats`, the driver/staff statistics RPCs, and a daily cleanup job at `15 3 * * *` UTC. The generated live database types are checked into `packages/shared/src/database.types.ts` and are used by all four app clients. Local migration history is not yet aligned with the live project; do not apply the historical local statistics migration blindly.
 
-## Driver Session 6 — final verification handoff
-Session 6 adds the final source-level verification report and repairs the CI, lockfile-generation, and three-portal Pages workflows. Browser confirmation prompts in driver announcements and payout review now use the shared in-app dialog. Driver statistics source checks pass (database/service 12/12; UI 11/11). See `SESSION-6-FINAL-WORKLOG.md`, `CHANGELOG-SESSION-6-FINAL.md`, and `FINAL-TEST-REPORT-SESSION-6.md`.
+## Driver Session 6 — verification handoff
 
-**Release remains blocked:** this archive omits five SQL migrations referenced by the source/audits, including the driver profile hardening, delivery OTP, and payout migrations. They were not reconstructed from assumptions. Full frozen dependency installation, workspace typecheck/build, Supabase staging/RLS/RPC tests, Expo/APK build, and Android device acceptance tests remain outstanding. No production database changes were made.
+The project now has a pinned pnpm/Supabase CLI toolchain, automatic lockfile generation, live-schema TypeScript types, and source audits that compare RPC calls with the generated database contract. See `docs/SUPABASE-AUDIT.md` for the production findings and remaining blockers.
+
+**Release remains blocked:** the repository has 42 local migration files while the connected project reports 18 applied remote migrations. Only four migration names overlap, and their version timestamps differ. This requires a deliberate migration-history reconciliation; `supabase db push` is not safe yet. The remote Edge Functions also still need controlled redeployment after secrets and owner identity are verified. No production database migrations or Edge Function deployments have been performed.
+
+## التحقق البرمجي قبل التسليم
+
+من جذر المستودع، نفّذ بالترتيب:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm verify
+pnpm test:shared
+pnpm audit:session-5-driver-statistics
+```
+
+يتضمن `pnpm verify` فحص ملف القفل، وفحص المصدر والأنواع، وتوافق اعتماديات Expo، وبناء تطبيقات الويب والسائق والخدمات، والاختبارات والتدقيقات المضمّنة. كما يتحقق CI من إعداد Supabase ويعيد بناء قاعدة محلية مع جميع الترحيلات على PostgreSQL 17 ثم يشغّل فحص SQL. نجاح هذه الفحوص لا يغني عن مطابقة سجل الترحيلات المستضاف، أو اختبار سياسات RLS والأدوار على بيئة مرحلية، أو بناء APK واختبار التطبيق على أجهزة فعلية.
+
+ملاحظة: `pnpm audit:supabase-migrations` يتحقق من توافق استدعاءات RPC في التطبيقات والخدمات مع أنواع قاعدة Supabase الحية؛ لا يقوم بإصلاح سجل الترحيلات ولا يجيز `db push`. راجع `docs/SUPABASE-AUDIT.md` قبل أي تغيير على المشروع المستضاف.
+
+
+## أدوات Supabase المحلية
+
+إصدار Supabase CLI مثبت في المشروع على `3.8.0` لتوحيد أوامر الفريق. للتحقق من الإعداد المحلي:
+
+```bash
+pnpm supabase:version
+pnpm supabase:config:validate
+pnpm supabase:start
+pnpm supabase:db:reset
+pnpm supabase:db:lint
+pnpm supabase:stop
+```
+
+أوامر `start` و`db:reset` و`db:lint` و`stop` تعمل على قاعدة Supabase المحلية فقط؛ لا تضف `--remote` إليها. إعادة الضبط تحذف بيانات قاعدة التطوير المحلية وتعيد تطبيق ملفات الترحيل المحلية.
+
+الأوامر التالية تقرأ من المشروع المستضاف بعد ربط مجلد العمل به عبر `supabase link`، وهي تستخدم `--remote` صراحةً:
+
+```bash
+pnpm supabase:migrations:list
+pnpm supabase:types
+```
+
+مهم: CLI v3 يستهدف البيئة المحلية افتراضياً؛ يجب استخدام `--remote` صراحةً للأوامر التي تقرأ المشروع المستضاف. لا تستخدم `db push` أو `config push` أو `functions deploy` قبل اكتمال مطابقة الترحيلات والإعدادات ومراجعة التغييرات المقترحة.

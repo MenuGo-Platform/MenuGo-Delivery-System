@@ -25,6 +25,8 @@ for (const action of ['reply','internal_note','manager_intervention','status','a
 check('support event history is immutable', /before update or delete on public\.support_ticket_events/i.test(supportSql));
 check('support customer ownership validated', /o\.customer_id=v_uid/i.test(supportSql));
 check('support internal notes hidden from customers', /not is_internal/i.test(supportSql));
+check('support UI sends the action-based RPC contract', /rpc\('support_update_ticket',\s*\{[\s\S]*?p_action:\s*action/.test(supportUi) && !/p_is_internal|p_resolution_summary/.test(supportUi));
+check('support migration grants the action RPC only to authenticated users', /revoke all on function public\.support_update_ticket\(uuid,text,text,text,uuid,text\) from public, anon/i.test(supportSql) && /grant execute on function public\.support_update_ticket\(uuid,text,text,text,uuid,text\) to authenticated/i.test(supportSql));
 check('support UI refreshes queue periodically', /setInterval\(\(\) => \{ void load\(\); \}, 30000\)/.test(supportUi));
 check('customer can create support tickets', customerUi.includes("rpc('customer_create_support_ticket'"));
 check('customer can reply to support tickets', customerUi.includes("rpc('customer_reply_support_ticket'"));

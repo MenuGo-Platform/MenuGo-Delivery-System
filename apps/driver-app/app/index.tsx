@@ -26,6 +26,7 @@ import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
 import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 import DriverStatistics from '../components/DriverStatistics';
+import DriverWallet from '../components/DriverWallet';
 
 type DriverRecord = {
   id: string;
@@ -58,6 +59,13 @@ type OrderSummary = {
 type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
 type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
 type DriverNotificationChannel = 'push';
+
+function asRpcObject(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
 type AssignmentCard = {
   id: string;
   status: 'offered' | 'accepted';
@@ -65,7 +73,7 @@ type AssignmentCard = {
   response_deadline: string | null;
   order: OrderSummary;
   restaurant: { name: string; address_line: string; city: string; phone?: string | null } | null;
-  phoneDetails?: { contact_mode: 'customer_called' | 'driver_calls'; request_description: string; expected_restaurant_amount_syp: number; quoted_restaurant_amount_syp: number | null; approval_status: string; workflow_status: string; restaurant_availability: string } | null;
+  phoneDetails?: { contact_mode: string; request_description: string; expected_restaurant_amount_syp: number; quoted_restaurant_amount_syp: number | null; approval_status: string; workflow_status: string; restaurant_availability: string } | null;
   directDetails?: { item_description: string; purchase_required: boolean; purchase_amount_syp: number | null; purchase_status: string } | null;
   items: Array<{ product_name_snapshot: string; quantity: number }>;
 };
@@ -264,7 +272,7 @@ export default function HomeScreen() {
 
 
   useEffect(() => {
-    const applyRegistrationIntent = (url: string | null) => {
+    const applyRegistrationIntent = (url: string | null | undefined) => {
       if (!url) return;
       try {
         const parsed = new URL(url);
@@ -315,7 +323,7 @@ export default function HomeScreen() {
       const { data: pendingRequest } = await supabase!.from('driver_profile_change_requests').select('status').eq('user_id', session.user.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
       const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
-      const values: Record<string, string> = {
+      const values = {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
         phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '',
         vehicle_type: currentVehicle?.vehicle_type ?? application?.vehicle_type ?? 'car', plate_number: currentVehicle?.plate_number ?? application?.vehicle_plate_number ?? '',
@@ -399,7 +407,8 @@ export default function HomeScreen() {
   // only while the approved driver is marked available; accepted assignments
   // use the separate foreground/background live-tracking lifecycle below.
   useEffect(() => {
-    if (!supabase || !session?.user.id || !driver?.id
+    const client = supabase;
+    if (!client || !session?.user.id || !driver?.id
       || driver.approval_status !== 'approved' || driver.availability_status !== 'available') return;
     let active = true;
     const publishLocation = async () => {
@@ -418,16 +427,17 @@ export default function HomeScreen() {
         }
         const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         if (!active) return;
-        const { data, error } = await supabase.rpc('driver_record_dispatch_location', {
+        const { data, error } = await client.rpc('driver_record_dispatch_location', {
           p_latitude: position.coords.latitude,
           p_longitude: position.coords.longitude,
-          p_accuracy_meters: position.coords.accuracy,
-          p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 && position.coords.heading < 360 ? position.coords.heading : null,
-          p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
+          p_accuracy_meters: position.coords.accuracy ?? undefined,
+          p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 && position.coords.heading < 360 ? position.coords.heading : undefined,
+          p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : undefined,
         });
         if (!active) return;
+        const result = asRpcObject(data);
         if (error) setMessage(`تعذر حفظ موقعك في قاعدة البيانات: ${error.message}`);
-        else if (data?.ok === false && data?.reason === 'driver_not_available') setMessage('لم يتم تفعيل حالة استقبال الطلبات في حسابك بعد.');
+        else if (result?.ok === false && result.reason === 'driver_not_available') setMessage('لم يتم تفعيل حالة استقبال الطلبات في حسابك بعد.');
       } catch (error) {
         if (active) setMessage(error instanceof Error ? `تعذر تحديد موقعك: ${error.message}` : 'تعذر تحديد موقعك. تحقق من GPS والإنترنت.');
       }
@@ -511,15 +521,16 @@ export default function HomeScreen() {
             p_assignment_id: activeAssignment.id,
             p_latitude: position.coords.latitude,
             p_longitude: position.coords.longitude,
-            p_accuracy_meters: position.coords.accuracy,
-            p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 ? position.coords.heading : null,
-            p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : null,
+            p_accuracy_meters: position.coords.accuracy ?? undefined,
+            p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 ? position.coords.heading : undefined,
+            p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : undefined,
             p_recorded_at: new Date(position.timestamp).toISOString(),
           });
           if (!cancelled) {
+            const result = asRpcObject(data);
             if (error) setLiveTrackingStatus(`تعذر إرسال الموقع إلى Supabase: ${error.message}`);
-            else if (data?.ok === false && data?.reason === 'location_rate_limited') setLiveTrackingStatus('الموقع حديث بالفعل — جارٍ انتظار التحديث التالي');
-            else if (data?.ok === false) setLiveTrackingStatus(`لم يُحفظ الموقع: ${String(data.reason || 'سبب غير معروف')}`);
+            else if (result?.ok === false && result.reason === 'location_rate_limited') setLiveTrackingStatus('الموقع حديث بالفعل — جارٍ انتظار التحديث التالي');
+            else if (result?.ok === false) setLiveTrackingStatus(`لم يُحفظ الموقع: ${String(result.reason || 'سبب غير معروف')}`);
             else setLiveTrackingStatus(`آخر إرسال ناجح: ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
           }
         };
@@ -903,15 +914,16 @@ export default function HomeScreen() {
       setMessage(error.message);
       return;
     }
-    if (data?.status === 'accepted') {
+    const result = asRpcObject(data);
+    if (result?.status === 'accepted') {
       // Record acceptance immediately so the milestone timeline starts with the actual RPC transition.
       const { error: milestoneError } = await supabase.rpc('driver_record_delivery_milestone', {
-        p_assignment_id: assignmentId, p_milestone: 'accepted', p_failure_reason: null,
+        p_assignment_id: assignmentId, p_milestone: 'accepted', p_failure_reason: undefined,
       });
       setMessage(milestoneError
         ? `تم قبول المهمة، لكن تعذر حفظ مرحلة القبول: ${milestoneError.message}`
         : 'تم قبول مهمة التوصيل وتسجيل وقت القبول.');
-    } else if (data?.status === 'expired') setMessage('انتهت مهلة قبول هذا الطلب.');
+    } else if (result?.status === 'expired') setMessage('انتهت مهلة قبول هذا الطلب.');
     else setMessage('تم رفض عرض التوصيل.');
     setBusy(false);
     await loadDashboard(session.user.id);
@@ -954,7 +966,7 @@ export default function HomeScreen() {
     const amount = parseSypAmount(directPurchaseAmount);
     if (amount === null) { setMessage('أدخل قيمة شراء صحيحة بالليرة السورية كعدد صحيح دون كسور.'); return; }
     setBusy(true);
-    const { error } = await supabase.rpc('driver_submit_direct_purchase_quote', { p_order_id: orderId, p_amount_syp: amount, p_notes: null });
+    const { error } = await supabase.rpc('driver_submit_direct_purchase_quote', { p_order_id: orderId, p_amount_syp: amount, p_notes: undefined });
     setBusy(false);
     if (error) setMessage(error.message);
     else { setMessage('تم إرسال قيمة الشراء للعميل، وانتظر موافقته قبل الشراء.'); setDirectPurchaseAmount(''); }
@@ -964,7 +976,7 @@ export default function HomeScreen() {
   async function confirmDirectPurchase(orderId: string) {
     if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.rpc('driver_confirm_direct_purchase', { p_order_id: orderId, p_notes: null });
+    const { error } = await supabase.rpc('driver_confirm_direct_purchase', { p_order_id: orderId, p_notes: undefined });
     setBusy(false);
     if (error) setMessage(error.message);
     else setMessage('تم تسجيل إتمام الشراء.');
@@ -987,7 +999,7 @@ export default function HomeScreen() {
     if (!supabase || !session) return;
     setBusy(true);
     const { error } = await supabase.rpc('driver_record_delivery_milestone', {
-      p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: reason,
+      p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: reason ?? undefined,
     });
     setBusy(false);
     setMessage(error ? `تعذر حفظ المرحلة: ${error.message}` : 'تم حفظ مرحلة التوصيل ووقتها.');
@@ -1040,15 +1052,17 @@ export default function HomeScreen() {
       let proofPath: string | null = null;
       try {
         const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        if (position.coords.accuracy === null) throw new Error('تعذر تحديد دقة GPS اللازمة لتأكيد التسليم.');
         proofPath = await uploadDeliveryProof(assignmentId);
         const { data, error } = await supabase.rpc('driver_confirm_delivery', {
           p_assignment_id: assignmentId, p_code: deliveryOtp,
           p_latitude: position.coords.latitude, p_longitude: position.coords.longitude,
           p_accuracy_meters: position.coords.accuracy,
-          p_proof_storage_path: proofPath,
+          p_proof_storage_path: proofPath ?? undefined,
         });
         if (error) throw error;
-        if (data && data.ok === false) throw new Error(data.message || 'تعذر تأكيد التسليم.');
+        const result = asRpcObject(data);
+        if (result?.ok === false) throw new Error(String(result.message || 'تعذر تأكيد التسليم.'));
       } catch (error) {
         if (proofPath && supabase) {
           await supabase.storage.from('delivery-proofs').remove([proofPath]).catch(() => undefined);
@@ -1058,7 +1072,7 @@ export default function HomeScreen() {
         return;
       }
       const { error: milestoneError } = await supabase.rpc('driver_record_delivery_milestone', {
-        p_assignment_id: assignmentId, p_milestone: 'delivered', p_failure_reason: null,
+        p_assignment_id: assignmentId, p_milestone: 'delivered', p_failure_reason: undefined,
       });
       setBusy(false);
       setDeliveryOtp('');
@@ -1081,7 +1095,7 @@ export default function HomeScreen() {
       : nextStatus === 'delivered' ? 'delivered' : null;
     if (milestone) {
       const { error: milestoneError } = await supabase.rpc('driver_record_delivery_milestone', {
-        p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: null,
+        p_assignment_id: assignmentId, p_milestone: milestone, p_failure_reason: undefined,
       });
       if (milestoneError) setMessage(`تم تحديث حالة الطلب، لكن تعذر حفظ سجل المرحلة: ${milestoneError.message}`);
       else setMessage(`تم تحديث حالة التوصيل: ${statusLabel[nextStatus] ?? nextStatus}`);
@@ -1308,6 +1322,7 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.card}>
+        <DriverWallet />
         <DriverStatistics />
       </View>
 
@@ -1523,7 +1538,6 @@ const styles = StyleSheet.create({
   reasonChoice: { borderWidth: 1, borderColor: '#cbd5e1', padding: 10, borderRadius: 9 },
   proofPreview: { gap: 8, marginVertical: 8, alignItems: 'flex-start' },
   proofImage: { width: 180, height: 130, borderRadius: 10, backgroundColor: '#e5e7eb' },
-  link: { color: '#0f766e', fontWeight: '700', paddingVertical: 4 },
   reasonSelected: { backgroundColor: '#ccfbf1', borderColor: '#0f766e' },
   reasonText: { color: '#334155', textAlign: 'right', fontWeight: '700' },
   content: { padding: 18, paddingBottom: 36, gap: 14 },

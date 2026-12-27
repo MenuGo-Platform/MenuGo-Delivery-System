@@ -7,6 +7,11 @@ import LiveDriverMap from './components/LiveDriverMap';
 import PwaInstallButton from './PwaInstallButton';
 import { getAnalyticsTrackingContext, readAnalyticsConsent, saveAnalyticsConsent, trackCustomerAnalytics, trackCustomerOrderConversion, type AnalyticsConsent } from './lib/analytics';
 
+// Supabase's generated RPC types model UUID arguments as string even when the SQL function accepts NULL.
+function asNullableRpcUuid(value: string | null): string {
+  return value as unknown as string;
+}
+
 type Restaurant = { id: string; name: string; slug: string; description: string | null; city: string; address_line: string; phone: string | null; logo_path: string | null; cover_path: string | null; estimated_prep_minutes: number; online_orders_enabled: boolean; whatsapp_orders_enabled: boolean; phone_orders_enabled: boolean };
 type NearbyRestaurant = { restaurant_id: string; distance_meters: number; is_open_now: boolean | null; is_deliverable: boolean; delivery_zone_name: string | null };
 type Category = { id: string; name: string; sort_order: number };
@@ -495,8 +500,8 @@ export default function App() {
     if (restaurant === null && driver === null && delivery === null) return setMessage('اختر تقييماً واحداً على الأقل قبل الإرسال.');
     setBusy(true);
     const { data, error } = await supabase.rpc('customer_submit_order_ratings', {
-      p_order_id: order.id, p_restaurant_rating: restaurant, p_driver_rating: driver,
-      p_delivery_rating: delivery, p_comment: draft.comment.trim() || null,
+      p_order_id: order.id, p_restaurant_rating: restaurant ?? undefined, p_driver_rating: driver ?? undefined,
+      p_delivery_rating: delivery ?? undefined, p_comment: draft.comment.trim() || undefined,
     });
     setBusy(false);
     if (error) return setMessage(`تعذر حفظ التقييم: ${error.message}`);
@@ -511,7 +516,7 @@ export default function App() {
     if (supportSubject.trim().length < 4 || supportDescription.trim().length < 10) return setMessage('أدخل عنواناً ووصفاً واضحاً للمشكلة.');
     setBusy(true);
     const { data, error } = await supabase.rpc('customer_create_support_ticket', {
-      p_order_id: supportOrderId || null, p_category: supportCategory,
+      p_order_id: asNullableRpcUuid(supportOrderId || null), p_category: supportCategory,
       p_subject: supportSubject.trim(), p_description: supportDescription.trim(),
     });
     setBusy(false);
@@ -678,9 +683,9 @@ export default function App() {
           const { error: platformScanError } = await supabase.rpc('record_platform_qr_scan', {
             p_public_code: platformQrCode,
             p_source: url.searchParams.get('utm_source') || 'customer_web',
-            p_campaign: url.searchParams.get('utm_campaign'),
-            p_visitor_key: analyticsIdentity?.visitorKey ?? null,
-            p_session_key: analyticsIdentity?.sessionKey ?? null,
+            p_campaign: url.searchParams.get('utm_campaign') ?? undefined,
+            p_visitor_key: analyticsIdentity?.visitorKey ?? undefined,
+            p_session_key: analyticsIdentity?.sessionKey ?? undefined,
             p_device_type: analyticsIdentity?.deviceType ?? 'unknown',
             p_browser_family: analyticsIdentity?.browserFamily ?? 'other',
           });
@@ -703,10 +708,10 @@ export default function App() {
           const { error: scanError } = await supabase.rpc('record_restaurant_qr_scan', {
             p_public_code: qrCode,
             p_source: url.searchParams.get('utm_source') || 'customer_web',
-            p_coarse_region: null,
-            p_campaign: url.searchParams.get('utm_campaign'),
-            p_visitor_key: analyticsIdentity?.visitorKey ?? null,
-            p_session_key: analyticsIdentity?.sessionKey ?? null,
+            p_coarse_region: undefined,
+            p_campaign: url.searchParams.get('utm_campaign') ?? undefined,
+            p_visitor_key: analyticsIdentity?.visitorKey ?? undefined,
+            p_session_key: analyticsIdentity?.sessionKey ?? undefined,
             p_device_type: analyticsIdentity?.deviceType ?? 'unknown',
             p_browser_family: analyticsIdentity?.browserFamily ?? 'other',
           });
@@ -889,6 +894,7 @@ export default function App() {
     if (!firstCartLine) return setMessage('السلة فارغة.');
     const activeCartRestaurant = restaurants.find(row => row.id === firstCartLine.product.restaurant_id);
     if (!activeCartRestaurant?.online_orders_enabled) return setMessage('الطلب الإلكتروني غير متاح لهذا المطعم؛ استخدم قناة واتساب أو الهاتف المتاحة.');
+    if (!activeCartRestaurant.id) return setMessage('تعذر تحديد المطعم المطلوب.');
     if (fulfillmentType === 'pickup' && !enabledServices.self_pickup) return setMessage('الاستلام الذاتي متوقف حالياً.');
 
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
@@ -897,8 +903,8 @@ export default function App() {
     if (fulfillmentType === 'delivery' && (!deliveryQuote || new Date(deliveryQuote.expires_at).getTime() <= Date.now())) return setMessage('احسب أجرة التوصيل من مسافة الطريق قبل تأكيد الطلب.');
     const payload = cart.map(line => ({ product_id: line.product.id, quantity: line.quantity, option_value_ids: line.selectedOptions.map(x => x.id) }));
     void trackCustomerAnalytics('checkout_start', firstCartLine.product.restaurant_id);
-    setBusy(true); const { data, error } = await supabase.rpc('create_customer_order_with_fulfillment_session23', { p_restaurant_id: firstCartLine.product.restaurant_id, p_fulfillment_type: fulfillmentType, p_address_id: fulfillmentType === 'delivery' ? selectedAddressId : null, p_items: payload, p_restaurant_notes: restaurantNotes, p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes : null, p_payment_method: 'cash', p_general_order_notes: generalOrderNotes }); setBusy(false);
-    if (error) setMessage(error.message); else { const result = Array.isArray(data) ? data[0] : data; const createdOrderId = result?.order_id ?? result?.id ?? ''; setCurrentOrderId(createdOrderId); setCurrentOrderNumber(Number(result?.order_number ?? 0) || null); if (createdOrderId) void trackCustomerOrderConversion(createdOrderId); setMessage(`تم تسجيل طلبك رقم ${result?.order_number ?? ''} بإجمالي ${formatSyp(Number(result?.total_syp ?? cartTotal))}. ${fulfillmentType === 'pickup' ? 'الطلب للاستلام الذاتي من المطعم، ولا حاجة إلى سائق.' : 'الدفع نقداً عند الاستلام.'}`); setCart([]); setDeliveryQuote(null); setRestaurantNotes(''); setDriverOrderNotes(''); setGeneralOrderNotes(''); setFulfillmentType('delivery'); }
+    setBusy(true); const { data, error } = await supabase.rpc('create_customer_order_with_fulfillment_session23', { p_restaurant_id: activeCartRestaurant.id, p_fulfillment_type: fulfillmentType, p_address_id: asNullableRpcUuid(fulfillmentType === 'delivery' ? selectedAddressId : null), p_items: payload, p_restaurant_notes: restaurantNotes, p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes || undefined : undefined, p_payment_method: 'cash', p_general_order_notes: generalOrderNotes }); setBusy(false);
+    if (error) setMessage(error.message); else { const result = Array.isArray(data) ? data[0] : data; const createdOrderId = result?.order_id ?? ''; setCurrentOrderId(createdOrderId); setCurrentOrderNumber(Number(result?.order_number ?? 0) || null); if (createdOrderId) void trackCustomerOrderConversion(createdOrderId); setMessage(`تم تسجيل طلبك رقم ${result?.order_number ?? ''} بإجمالي ${formatSyp(Number(result?.total_syp ?? cartTotal))}. ${fulfillmentType === 'pickup' ? 'الطلب للاستلام الذاتي من المطعم، ولا حاجة إلى سائق.' : 'الدفع نقداً عند الاستلام.'}`); setCart([]); setDeliveryQuote(null); setRestaurantNotes(''); setDriverOrderNotes(''); setGeneralOrderNotes(''); setFulfillmentType('delivery'); }
   }
 
   async function sendWhatsAppOrder() {
@@ -925,10 +931,10 @@ export default function App() {
     const { data, error } = await supabase.rpc('create_customer_whatsapp_order_session23', {
       p_restaurant_id: restaurant.id,
       p_fulfillment_type: fulfillmentType,
-      p_address_id: fulfillmentType === 'delivery' ? selectedAddressId : null,
+      p_address_id: asNullableRpcUuid(fulfillmentType === 'delivery' ? selectedAddressId : null),
       p_items: payload,
       p_restaurant_notes: restaurantNotes,
-      p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes : null,
+      p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes || undefined : undefined,
       p_payment_method: 'cash',
       p_general_order_notes: generalOrderNotes
     });

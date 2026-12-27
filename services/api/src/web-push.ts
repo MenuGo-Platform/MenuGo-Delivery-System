@@ -49,7 +49,7 @@ async function hmacSha256(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8
 
 async function hkdfExpand(prk: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
   const blocks: Uint8Array[] = [];
-  let previous = new Uint8Array(0);
+  let previous: Uint8Array = new Uint8Array(0);
   let produced = 0;
   let counter = 1;
   while (produced < length) {
@@ -85,7 +85,15 @@ async function createVapidAuthorization(endpoint: string, config: VapidConfig): 
   const header = encodeBase64Url(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const payload = encodeBase64Url(encoder.encode(JSON.stringify({ aud: audience, exp: now + 12 * 60 * 60, sub: config.subject })));
   const unsigned = `${header}.${payload}`;
-  const key = await crypto.subtle.importKey('jwk', vapidJwk(config), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  // Cloudflare's Workers type definitions omit the Web Crypto JWK overload; the runtime API accepts a JsonWebKey here.
+  const importJwk = crypto.subtle.importKey.bind(crypto.subtle) as unknown as (
+    format: 'jwk',
+    keyData: JsonWebKey,
+    algorithm: { name: string; namedCurve?: string },
+    extractable: boolean,
+    keyUsages: string[],
+  ) => Promise<CryptoKey>;
+  const key = await importJwk('jwk', vapidJwk(config), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(unsigned)));
   return `vapid t=${unsigned}.${encodeBase64Url(signature)}, k=${config.publicKey}`;
 }
@@ -98,8 +106,17 @@ async function encryptWebPushPayload(subscription: BrowserPushSubscription, payl
   }
   const receiverKey = await crypto.subtle.importKey('raw', receiverPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   const senderKeys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-  const senderPublic = new Uint8Array(await crypto.subtle.exportKey('raw', senderKeys.publicKey));
-  const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: receiverKey }, senderKeys.privateKey, 256));
+  // ECDH generateKey returns a key pair at runtime; narrow the union in the Workers type definitions.
+  const senderKeyPair = senderKeys as CryptoKeyPair;
+  const senderPublicBuffer = await crypto.subtle.exportKey('raw', senderKeyPair.publicKey) as ArrayBuffer;
+  const senderPublic = new Uint8Array(senderPublicBuffer);
+  // Web Crypto's ECDH deriveBits parameter is named `public`; adapt the older Workers type signature.
+  const deriveEcdhBits = crypto.subtle.deriveBits.bind(crypto.subtle) as unknown as (
+    algorithm: { name: 'ECDH'; public: CryptoKey },
+    baseKey: CryptoKey,
+    length: number,
+  ) => Promise<ArrayBuffer>;
+  const sharedSecret = new Uint8Array(await deriveEcdhBits({ name: 'ECDH', public: receiverKey }, senderKeyPair.privateKey, 256));
 
   // RFC 8291: derive IKM from the auth secret and ECDH shared secret.
   const authPrk = await hmacSha256(authSecret, sharedSecret);

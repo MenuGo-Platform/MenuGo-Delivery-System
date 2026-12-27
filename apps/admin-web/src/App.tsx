@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { APP_NAME, formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
+import type { Database } from '@delivery/shared';
 import { supabase } from './lib/supabase';
 import AdminLiveMap, { type AdminLiveDriver } from './LiveDriverMap';
 import OperationsMap, { type OperationsMapDriver } from './OperationsMap';
@@ -196,7 +197,7 @@ export default function App() {
   const [notificationAccess, setNotificationAccess] = useState(false);
   const [supportOnly, setSupportOnly] = useState(false);
   const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]); const [staffNotificationsOpen, setStaffNotificationsOpen] = useState(false);
-  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'driver_statistics' | 'driver_payouts'>('drivers');
+  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'driver_statistics' | 'driver_payouts' | 'delivery_proofs'>('drivers');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<AdminLiveDriver[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -359,7 +360,7 @@ export default function App() {
     setRevenueLoading(true);
     const [settingsResult, summaryResult, restaurantsResult] = await Promise.all([
       supabase.rpc('admin_get_revenue_settings'),
-      supabase.rpc('admin_get_revenue_summary', { p_from: null, p_to: null }),
+      supabase.rpc('admin_get_revenue_summary', { p_from: undefined, p_to: undefined }),
       supabase.rpc('admin_get_restaurant_commissions'),
     ]);
     setRevenueLoading(false);
@@ -428,7 +429,7 @@ export default function App() {
     if (!supabase) return;
     const [statementResult, ordersResult] = await Promise.all([
       supabase.rpc('admin_get_financial_statement', {
-        p_entity_type: account.entity_type, p_entity_id: account.entity_id, p_from: null, p_to: null,
+        p_entity_type: account.entity_type, p_entity_id: account.entity_id, p_from: undefined, p_to: undefined,
       }),
       supabase.rpc('admin_get_financial_entity_orders', {
         p_entity_type: account.entity_type, p_entity_id: account.entity_id,
@@ -470,7 +471,7 @@ export default function App() {
     setBusy(true);
     const { error } = await supabase.rpc('admin_record_order_cash_collection', {
       p_order_id: order.order_id, p_amount_syp: amount,
-      p_reference: draft.reference.trim() || null, p_note: draft.note.trim(),
+      p_reference: draft.reference.trim() || undefined, p_note: draft.note.trim(),
     });
     setBusy(false);
     if (error) { setMessage(`تعذر تسجيل تحصيل الطلب #${order.order_number}: ${error.message}`); return; }
@@ -491,7 +492,7 @@ export default function App() {
     setBusy(true);
     const { error } = await supabase.rpc('admin_post_delivered_order_financials', {
       p_order_id: order.order_id, p_driver_earning_syp: earning, p_cash_collected_syp: collected,
-      p_note: draft.note.trim() || null,
+      p_note: draft.note.trim() || undefined,
     });
     setBusy(false);
     if (error) { setMessage(`تعذر ترحيل الطلب #${order.order_number}: ${error.message}`); return; }
@@ -523,8 +524,8 @@ export default function App() {
       p_entity_id: selectedFinancialAccount.entity_id,
       p_movement_type: financialMovementType,
       p_amount_syp: amount,
-      p_order_id: financialMovementOrderId || null,
-      p_reference: financialMovementReference.trim() || null,
+      p_order_id: financialMovementOrderId || undefined,
+      p_reference: financialMovementReference.trim() || undefined,
       p_note: financialMovementNote.trim(),
     });
     setBusy(false);
@@ -547,9 +548,9 @@ export default function App() {
       p_entity_id: selectedFinancialAccount.entity_id,
       p_account_code: financialAdjustmentAccount,
       p_balance_delta_syp: delta,
-      p_order_id: financialAdjustmentOrderId || null,
+      p_order_id: financialAdjustmentOrderId || undefined,
       p_reason: financialAdjustmentReason.trim(),
-      p_reference: financialAdjustmentReference.trim() || null,
+      p_reference: financialAdjustmentReference.trim() || undefined,
     });
     setBusy(false);
     if (error) { setMessage(`تعذر إضافة قيد التصحيح: ${error.message}`); return; }
@@ -859,10 +860,10 @@ export default function App() {
     setDrivers([]); setApplications([]); setOrders([]); setSelected(null);
   }
 
-  async function rpc(name: string, args: Record<string, unknown>, success: string) {
+  async function rpc(name: keyof Database['public']['Functions'], args: Record<string, unknown>, success: string) {
     if (!supabase) return;
     setBusy(true);
-    const { error } = await supabase.rpc(name, args);
+    const { error } = await supabase.rpc(name, args as never);
     setBusy(false);
     if (error) { setMessage(error.message); notify(error.message, 'error'); return; }
     setMessage(success); notify(success, 'success');
@@ -894,7 +895,7 @@ export default function App() {
   async function driverAction(driver: Driver, action: string) {
     const reason = await requestText({ title: 'سبب الإجراء الإداري', message: 'يرجى إدخال السبب. سيُحفظ مع الإجراء في سجل التدقيق.', placeholder: 'اكتب السبب هنا', multiline: true, confirmLabel: 'متابعة' });
     if (!reason?.trim()) return;
-    const map: Record<string, { rpc: string; args: Record<string, unknown>; done: string }> = {
+    const map: Record<string, { rpc: keyof Database['public']['Functions']; args: Record<string, unknown>; done: string }> = {
       suspend: { rpc: 'driver_admin_suspend', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تم إيقاف السائق مؤقتاً.' },
       reactivate: { rpc: 'driver_admin_reactivate', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تمت إعادة تفعيل السائق.' },
       terminate: { rpc: 'driver_admin_terminate', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تم فصل السائق نهائياً مع الاحتفاظ بسجلاته.' },
