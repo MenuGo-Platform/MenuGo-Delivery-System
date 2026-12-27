@@ -49,7 +49,7 @@ async function hmacSha256(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8
 
 async function hkdfExpand(prk: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
   const blocks: Uint8Array[] = [];
-  let previous = new Uint8Array(0);
+  let previous: Uint8Array = new Uint8Array(0);
   let produced = 0;
   let counter = 1;
   while (produced < length) {
@@ -85,7 +85,7 @@ async function createVapidAuthorization(endpoint: string, config: VapidConfig): 
   const header = encodeBase64Url(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const payload = encodeBase64Url(encoder.encode(JSON.stringify({ aud: audience, exp: now + 12 * 60 * 60, sub: config.subject })));
   const unsigned = `${header}.${payload}`;
-  const key = await crypto.subtle.importKey('jwk', vapidJwk(config), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  // Cloudflare's Workers type definitions omit the Web Crypto JWK overload; the runtime API accepts a JsonWebKey here.\n  const key = await crypto.subtle.importKey('jwk', vapidJwk(config) as unknown as BufferSource, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(unsigned)));
   return `vapid t=${unsigned}.${encodeBase64Url(signature)}, k=${config.publicKey}`;
 }
