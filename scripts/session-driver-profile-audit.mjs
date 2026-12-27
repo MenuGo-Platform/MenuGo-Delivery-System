@@ -11,7 +11,7 @@ const profileEnd = types.indexOf('driver_documents:', profileStart);
 const profileTable = types.slice(profileStart, profileEnd);
 const checks = [
   ['driver profile form exposes vehicle type and plate', /نوع المركبة[\s\S]*?vehicleChoices[\s\S]*?رقم المركبة \/ اللوحة/.test(app)],
-  ['driver profile form exposes make/model/color when vehicle is linked', /driver\?\.vehicle_id && <>[\s\S]*?الشركة المصنعة[\s\S]*?الموديل[\s\S]*?اللون/.test(app)],
+  ['driver profile form exposes make/model/color when vehicle is linked', /!!driver\?\.vehicle_id && <>[\s\S]*?الشركة المصنعة[\s\S]*?الطراز[\s\S]*?اللون/.test(app)],
   ['profile edits are submitted as an approval request', /submit_driver_profile_change_request/.test(app)],
   ['phone is explicitly read-only until a verified Auth-phone flow exists', /Phone is immutable in profile requests/.test(app) && /value=\{profilePhone\} editable=\{false\}/.test(app) && !/phone: profilePhone\.trim\(\)/.test(app)],
   ['pending requests block duplicate submissions', /profileChangeStatus === 'pending'[\s\S]*?انتظر قرار المدير/.test(app)],
