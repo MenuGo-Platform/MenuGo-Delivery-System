@@ -5,7 +5,13 @@ import MapPicker from './components/MapPicker';
 import DualLocationMapPicker from './components/DualLocationMapPicker';
 import LiveDriverMap from './components/LiveDriverMap';
 import PwaInstallButton from './PwaInstallButton';
-import { getAnalyticsTrackingContext, readAnalyticsConsent, saveAnalyticsConsent, trackCustomerAnalytics, trackCustomerOrderConversion, type AnalyticsConsent } from './lib/analytics';
+import { getAnalyticsTrackingContext, readAnalyticsConsent, saveAnalyticsConsent, trackCustomerAnalytics, trackCustomerOrderConversion, 
+// Supabase's generated RPC types model UUID arguments as string even when the SQL function accepts NULL.
+function asNullableRpcUuid(value: string | null): string {
+  return value as unknown as string;
+}
+
+type AnalyticsConsent } from './lib/analytics';
 
 type Restaurant = { id: string; name: string; slug: string; description: string | null; city: string; address_line: string; phone: string | null; logo_path: string | null; cover_path: string | null; estimated_prep_minutes: number; online_orders_enabled: boolean; whatsapp_orders_enabled: boolean; phone_orders_enabled: boolean };
 type NearbyRestaurant = { restaurant_id: string; distance_meters: number; is_open_now: boolean | null; is_deliverable: boolean; delivery_zone_name: string | null };
@@ -511,7 +517,7 @@ export default function App() {
     if (supportSubject.trim().length < 4 || supportDescription.trim().length < 10) return setMessage('أدخل عنواناً ووصفاً واضحاً للمشكلة.');
     setBusy(true);
     const { data, error } = await supabase.rpc('customer_create_support_ticket', {
-      p_order_id: supportOrderId || undefined, p_category: supportCategory,
+      p_order_id: asNullableRpcUuid(supportOrderId || null), p_category: supportCategory,
       p_subject: supportSubject.trim(), p_description: supportDescription.trim(),
     });
     setBusy(false);
@@ -889,6 +895,7 @@ export default function App() {
     if (!firstCartLine) return setMessage('السلة فارغة.');
     const activeCartRestaurant = restaurants.find(row => row.id === firstCartLine.product.restaurant_id);
     if (!activeCartRestaurant?.online_orders_enabled) return setMessage('الطلب الإلكتروني غير متاح لهذا المطعم؛ استخدم قناة واتساب أو الهاتف المتاحة.');
+    if (!activeCartRestaurant.id) return setMessage('تعذر تحديد المطعم المطلوب.');
     if (fulfillmentType === 'pickup' && !enabledServices.self_pickup) return setMessage('الاستلام الذاتي متوقف حالياً.');
 
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
@@ -897,7 +904,7 @@ export default function App() {
     if (fulfillmentType === 'delivery' && (!deliveryQuote || new Date(deliveryQuote.expires_at).getTime() <= Date.now())) return setMessage('احسب أجرة التوصيل من مسافة الطريق قبل تأكيد الطلب.');
     const payload = cart.map(line => ({ product_id: line.product.id, quantity: line.quantity, option_value_ids: line.selectedOptions.map(x => x.id) }));
     void trackCustomerAnalytics('checkout_start', firstCartLine.product.restaurant_id);
-    setBusy(true); const { data, error } = await supabase.rpc('create_customer_order_with_fulfillment_session23', { p_restaurant_id: activeCartRestaurant.id, p_fulfillment_type: fulfillmentType, p_address_id: fulfillmentType === 'delivery' ? selectedAddressId ?? undefined : undefined, p_items: payload, p_restaurant_notes: restaurantNotes, p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes || undefined : undefined, p_payment_method: 'cash', p_general_order_notes: generalOrderNotes }); setBusy(false);
+    setBusy(true); const { data, error } = await supabase.rpc('create_customer_order_with_fulfillment_session23', { p_restaurant_id: activeCartRestaurant.id, p_fulfillment_type: fulfillmentType, p_address_id: asNullableRpcUuid(fulfillmentType === 'delivery' ? selectedAddressId : null), p_items: payload, p_restaurant_notes: restaurantNotes, p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes || undefined : undefined, p_payment_method: 'cash', p_general_order_notes: generalOrderNotes }); setBusy(false);
     if (error) setMessage(error.message); else { const result = Array.isArray(data) ? data[0] : data; const createdOrderId = result?.order_id ?? ''; setCurrentOrderId(createdOrderId); setCurrentOrderNumber(Number(result?.order_number ?? 0) || null); if (createdOrderId) void trackCustomerOrderConversion(createdOrderId); setMessage(`تم تسجيل طلبك رقم ${result?.order_number ?? ''} بإجمالي ${formatSyp(Number(result?.total_syp ?? cartTotal))}. ${fulfillmentType === 'pickup' ? 'الطلب للاستلام الذاتي من المطعم، ولا حاجة إلى سائق.' : 'الدفع نقداً عند الاستلام.'}`); setCart([]); setDeliveryQuote(null); setRestaurantNotes(''); setDriverOrderNotes(''); setGeneralOrderNotes(''); setFulfillmentType('delivery'); }
   }
 
