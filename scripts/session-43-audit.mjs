@@ -200,10 +200,24 @@ export function runSession43Audit() {
   checks.push(check(mismatched.length === 0,
     'Named RPC payload keys match the SQL input parameter names', `${mismatched.length} mismatched calls`));
 
+  const deliveryProofMigrationPath = 'supabase/migrations/20261223190000_session8_driver_profile_delivery_wallet_hardening.sql';
+  if (!fs.existsSync(path.join(root, deliveryProofMigrationPath))) {
+    checks.push(check(false, 'Required delivery-proof migration is present',
+      `Missing ${deliveryProofMigrationPath}; deferred until Supabase migration parity review.`));
+    return {
+      checks,
+      rpcCallCount: calls.length,
+      functionCount: definitions.size,
+      missingRpcCalls: missing,
+      mismatchedRpcCalls: mismatched,
+      deferred: true,
+    };
+  }
+
   const initial = read('supabase/migrations/20261201000100_initial_schema.sql');
   const restaurantFlow = read('supabase/migrations/20261201000700_restaurant_order_workflow.sql');
   const driverFlow = read('supabase/migrations/20261201000800_driver_app_and_delivery_acceptance.sql');
-  const deliveryProofFlow = read('supabase/migrations/20261223190000_session8_driver_profile_delivery_wallet_hardening.sql');
+  const deliveryProofFlow = read(deliveryProofMigrationPath);
   const dispatch = read('supabase/migrations/20261201000900_automatic_driver_dispatch.sql');
   const direct = read('supabase/migrations/20261202002000_direct_delivery.sql');
   const phone = read('supabase/migrations/20261202001900_phone_restaurant_orders.sql');
@@ -288,7 +302,7 @@ export function runSession43Audit() {
       && calls.some((call) => call.name === 'restaurant_update_order_status'),
     'Client workflows invoke the expected restaurant, driver, and finance RPCs'));
 
-  return { checks, rpcCallCount: calls.length, functionCount: definitions.size, missingRpcCalls: missing, mismatchedRpcCalls: mismatched };
+  return { checks, rpcCallCount: calls.length, functionCount: definitions.size, missingRpcCalls: missing, mismatchedRpcCalls: mismatched, deferred: false };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
