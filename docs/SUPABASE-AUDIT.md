@@ -19,7 +19,7 @@ Scope: read-only inspection of the connected Supabase project plus source alignm
 
 ## Migration history drift — database deployment blocker
 
-The repository contains 62 local migration files; the connected project records 24 applied versions. All 24 remote versions now have matching local files. The remaining 38 local-only versions are the foundational schema migrations dated 2026-12-01 through 2026-12-04.
+The repository contains 63 local migration files; the connected project records 25 applied versions. All 25 remote versions now have matching local files. The remaining 38 local-only versions are the foundational schema migrations dated 2026-12-01 through 2026-12-04.
 
 The 74 public tables declared by those foundational migrations are present in the live database, and all 81 live public tables have RLS enabled. This confirms the table layer exists, but it does not prove every historical constraint, function body, trigger, index, grant, and policy is identical to the local replay.
 
