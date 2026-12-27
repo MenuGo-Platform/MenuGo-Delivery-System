@@ -95,7 +95,7 @@ function extractLiveFunctions(typesSource) {
         const names = [];
         const required = [];
         for (const part of splitTopLevel(args)) {
-          const arg = part.match(/^\\s*([a-zA-Z_][\\w]*)(\\?)?\\s*:/);
+          const arg = part.match(/^\s*([a-zA-Z_][\w]*)(\?)?\s*:/);
           if (!arg) continue;
           names.push(arg[1]);
           if (!arg[2]) required.push(arg[1]);
