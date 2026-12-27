@@ -89,9 +89,9 @@ async function createVapidAuthorization(endpoint: string, config: VapidConfig): 
   const importJwk = crypto.subtle.importKey.bind(crypto.subtle) as unknown as (
     format: 'jwk',
     keyData: JsonWebKey,
-    algorithm: AlgorithmIdentifier,
+    algorithm: { name: string; namedCurve?: string },
     extractable: boolean,
-    keyUsages: KeyUsage[],
+    keyUsages: string[],
   ) => Promise<CryptoKey>;
   const key = await importJwk('jwk', vapidJwk(config), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(unsigned)));
@@ -108,7 +108,8 @@ async function encryptWebPushPayload(subscription: BrowserPushSubscription, payl
   const senderKeys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   // ECDH generateKey returns a key pair at runtime; narrow the union in the Workers type definitions.
   const senderKeyPair = senderKeys as CryptoKeyPair;
-  const senderPublic = new Uint8Array(await crypto.subtle.exportKey('raw', senderKeyPair.publicKey));
+  const senderPublicBuffer = await crypto.subtle.exportKey('raw', senderKeyPair.publicKey) as ArrayBuffer;
+  const senderPublic = new Uint8Array(senderPublicBuffer);
   // Web Crypto's ECDH deriveBits parameter is named `public`; adapt the older Workers type signature.
   const deriveEcdhBits = crypto.subtle.deriveBits.bind(crypto.subtle) as unknown as (
     algorithm: { name: 'ECDH'; public: CryptoKey },
