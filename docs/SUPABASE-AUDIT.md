@@ -17,18 +17,19 @@ Scope: read-only inspection of the connected Supabase project plus source alignm
 - `packages/shared/src/database.types.ts` was generated from the live public schema. The four application Supabase clients now use this `Database` type.
 - `pnpm supabase:types` regenerates the type file from the linked remote project.
 
-## Migration history drift — deployment blocker
+## Migration history drift — database deployment blocker
 
-The repository has 42 local migration files; the connected project reports 18 applied remote migrations. Only four migration names match, and those have different version timestamps. This leaves 38 local-only migration versions and 14 remote-only migration versions.
+The repository contains 62 local migration files; the connected project records 24 applied versions. All 24 remote versions now have matching local files. The remaining 38 local-only versions are the foundational schema migrations dated 2026-12-01 through 2026-12-04.
 
-This is not safe to resolve by running `supabase db push`. The remote schema already contains many objects that are not represented by the local migration history, and some local code previously expected columns that are not present in the live schema.
+The 74 public tables declared by those foundational migrations are present in the live database, and all 81 live public tables have RLS enabled. This confirms the table layer exists, but it does not prove every historical constraint, function body, trigger, index, grant, and policy is identical to the local replay.
+
+Do not run `supabase db push` or replay the 38 foundational migrations against production. The supported next step is a reviewed `supabase migration repair --status applied` reconciliation after a complete object-level schema comparison. This remains a database-deployment blocker; it does not block the independent static website build.
 
 Required before any database deployment:
 
-1. Reconcile the local migration set against the remote migration history.
-2. Recover or reconstruct the missing remote migration source files.
-3. Compare the resulting schema on a clean local PostgreSQL 17 instance.
-4. Only then prepare a reviewed migration-repair plan.
+1. Complete object-level comparison of the 38 foundational migrations against the live schema.
+2. Use the supported Supabase CLI migration-repair workflow to align history without re-running DDL.
+3. Verify the resulting local/remote migration list and repeat the clean PostgreSQL 17 replay.
 
 ## Live database and RLS
 
