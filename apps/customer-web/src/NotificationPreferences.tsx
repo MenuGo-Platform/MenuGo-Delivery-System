@@ -80,7 +80,7 @@ export default function NotificationPreferences() {
           p_endpoint: details.endpoint,
           p_p256dh: details.keys.p256dh,
           p_auth_key: details.keys.auth,
-          p_expiration_time: subscription.expirationTime ? new Date(subscription.expirationTime).toISOString() : null,
+          p_expiration_time: subscription.expirationTime ? new Date(subscription.expirationTime).toISOString() : undefined,
         });
         if (error) {
           await subscription.unsubscribe();
