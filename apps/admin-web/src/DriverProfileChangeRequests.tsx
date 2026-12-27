@@ -8,7 +8,7 @@ type RequestRow = {
   requested_changes: Record<string, string | null>;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
-  profile?: { full_name: string; phone: string | null } | null;
+  profile?: { full_name: string | null; phone: string | null } | null;
 };
 
 const labels: Record<string, string> = {
