@@ -58,7 +58,7 @@ function entryLabel(entryType: string): string {
   if (entryType === 'driver_payment') return 'دفعة أرباح';
   if (entryType === 'driver_cash_collection') return 'تحصيل نقدي';
   if (entryType === 'cash_remittance') return 'تسليم عهدة نقدية';
-  return entryType.replaceAll('_', ' ');
+  return entryType.replace(/_/g, ' ');
 }
 
 export default function DriverWallet() {
@@ -78,7 +78,7 @@ export default function DriverWallet() {
     const { data, error: rpcError } = await supabase.rpc('driver_get_wallet');
     if (rpcError) {
       setWallet(null);
-      setError(rpcError.message);
+      setError('تعذر تحميل بيانات المحفظة. حاول مرة أخرى.');
     } else {
       const parsed = parseWallet(data);
       if (!parsed) {
@@ -123,7 +123,7 @@ export default function DriverWallet() {
               <Text style={{ color: '#334155', fontWeight: '700', flex: 1 }}>{entry.note || entryLabel(entry.entry_type)}</Text>
               <Text style={{ color: entry.balance_delta_syp >= 0 ? '#0f766e' : '#b91c1c', fontWeight: '800' }}>{formatSyp(entry.balance_delta_syp)}</Text>
             </View>
-            <Text style={{ color: '#94a3b8', fontSize: 12 }}>{new Date(entry.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text>
+            <Text style={{ color: '#94a3b8', fontSize: 12 }}>{new Date(entry.created_at).toLocaleString()}</Text>
           </View>)}
       </View>
       <Text style={{ color: '#64748b', fontSize: 12 }}>المحفظة للعرض فقط. طلب السحب غير متاح من تطبيق السائق حالياً.</Text>
