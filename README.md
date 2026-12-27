@@ -229,3 +229,21 @@ pnpm audit:session-5-driver-statistics
 
 يتضمن `pnpm verify` فحص ملف القفل، وفحص المصدر والأنواع، وتوافق اعتماديات Expo، وبناء تطبيقات الويب والسائق والخدمات، والاختبارات والتدقيقات المضمّنة. نجاح هذه الأوامر لا يغني عن اختبار قاعدة Supabase وسياسات RLS، أو اختبار التطبيق على أجهزة فعلية، أو مراجعة إعدادات الإنتاج والنشر.
 ملاحظة: تدقيقات Supabase التي تعتمد على ملفات الترحيل غير الموجودة مفصولة عن `pnpm verify` ومؤجلة للمطابقة مع المشروع الفعلي. الملفات التي كشفها التدقيق: `supabase/migrations/20261223190000_session8_driver_profile_delivery_wallet_hardening.sql` و`supabase/migrations/20261225000100_driver_daily_order_statistics.sql`. لتشغيل هذه المجموعة لاحقاً استخدم `pnpm audit:supabase-migrations`. لا نعتبرها ناجحة أو نتجاوزها؛ يجب استعادة/اعتماد ملفات الترحيل الصحيحة ومقارنتها بقاعدة Supabase قبل إغلاق هذه المرحلة.
+
+## أدوات Supabase المحلية
+
+إصدار Supabase CLI مثبت في المشروع على `3.8.0` لتوحيد أوامر الفريق. للتحقق من الإعداد المحلي:
+
+```bash
+pnpm supabase:version
+pnpm supabase:config:validate
+```
+
+الأوامر التالية تقرأ من المشروع المستضاف بعد ربط مجلد العمل به عبر `supabase link`:
+
+```bash
+pnpm supabase:migrations:list
+pnpm supabase:types
+```
+
+مهم: CLI v3 يستهدف البيئة المحلية افتراضياً؛ يجب استخدام `--remote` صراحةً للأوامر التي تقرأ المشروع المستضاف. لا تستخدم `db push` أو `config push` أو `functions deploy` قبل اكتمال مطابقة الترحيلات والإعدادات ومراجعة التغييرات المقترحة.
