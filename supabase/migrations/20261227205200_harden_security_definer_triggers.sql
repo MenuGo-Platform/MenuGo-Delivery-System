@@ -1,5 +1,5 @@
--- Keep the existing daily-statistics trigger, but prevent direct RPC execution.
--- SECURITY DEFINER trigger functions execute through their installed triggers.
+-- Restrict direct API execution of SECURITY DEFINER trigger/event-trigger functions.
+-- Existing triggers continue to invoke these functions as their owner.
 alter function public.record_driver_daily_accepted_order() set search_path = '';
 
 do $$
@@ -11,7 +11,7 @@ begin
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
-      and p.prorettype = 'trigger'::regtype
+      and p.prorettype in ('trigger'::regtype, 'event_trigger'::regtype)
       and p.prosecdef
   loop
     execute format(
