@@ -1,9 +1,9 @@
 name: MenuGo full verification
 
 on:
-  pull_request:
+  push:
     branches:
-      - main
+      - fix/github-preflight-2026-12
   workflow_dispatch:
 
 permissions:
