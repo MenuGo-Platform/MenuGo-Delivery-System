@@ -99,17 +99,16 @@ export default function SupportDesk() {
     if (!supabase || !selected) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      const isInternal = action === 'internal_note' || action === 'manager_intervention';
-      const isPublicReply = action === 'reply';
       const isResolution = extras.status === 'resolved' && typeof extras.resolutionSummary === 'string';
       const { error: rpcError } = await supabase.rpc('support_update_ticket', {
         p_ticket_id: selected.id,
-        p_message: isInternal || isPublicReply ? (typeof extras.message === 'string' ? extras.message : undefined) : undefined,
+        p_action: action,
+        p_message: typeof extras.message === 'string'
+          ? extras.message
+          : isResolution ? extras.resolutionSummary as string : undefined,
         p_status: typeof extras.status === 'string' ? extras.status : undefined,
         p_assigned_to: typeof extras.assignedTo === 'string' ? extras.assignedTo || undefined : undefined,
         p_priority: typeof extras.priority === 'string' ? extras.priority : undefined,
-        p_is_internal: isInternal,
-        p_resolution_summary: isResolution ? extras.resolutionSummary as string : undefined,
       });
       if (rpcError) {
         setError('تعذر حفظ الإجراء. تحقق من البيانات وحاول مرة أخرى.');

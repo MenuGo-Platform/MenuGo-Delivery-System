@@ -5969,11 +5969,10 @@ export type Database = {
       }
       support_update_ticket: {
         Args: {
+          p_action: string
           p_assigned_to?: string
-          p_is_internal?: boolean
           p_message?: string
           p_priority?: string
-          p_resolution_summary?: string
           p_status?: string
           p_ticket_id: string
         }
