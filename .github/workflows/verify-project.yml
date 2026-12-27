@@ -1,4 +1,5 @@
 name: MenuGo full verification
+# Validate application builds, contracts, and a clean PostgreSQL 17 migration replay.
 
 on:
   push:
