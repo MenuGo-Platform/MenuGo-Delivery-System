@@ -45,12 +45,28 @@ check(
   'A worker batch limit lacks explicit NULL validation.'
 );
 
-const functionPattern = /create\s+(?:or\s+replace\s+)?function\s+[\w.]+\s*\([\s\S]*?\bas\s+\$[\w]*\$/gi;
+const payoutRpcHardening = read('supabase/migrations/20261227210100_harden_driver_payout_admin_rpc_search_path.sql').toLowerCase();
+const payoutRpcHardeningComplete = payoutRpcHardening.includes("alter function public.admin_list_driver_payout_requests(text) set search_path = ''")
+  && payoutRpcHardening.includes("alter function public.admin_review_driver_payout_request(uuid, text, text) set search_path = ''");
+check(
+  payoutRpcHardeningComplete,
+  'Payout SECURITY DEFINER RPCs receive a later empty-search_path hardening migration.',
+  'Payout SECURITY DEFINER RPCs are missing their later empty-search_path hardening migration.'
+);
+const hardenedFunctionNames = new Set(
+  payoutRpcHardeningComplete
+    ? ['public.admin_list_driver_payout_requests', 'public.admin_review_driver_payout_request']
+    : []
+);
+const functionPattern = /create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\([\s\S]*?\bas\s+\$[\w]*\$/gi;
 const unsafeDefiners = [];
 for (const name of migrations) {
   const source = read(`supabase/migrations/${name}`);
   for (const match of source.matchAll(functionPattern)) {
-    if (/\bsecurity\s+definer\b/i.test(match[0]) && !/\bset\s+search_path\s*=/i.test(match[0])) {
+    const functionName = match[1].toLowerCase();
+    if (/\bsecurity\s+definer\b/i.test(match[0])
+      && !/\bset\s+search_path\s*=/i.test(match[0])
+      && !hardenedFunctionNames.has(functionName)) {
       unsafeDefiners.push(`${name}: ${match[0].slice(0, 80).replace(/\s+/g, ' ')}`);
     }
   }
