@@ -29,7 +29,7 @@
     "supabase:version": "pnpm exec supabase --version",
     "supabase:config:validate": "pnpm exec supabase config validate",
     "supabase:migrations:list": "pnpm exec supabase migration list --remote",
-    "supabase:types": "pnpm exec supabase gen types typescript --remote --schema public",
+    "supabase:types": "pnpm exec supabase gen types typescript --remote --schema public > packages/shared/src/database.types.ts",
     "audit:session-44": "node scripts/session-44-audit.mjs",
     "preflight:help": "node scripts/production-preflight.mjs --help",
     "check:driver-deps": "pnpm --filter @delivery/driver-app exec expo install --check",
