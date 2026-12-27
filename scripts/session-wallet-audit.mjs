@@ -1,16 +1,22 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
-const driver = fs.readFileSync('apps/driver-app/app/index.tsx', 'utf8');
-const admin = fs.readFileSync('apps/admin-web/src/App.tsx', 'utf8');
-const migration = fs.readFileSync('supabase/migrations/20261223190000_session8_driver_profile_delivery_wallet_hardening.sql', 'utf8');
+const read = (file) => fs.readFileSync(file, 'utf8');
+const driver = read('apps/driver-app/app/index.tsx');
+const wallet = read('apps/driver-app/components/DriverWallet.tsx');
+const admin = read('apps/admin-web/src/App.tsx');
+const adminPayout = read('apps/admin-web/src/DriverPayoutRequests.tsx');
+const types = read('packages/shared/src/database.types.ts');
+
 const checks = [
-  ['driver wallet is read-only and shows earnings and cash custody', driver.includes("rpc('driver_get_wallet')") && driver.includes('earnings_balance_syp') && driver.includes('cash_due_syp')],
-  ['driver app contains no payout request action or withdrawal form', !/driver_request_payout|submitPayoutRequest|payoutMethod|payoutDetails|طلب سحب الأرباح|إرسال طلب السحب/.test(driver)],
-  ['legacy payout/payment entries are excluded from the driver wallet view', /entry_type !== 'driver_payment'/.test(driver) && /kind !== 'payout_request'/.test(driver)],
-  ['admin navigation does not expose payout request processing', !/DriverPayoutRequests|tab === 'payouts'|طلبات سحب أرباح السائقين/.test(admin)],
-  ['payout request RPCs are disabled without dropping their history table', /drop function %s/.test(migration) && /driver_request_payout/.test(migration) && /admin_review_driver_payout_request/.test(migration)],
-  ['historical payout records and financial ledger are retained', /Historical payout requests retained for audit only/.test(migration) && !/drop table|truncate|delete from/i.test(migration)],
+  ['driver home renders a read-only wallet panel', driver.includes('<DriverWallet />') && wallet.includes("supabase.rpc('driver_get_wallet')")],
+  ['wallet shows earnings, cash custody and ledger history', wallet.includes('earnings_balance_syp') && wallet.includes('cash_due_syp') && wallet.includes('history')],
+  ['driver app has no payout request action', !/driver_request_payout|submitPayoutRequest|payoutMethod|payoutDetails|إرسال طلب السحب/.test(driver + wallet)],
+  ['wallet clearly states that driver withdrawals are not available in-app', wallet.includes('طلب السحب غير متاح من تطبيق السائق حالياً')],
+  ['admin payout requests are available only to finance access', /financeAccess && <button className=\{tab === 'driver_payouts'/.test(admin) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(admin)],
+  ['admin payout component lists and reviews requests through protected RPCs', adminPayout.includes('admin_list_driver_payout_requests') && adminPayout.includes('admin_review_driver_payout_request')],
+  ['live schema contains wallet, payout history and financial ledger', types.includes('driver_get_wallet:') && types.includes('driver_payout_requests:') && types.includes('financial_account_entries:')],
+  ['driver payout request creation RPC is absent from live types', !types.includes('driver_request_payout:')],
 ];
 for (const [label, pass] of checks) {
   console.log(`${pass ? 'PASS' : 'FAIL'} ${label}`);
