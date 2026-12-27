@@ -45,7 +45,11 @@
     "audit:session-otp": "node scripts/session-otp-audit.mjs",
     "audit:session-wallet": "node scripts/session-wallet-audit.mjs",
     "audit:session-driver-stats": "node scripts/session-4-driver-statistics-audit.mjs",
-    "audit:session-5-driver-statistics": "node scripts/session-5-driver-statistics-audit.mjs"
+    "audit:session-5-driver-statistics": "node scripts/session-5-driver-statistics-audit.mjs",
+    "supabase:start": "pnpm exec supabase start",
+    "supabase:db:reset": "pnpm exec supabase db reset --no-seed",
+    "supabase:db:lint": "pnpm exec supabase db lint --fail-on error",
+    "supabase:stop": "pnpm exec supabase stop --no-backup"
   },
   "devDependencies": {
     "supabase": "3.8.0",
