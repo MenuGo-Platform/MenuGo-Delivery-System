@@ -75,21 +75,27 @@ export default function DriverWallet() {
     }
     if (pull) setRefreshing(true); else setLoading(true);
     setError('');
-    const { data, error: rpcError } = await supabase.rpc('driver_get_wallet');
-    if (rpcError) {
-      setWallet(null);
-      setError('تعذر تحميل بيانات المحفظة. حاول مرة أخرى.');
-    } else {
-      const parsed = parseWallet(data);
-      if (!parsed) {
+    try {
+      const { data, error: rpcError } = await supabase.rpc('driver_get_wallet');
+      if (rpcError) {
         setWallet(null);
-        setError('تعذر قراءة بيانات المحفظة.');
+        setError('تعذر تحميل بيانات المحفظة. حاول مرة أخرى.');
       } else {
-        setWallet(parsed);
+        const parsed = parseWallet(data);
+        if (!parsed) {
+          setWallet(null);
+          setError('تعذر قراءة بيانات المحفظة.');
+        } else {
+          setWallet(parsed);
+        }
       }
+    } catch {
+      setWallet(null);
+      setError('تعذر الاتصال بالخادم لتحميل المحفظة.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-    setLoading(false);
-    setRefreshing(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
