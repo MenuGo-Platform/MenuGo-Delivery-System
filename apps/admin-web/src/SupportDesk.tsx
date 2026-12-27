@@ -116,7 +116,7 @@ export default function SupportDesk() {
       }
       setNotice('تم حفظ الإجراء وإضافته إلى سجل معالجة الشكوى.');
       if (action === 'reply') setReply('');
-      if (isInternal) setInternalNote('');
+      if (action === 'internal_note' || action === 'manager_intervention') setInternalNote('');
       if (isResolution) setResolution('');
       await load();
     } catch {
