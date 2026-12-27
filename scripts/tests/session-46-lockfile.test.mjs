@@ -52,7 +52,7 @@ test('lockfile generator uses the pinned version and lockfile-only then frozen c
 });
 
 test('branch GitHub workflow generates, verifies and commits the lockfile', () => {
-  const workflow = read('.github/workflows/generate-pnpm-lock.yml');
+  const workflow = read('.github/workflows/verify-project.yml');
   assert.ok(workflow.includes('version: 9.15.0'));
   assert.ok(workflow.includes('pnpm lockfile:generate'));
   assert.ok(workflow.includes('git add pnpm-lock.yaml'));
