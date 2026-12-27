@@ -27,7 +27,7 @@ check('verify pipeline requires lockfile preflight', manifest.scripts?.verify?.i
 check('generator invokes lockfile-only resolution without fabricating versions', read('scripts/generate-pnpm-lock.mjs').includes('--lockfile-only'));
 check('generator verifies lockfile freshness with frozen mode', read('scripts/generate-pnpm-lock.mjs').includes('--frozen-lockfile'));
 check('validator requires all nine workspace importers', read('scripts/lib/lockfile-validation.mjs').includes("'workers/delivery-api'"));
-check('manual GitHub workflow is available', existsSync(path.join(root, '.github/workflows/generate-pnpm-lock.yml')));
+check('manual GitHub workflow is available', existsSync(path.join(root, '.github/workflows/verify-project.yml')));
 check('lockfile tests are included by the root test glob', manifest.scripts?.test?.includes('scripts/tests/*.test.mjs'));
 check('session 46 documentation and checklist exist', existsSync(path.join(root, 'docs/SESSION-46.md')) && existsSync(path.join(root, 'docs/SESSION-46-CHECKLIST.md')));
 
