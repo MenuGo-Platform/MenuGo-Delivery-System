@@ -9,11 +9,12 @@ export default function RootLayout() {
   useEffect(() => {
     const client = supabase;
     if (!client) return;
-    const syncRefresh = (state: AppStateStatus | null | undefined) => {
+    const syncRefresh = (state: AppStateStatus) => {
       if (state === 'active') void client.auth.startAutoRefresh();
       else void client.auth.stopAutoRefresh();
     };
-    syncRefresh(AppState.currentState);
+    if (AppState.currentState === 'active') void client.auth.startAutoRefresh();
+    else void client.auth.stopAutoRefresh();
     const subscription = AppState.addEventListener('change', syncRefresh);
     return () => { subscription.remove(); void client.auth.stopAutoRefresh(); };
   }, []);
