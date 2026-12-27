@@ -68,24 +68,32 @@ function extractLiveFunctions(typesSource) {
   while ((match = pattern.exec(section))) {
     const name = match[1];
     let cursor = pattern.lastIndex;
-    while (/\s/.test(section[cursor] ?? '')) cursor += 1;
-    if (section.startsWith('Record<PropertyKey, never>', cursor)) {
+    const returnsIndex = section.indexOf('Returns:', cursor);
+    const argsSource = section.slice(cursor, returnsIndex < 0 ? section.length : returnsIndex);
+    if (argsSource.includes('Record<PropertyKey, never>')) {
       definitions.set(name, [{ names: [], required: [], file: 'generated live database types' }]);
       continue;
     }
-    if (section[cursor] !== '{') continue;
-    const end = findBalanced(section, cursor, '{', '}');
-    if (end < 0) continue;
-    const args = section.slice(cursor + 1, end);
-    const names = [];
-    const required = [];
-    for (const part of splitTopLevel(args)) {
-      const arg = part.match(/^\s*([a-zA-Z_][\w]*)(\?)?\s*:/);
-      if (!arg) continue;
-      names.push(arg[1]);
-      if (!arg[2]) required.push(arg[1]);
+    const overloads = [];
+    let objectCursor = 0;
+    while (objectCursor < argsSource.length) {
+      const objectStart = argsSource.indexOf('{', objectCursor);
+      if (objectStart < 0) break;
+      const objectEnd = findBalanced(argsSource, objectStart, '{', '}');
+      if (objectEnd < 0) break;
+      const args = argsSource.slice(objectStart + 1, objectEnd);
+      const names = [];
+      const required = [];
+      for (const part of splitTopLevel(args)) {
+        const arg = part.match(/^\s*([a-zA-Z_][\w]*)(\?)?\s*:/);
+        if (!arg) continue;
+        names.push(arg[1]);
+        if (!arg[2]) required.push(arg[1]);
+      }
+      overloads.push({ names, required, file: 'generated live database types' });
+      objectCursor = objectEnd + 1;
     }
-    definitions.set(name, [{ names, required, file: 'generated live database types' }]);
+    if (overloads.length) definitions.set(name, overloads);
   }
   return definitions;
 }
@@ -159,6 +167,7 @@ export function runSession43Audit() {
     { ok: definitions.size >= 100, label: 'Generated types contain the live public RPC inventory', detail: `${definitions.size} functions` },
     { ok: calls.length >= 100 && missing.length === 0, label: 'All literal app/Worker RPC calls exist in the live database types', detail: `${calls.length} calls; ${missing.length} missing` },
     { ok: mismatched.length === 0, label: 'Literal RPC payload keys match live function argument names', detail: `${mismatched.length} mismatched calls` },
+    { ok: (definitions.get('support_update_ticket') ?? []).some((overload) => overload.names.includes('p_action')) && (definitions.get('support_update_ticket') ?? []).some((overload) => overload.names.includes('p_is_internal')), label: 'Support action RPC and legacy overload are both represented in generated types' },
     { ok: types.includes('driver_confirm_delivery:') && types.includes('customer_issue_delivery_otp:') && types.includes('driver_get_wallet:'), label: 'Delivery OTP and driver wallet RPCs are present in the live schema types' },
     { ok: read('docs/SUPABASE-AUDIT.md').includes('Migration history drift'), label: 'Remote/local migration drift is documented and blocks deployment' },
   ];
