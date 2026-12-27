@@ -112,7 +112,7 @@ revoke all on function public.get_customer_order_tracking(uuid) from public, ano
 grant execute on function public.get_customer_order_tracking(uuid) to authenticated;
 
 comment on function public.get_customer_order_tracking(uuid) is
-  'Returns one customer's complete order tracking view: restaurant, item snapshots, Syrian-pound totals, delivery address snapshot, workflow timestamps and status history.';
+  'Returns one customer''s complete order tracking view: restaurant, item snapshots, Syrian-pound totals, delivery address snapshot, workflow timestamps and status history.';
 
 -- Realtime updates refresh the tracking page when the order or its timeline changes.
 do $$ begin
