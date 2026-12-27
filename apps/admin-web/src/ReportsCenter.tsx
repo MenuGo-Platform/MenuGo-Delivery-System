@@ -264,7 +264,7 @@ export default function ReportsCenter() {
     setSavingExpense(true); setNotice('');
     const { error } = await supabase.rpc('admin_record_company_expense', {
       p_expense_date: expenseDate, p_category: expenseCategory, p_amount_syp: amount,
-      p_description: expenseDescription.trim(), p_reference: expenseReference.trim() || null,
+      p_description: expenseDescription.trim(), p_reference: expenseReference.trim() || undefined,
     });
     setSavingExpense(false);
     if (error) { setNotice(`تعذر حفظ المصروف: ${error.message}`); return; }
