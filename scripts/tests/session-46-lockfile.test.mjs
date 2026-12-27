@@ -51,12 +51,12 @@ test('lockfile generator uses the pinned version and lockfile-only then frozen c
   assert.ok(generator.includes("'--lockfile-only', '--frozen-lockfile'"));
 });
 
-test('manual GitHub workflow generates, verifies and uploads the lockfile', () => {
-  const workflow = read('.github/workflows/generate-lockfile.yml');
+test('branch GitHub workflow generates, verifies and commits the lockfile', () => {
+  const workflow = read('.github/workflows/generate-pnpm-lock.yml');
   assert.ok(workflow.includes('version: 9.15.0'));
-  assert.ok(workflow.includes('pnpm install --lockfile-only --no-frozen-lockfile'));
-  assert.ok(workflow.includes('pnpm install --frozen-lockfile'));
-  assert.ok(workflow.includes('menugo-pnpm-lockfile'));
+  assert.ok(workflow.includes('pnpm lockfile:generate'));
+  assert.ok(workflow.includes('git add pnpm-lock.yaml'));
+  assert.ok(workflow.includes('git push'));
 });
 
 test('current release package includes a structurally valid pnpm lockfile', () => {
