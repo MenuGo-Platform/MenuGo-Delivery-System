@@ -1,24 +1,15 @@
--- Session 1: driver registration additions. Existing application/driver data is preserved.
 alter table public.driver_applications
   add column if not exists email text,
   add column if not exists vehicle_type text check (vehicle_type is null or vehicle_type in ('bicycle','motorcycle','car','van','other')),
   add column if not exists vehicle_plate_number text,
   add column if not exists recovery_secret_hash text;
 
--- Keep recovery secrets as one-way hashes only; plaintext is never stored.
 create or replace function public.submit_driver_application_secure(
-  p_full_name text,
-  p_phone text,
-  p_city text,
-  p_email text,
-  p_vehicle_type text,
-  p_plate_number text,
-  p_recovery_secret text
+  p_full_name text, p_phone text, p_city text, p_email text,
+  p_vehicle_type text, p_plate_number text, p_recovery_secret text
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare
-  v_uid uuid := auth.uid();
-  v_id uuid;
+declare v_uid uuid := auth.uid(); v_id uuid;
 begin
   if v_uid is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if nullif(trim(coalesce(p_full_name,'')),'') is null
@@ -31,19 +22,14 @@ begin
   if exists(select 1 from public.driver_applications a where a.user_id=v_uid and a.status in ('pending','under_review')) then
     raise exception 'لديك طلب انضمام قيد المراجعة بالفعل' using errcode='23505';
   end if;
-  insert into public.driver_applications(
-    user_id,full_name,phone,city,email,vehicle_type,vehicle_plate_number,recovery_secret_hash
-  ) values (
-    v_uid,trim(p_full_name),trim(p_phone),trim(p_city),nullif(trim(coalesce(p_email,'')),''),
-    p_vehicle_type,trim(p_plate_number),extensions.crypt(p_recovery_secret,extensions.gen_salt('bf'))
-  ) returning id into v_id;
+  insert into public.driver_applications(user_id,full_name,phone,city,email,vehicle_type,vehicle_plate_number,recovery_secret_hash)
+  values(v_uid,trim(p_full_name),trim(p_phone),trim(p_city),nullif(trim(coalesce(p_email,'')),''),p_vehicle_type,trim(p_plate_number),extensions.crypt(p_recovery_secret,extensions.gen_salt('bf')))
+  returning id into v_id;
   return v_id;
-end;
-$$;
+end; $$;
 revoke all on function public.submit_driver_application_secure(text,text,text,text,text,text,text) from public,anon;
 grant execute on function public.submit_driver_application_secure(text,text,text,text,text,text,text) to authenticated;
 
--- Create and link the selected vehicle when an approved driver record is first created.
 create or replace function public.create_driver_vehicle_from_application()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare v_app public.driver_applications%rowtype; v_vehicle uuid;
@@ -56,14 +42,11 @@ begin
   returning id into v_vehicle;
   new.vehicle_id := v_vehicle;
   return new;
-end;
-$$;
+end; $$;
 drop trigger if exists drivers_create_vehicle_from_application on public.drivers;
-create trigger drivers_create_vehicle_from_application
-before insert on public.drivers
+create trigger drivers_create_vehicle_from_application before insert on public.drivers
 for each row execute function public.create_driver_vehicle_from_application();
 
--- Driver-facing preferences expose Push and email only. Legacy SMS/WhatsApp rows remain untouched.
 create or replace function public.get_my_notification_preferences()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v_uid uuid := auth.uid(); v_result jsonb;
@@ -73,8 +56,7 @@ begin
   from (values ('push'),('email')) ch(channel)
   left join public.user_notification_preferences pref on pref.user_id=v_uid and pref.channel=ch.channel;
   return coalesce(v_result,'{}'::jsonb);
-end;
-$$;
+end; $$;
 revoke all on function public.get_my_notification_preferences() from public,anon;
 grant execute on function public.get_my_notification_preferences() to authenticated;
 
@@ -89,15 +71,12 @@ begin
   select * into v_user from auth.users where id=v_uid;
   if p_enabled and p_channel='email' and (v_user.email is null or v_user.email_confirmed_at is null) then
     raise exception 'يجب توثيق البريد الإلكتروني قبل تفعيل إشعارات البريد' using errcode='22023';
-  elsif p_enabled and p_channel='push' and not exists(
-    select 1 from public.device_push_tokens t where t.user_id=v_uid and t.is_active
-  ) then
+  elsif p_enabled and p_channel='push' and not exists(select 1 from public.device_push_tokens t where t.user_id=v_uid and t.is_active) then
     raise exception 'لم يتم تسجيل جهاز لاستقبال إشعارات Push' using errcode='22023';
   end if;
   insert into public.user_notification_preferences(user_id,channel,enabled,updated_at)
   values(v_uid,p_channel,p_enabled,now())
   on conflict(user_id,channel) do update set enabled=excluded.enabled,updated_at=now();
-end;
-$$;
+end; $$;
 revoke all on function public.set_my_notification_preference(text,boolean) from public,anon;
 grant execute on function public.set_my_notification_preference(text,boolean) to authenticated;
