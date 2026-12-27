@@ -85,7 +85,15 @@ async function createVapidAuthorization(endpoint: string, config: VapidConfig): 
   const header = encodeBase64Url(encoder.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const payload = encodeBase64Url(encoder.encode(JSON.stringify({ aud: audience, exp: now + 12 * 60 * 60, sub: config.subject })));
   const unsigned = `${header}.${payload}`;
-  // Cloudflare's Workers type definitions omit the Web Crypto JWK overload; the runtime API accepts a JsonWebKey here.\n  const key = await crypto.subtle.importKey('jwk', vapidJwk(config) as unknown as BufferSource, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  // Cloudflare's Workers type definitions omit the Web Crypto JWK overload; the runtime API accepts a JsonWebKey here.
+  const importJwk = crypto.subtle.importKey.bind(crypto.subtle) as unknown as (
+    format: 'jwk',
+    keyData: JsonWebKey,
+    algorithm: AlgorithmIdentifier,
+    extractable: boolean,
+    keyUsages: KeyUsage[],
+  ) => Promise<CryptoKey>;
+  const key = await importJwk('jwk', vapidJwk(config), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(unsigned)));
   return `vapid t=${unsigned}.${encodeBase64Url(signature)}, k=${config.publicKey}`;
 }
