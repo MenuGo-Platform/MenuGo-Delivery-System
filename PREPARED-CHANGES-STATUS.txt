@@ -1,0 +1,12 @@
+MenuGo Delivery System - partial prepared archive
+
+Applied:
+- apps/admin-web/src/App.tsx: imports, tab type, financeAccess-gated tab button and component rendering.
+- .gitignore already contained .env, .env.*, and !.env.example; unchanged.
+
+Intentionally not completed:
+- pnpm-lock.yaml: unchanged. Run the two requested pnpm lockfile-only commands from the real repository root.
+- Git tracking removal: ZIP has no .git metadata, so run git rm --cached apps/driver-app/.env in the real local clone.
+- apps/driver-app/.env is intentionally omitted from this distributable archive to avoid distributing environment secrets. The source archive supplied by the user was not modified; retain the local original securely.
+- Payout workflow/database implementation remains unimplemented pending verification of accounting policy and migrations.
+- No Supabase database operations were performed.
