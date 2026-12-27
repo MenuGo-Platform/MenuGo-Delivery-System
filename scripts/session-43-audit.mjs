@@ -175,7 +175,7 @@ export function runSession43Audit() {
       && overload.required.every((key) => keySet.has(key)));
   });
 
-  const authOnlyRpcMigration = read('supabase/migrations/20261227210000_restrict_auth_only_rpc_anonymous_access.sql');
+  const authOnlyRpcMigration = read('supabase/migrations/20261227214256_restrict_auth_only_rpc_anonymous_access.sql');
   const authOnlyRpcNames = ['create_customer_order','create_customer_order_with_notes','get_order_contact_details','restaurant_update_order_status','review_restaurant_application','save_customer_address','submit_restaurant_application'];
   const authOnlyRpcMigrationLower = authOnlyRpcMigration.toLowerCase();
   const authOnlyRpcGrantsOk = authOnlyRpcNames.every((name) =>
