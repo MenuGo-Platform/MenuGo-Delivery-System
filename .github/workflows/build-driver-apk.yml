@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: menugo-driver-apk
@@ -16,12 +16,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout latest main
+      - name: Checkout review branch
         uses: actions/checkout@v4
         with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: true
+          ref: fix/github-preflight-2026-12
+          persist-credentials: false
 
       - name: Verify source commit
         run: |
@@ -35,35 +34,13 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.13.1
+          node-version: 22.13.0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.0
           run_install: false
-
-      - name: Generate workspace lockfile
-        run: node scripts/generate-pnpm-lock.mjs
-
-      - name: Commit generated lockfile
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pnpm-lock.yaml
-
-          if ! git diff --cached --quiet; then
-            git commit -m "Generate pnpm workspace lockfile"
-            git push origin HEAD:main
-          fi
-
-      - name: Verify final build commit
-        run: |
-          echo "================================"
-          echo "FINAL BUILD COMMIT"
-          git rev-parse HEAD
-          git log -1 --oneline
-          echo "================================"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
