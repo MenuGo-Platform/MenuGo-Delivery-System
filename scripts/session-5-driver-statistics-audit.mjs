@@ -19,8 +19,8 @@ const checks = [
 ];
 const triggerHardening = read('supabase/migrations/20261227205200_harden_driver_daily_order_trigger.sql');
 const triggerHardeningChecks = [
-  ['daily accepted-order trigger uses an empty search_path', /alter function public\\.record_driver_daily_accepted_order\\(\\) set search_path = ''/i.test(triggerHardening)],
-  ['daily accepted-order trigger cannot be called directly by client roles', /revoke all on function public\\.record_driver_daily_accepted_order\\(\\) from public, anon, authenticated, service_role/i.test(triggerHardening)],
+  ['daily accepted-order trigger uses an empty search_path', /alter function public\.record_driver_daily_accepted_order\(\) set search_path = ''/i.test(triggerHardening)],
+  ['daily accepted-order trigger cannot be called directly by client roles', /revoke all on function public\.record_driver_daily_accepted_order\(\) from public, anon, authenticated, service_role/i.test(triggerHardening)],
 ];
 checks.push(...triggerHardeningChecks);
 let failed=0;
