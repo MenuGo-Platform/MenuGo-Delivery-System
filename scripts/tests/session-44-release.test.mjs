@@ -8,8 +8,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
 test('CI blocks missing lockfiles and uses frozen dependency installation', () => {
-  const workflow = read('.github/workflows/ci.yml');
-  assert.match(workflow, /pnpm-lock\.yaml is missing/);
+  const workflow = read('.github/workflows/verify-project.yml');
+  const lockfilePreflight = read('scripts/lockfile-preflight.mjs');
+  assert.match(lockfilePreflight, /pnpm-lock\.yaml is missing/);
   assert.match(workflow, /pnpm install --frozen-lockfile/);
   assert.match(workflow, /pnpm verify/);
 });
