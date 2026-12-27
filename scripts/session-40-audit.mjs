@@ -45,7 +45,7 @@ check(
   'A worker batch limit lacks explicit NULL validation.'
 );
 
-const payoutRequestsMigration = read('supabase/migrations/20261227214336_driver_payout_requests_base.sql').toLowerCase();
+const payoutRequestsMigration = read('supabase/migrations/20261226181000_driver_payout_requests_base.sql').toLowerCase();
 check(
   payoutRequestsMigration.includes('create table if not exists public.driver_payout_requests')
     && payoutRequestsMigration.includes('enable row level security')
