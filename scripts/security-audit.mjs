@@ -94,7 +94,7 @@ check(
   'Session 34 hardening migration is missing the RLS safety net or append-only database triggers.'
 );
 
-const payoutRpcHardening = read('supabase/migrations/20261227210100_harden_driver_payout_admin_rpc_search_path.sql').toLowerCase();
+const payoutRpcHardening = read('supabase/migrations/20261227214316_harden_driver_payout_admin_rpc_search_path.sql').toLowerCase();
 const payoutRpcHardeningComplete = payoutRpcHardening.includes("alter function public.admin_list_driver_payout_requests(text) set search_path = ''")
   && payoutRpcHardening.includes("alter function public.admin_review_driver_payout_request(uuid, text, text) set search_path = ''");
 check(
