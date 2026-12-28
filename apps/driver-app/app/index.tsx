@@ -281,7 +281,7 @@ export default function HomeScreen() {
       const { data, error } = await supabase.from('governorates' as any).select('name_ar').eq('is_active', true).order('sort_order');
       if (!active) return;
       if (error) setMessage('تعذر تحميل قائمة المحافظات. حاول تحديث التطبيق.');
-      else setGovernorates((data ?? []) as Array<{ name_ar: string }>);
+      else setGovernorates((data ?? []) as unknown as Array<{ name_ar: string }>);
     })();
     return () => { active = false; };
   }, []);
