@@ -4,7 +4,12 @@ name: MenuGo full verification
 on:
   push:
     branches:
+      - main
       - fix/github-preflight-2026-12
+      - fix/ci-triggers-20261228
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
