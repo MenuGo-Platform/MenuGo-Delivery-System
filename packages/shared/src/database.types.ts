@@ -1216,6 +1216,7 @@ export type Database = {
       }
       driver_applications: {
         Row: {
+          governorate: string | null
           city: string
           created_at: string
           email: string | null
@@ -1235,6 +1236,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          governorate?: string | null
           city: string
           created_at?: string
           email?: string | null
@@ -1253,6 +1255,7 @@ export type Database = {
           vehicle_type?: string | null
         }
         Update: {
+          governorate?: string | null
           city?: string
           created_at?: string
           email?: string | null
@@ -1286,6 +1289,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      governorates: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en: string
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       driver_daily_order_stats: {
         Row: {
