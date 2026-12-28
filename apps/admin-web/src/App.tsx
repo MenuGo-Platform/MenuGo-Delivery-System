@@ -858,7 +858,7 @@ export default function App() {
     const targetEmail = email.trim().toLowerCase();
     if (!targetEmail) return setMessage('أدخل البريد الإلكتروني أولاً.');
     setBusy(true); setMessage('');
-    const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
+    const redirectTo = new URL(import.meta.env.BASE_URL, 'https://menugo-platform.github.io').toString();
     const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo });
     setBusy(false);
     if (error) setMessage(`تعذر إرسال رابط الاستعادة: ${error.message}`);
