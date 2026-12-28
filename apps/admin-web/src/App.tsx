@@ -183,6 +183,9 @@ export default function App() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
@@ -726,7 +729,11 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => {
       setSignedIn(Boolean(data.session)); setSessionReady(true);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setMessage('أدخل كلمة المرور الجديدة لحسابك.');
+      }
       setSignedIn(Boolean(session)); setSessionReady(true);
     });
     return () => listener.subscription.unsubscribe();
@@ -844,6 +851,33 @@ export default function App() {
     setBusy(false);
     if (error) setMessage(error.message);
     else setMessage('تم تسجيل الدخول؛ يجري التحقق من صلاحية المدير.');
+  }
+
+  async function requestPasswordReset() {
+    if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
+    const targetEmail = email.trim().toLowerCase();
+    if (!targetEmail) return setMessage('أدخل البريد الإلكتروني أولاً.');
+    setBusy(true); setMessage('');
+    const redirectTo = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
+    const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, { redirectTo });
+    setBusy(false);
+    if (error) setMessage(`تعذر إرسال رابط الاستعادة: ${error.message}`);
+    else setMessage('إذا كان البريد مسجلاً، سيصلك رابط إعادة تعيين كلمة المرور. افحص صندوق الوارد والرسائل غير المرغوب فيها.');
+  }
+
+  async function saveRecoveredPassword() {
+    if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
+    if (newPassword.length < 8) return setMessage('كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
+    if (newPassword !== confirmNewPassword) return setMessage('كلمتا المرور غير متطابقتين.');
+    setBusy(true); setMessage('');
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setBusy(false);
+    if (error) setMessage(`تعذر تحديث كلمة المرور: ${error.message}`);
+    else {
+      setRecoveryMode(false); setNewPassword(''); setConfirmNewPassword(''); setPassword('');
+      await supabase.auth.signOut();
+      setMessage('تم تحديث كلمة المرور بنجاح. سجّل الدخول الآن بكلمة المرور الجديدة.');
+    }
   }
 
   async function signInAdminWithGoogle() {
@@ -1024,13 +1058,20 @@ export default function App() {
     {!hasPortalAccess ? <section className="hero">
       <p className="eyebrow">بوابة الإدارة والعمليات</p><h1>إدارة السائقين بأمان</h1>
       <p>لا يتم إنشاء صلاحية إدارية من صفحة الدخول؛ تُمنح الأدوار من داخل النظام بواسطة المالك.</p>
-      <div className="auth-card"><h2>دخول المدير — رابط خاص</h2>
-        <label>البريد الإلكتروني</label><input dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" />
-        <label>رقم الهاتف</label><input dir="ltr" value={phone} onChange={e => setPhone(normalizeDigits(e.target.value))} autoComplete="off" />
-        <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
-        <button disabled={busy} onClick={() => void signInAdminWithPassword('email')}>الدخول بالبريد وكلمة المرور</button>
-        <button className="secondary" disabled={busy} onClick={() => void signInAdminWithPassword('phone')}>الدخول بالهاتف وكلمة المرور</button>
-        <button className="secondary" disabled={busy} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
+      <div className="auth-card"><h2>{recoveryMode ? 'تعيين كلمة مرور جديدة' : 'دخول المدير — رابط خاص'}</h2>
+        {recoveryMode ? <>
+          <label>كلمة المرور الجديدة</label><input dir="ltr" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" />
+          <label>تأكيد كلمة المرور</label><input dir="ltr" type="password" value={confirmNewPassword} onChange={e => setConfirmNewPassword(e.target.value)} autoComplete="new-password" />
+          <button disabled={busy} onClick={() => void saveRecoveredPassword()}>حفظ كلمة المرور الجديدة</button>
+        </> : <>
+          <label>البريد الإلكتروني</label><input dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
+          <label>رقم الهاتف</label><input dir="ltr" value={phone} onChange={e => setPhone(normalizeDigits(e.target.value))} autoComplete="off" />
+          <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+          <button disabled={busy} onClick={() => void signInAdminWithPassword('email')}>الدخول بالبريد وكلمة المرور</button>
+          <button className="secondary" disabled={busy} onClick={() => void signInAdminWithPassword('phone')}>الدخول بالهاتف وكلمة المرور</button>
+          <button className="secondary" disabled={busy} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
+          <button className="secondary" disabled={busy} onClick={() => void requestPasswordReset()}>نسيت كلمة المرور؟ أرسل رابط الاستعادة</button>
+        </>}
         {message && <p role="status">{message}</p>}
       </div>
     </section> : <section className="operations">
