@@ -156,6 +156,8 @@ export default function HomeScreen() {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [city, setCity] = useState('');
+  const [governorate, setGovernorate] = useState('');
+  const [governorates, setGovernorates] = useState<Array<{ name_ar: string }>>([]);
   const [recoveryStep, setRecoveryStep] = useState<'phone' | 'otp' | 'new_password'>('phone');
   const [recoverySessionId, setRecoverySessionId] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -270,6 +272,18 @@ export default function HomeScreen() {
     setAssignments(cards);
   }, []);
 
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    void (async () => {
+      const { data, error } = await supabase.from('governorates' as any).select('name_ar').eq('is_active', true).order('sort_order');
+      if (!active) return;
+      if (error) setMessage('تعذر تحميل قائمة المحافظات. حاول تحديث التطبيق.');
+      else setGovernorates((data ?? []) as Array<{ name_ar: string }>);
+    })();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const applyRegistrationIntent = (url: string | null | undefined) => {
@@ -719,7 +733,7 @@ export default function HomeScreen() {
         setMessage('أدخل رمز واتساب في الخانة المخصصة ثم اضغط تأكيد الرمز.');
         return;
       }
-      if (!fullName.trim() || !city.trim() || !plateNumber.trim()) { setMessage('أدخل الاسم الكامل والبلدة ورقم المركبة.'); return; }
+      if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim()) { setMessage('أدخل الاسم الكامل والمحافظة والبلدة ورقم المركبة.'); return; }
       if (password !== confirmPassword) { setMessage('كلمتا المرور غير متطابقتين.'); return; }
       setBusy(true); setMessage('');
       const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
@@ -760,7 +774,7 @@ export default function HomeScreen() {
   async function verifyDriverRegistration() {
     if (!supabase || !registrationSessionId) { setMessage('اطلب رمز تحقق جديداً أولاً.'); return; }
     if (!/^\d{4,8}$/.test(registrationCode.trim())) { setMessage('أدخل رمز واتساب المكوّن من 4 إلى 8 أرقام.'); return; }
-    if (!fullName.trim() || !city.trim() || !plateNumber.trim() || password.length < 8 || password !== confirmPassword) {
+    if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim() || password.length < 8 || password !== confirmPassword) {
       setMessage('راجع بيانات التسجيل وكلمتي المرور قبل المتابعة.'); return;
     }
     setBusy(true); setMessage('جارٍ التحقق من الرمز...');
@@ -776,7 +790,7 @@ export default function HomeScreen() {
     const registration = await supabase.functions.invoke('driver-whatsapp-otp', {
       body: {
         action: 'register', proof: verification.data.proof, phone: phone.trim(),
-        full_name: fullName.trim(), city: city.trim(), password,
+        full_name: fullName.trim(), governorate: governorate.trim(), city: city.trim(), password,
         vehicle_type: vehicleType, vehicle_plate_number: plateNumber.trim(),
       },
     });
@@ -1135,6 +1149,8 @@ export default function HomeScreen() {
         {authMode === 'register' && <>
           <Text style={styles.label}>الاسم الكامل</Text>
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder="الاسم الكامل" />
+          <Text style={styles.label}>المحافظة</Text>
+          {governorates.length > 0 ? <View style={styles.vehicleChoices}>{governorates.map((item) => <TouchableOpacity key={item.name_ar} onPress={() => setGovernorate(item.name_ar)} style={[styles.vehicleChoice, governorate === item.name_ar && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, governorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text></TouchableOpacity>)}</View> : <Text style={styles.body}>لا توجد محافظات مفعّلة حالياً. يرجى مراجعة إعدادات المحافظات في لوحة الإدارة.</Text>}
           <Text style={styles.label}>البلدة</Text>
           <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="البلدة" />
           <Text style={styles.label}>نوع المركبة</Text>
