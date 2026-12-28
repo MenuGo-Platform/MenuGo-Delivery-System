@@ -22,5 +22,11 @@ GRANT EXECUTE ON FUNCTION public.is_order_assigned_driver(uuid) TO authenticated
 REVOKE EXECUTE ON FUNCTION public.is_order_customer(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_order_customer(uuid) TO authenticated, service_role;
 
--- Trigger-only helper: triggers continue to run it without granting RPC execution.
-REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated, service_role;
+-- This event-trigger helper exists in production but is absent from clean installs.
+DO $$
+BEGIN
+  IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated, service_role';
+  END IF;
+END
+$$;
