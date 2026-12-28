@@ -188,6 +188,7 @@ export default function HomeScreen() {
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileCity, setProfileCity] = useState('');
+  const [profileGovernorate, setProfileGovernorate] = useState('');
   const [profileOriginal, setProfileOriginal] = useState<Record<string, string>>({});
   const [profileChangeStatus, setProfileChangeStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
   const [profilePassword, setProfilePassword] = useState('');
@@ -322,7 +323,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!supabase || !session?.user.id) {
-      setProfileName(''); setProfilePhone(''); setProfilePassword(''); setProfileCity(''); setProfileOriginal({}); setProfileChangeStatus(null);
+      setProfileName(''); setProfilePhone(''); setProfilePassword(''); setProfileCity(''); setProfileGovernorate(''); setProfileOriginal({}); setProfileChangeStatus(null);
       setVehicleMake(''); setVehicleModel(''); setVehicleColor('');
       setProfileVisible(false);
       return;
@@ -333,18 +334,18 @@ export default function HomeScreen() {
       if (!active) return;
       const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,make,model,color)').eq('user_id', session.user.id).maybeSingle();
       if (!active) return;
-      const { data: application } = await supabase!.from('driver_applications').select('city,vehicle_type,vehicle_plate_number').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data: application } = await supabase!.from('driver_applications') .select('city,governorate,vehicle_type,vehicle_plate_number').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       const { data: pendingRequest } = await supabase!.from('driver_profile_change_requests').select('status').eq('user_id', session.user.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
       const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
       const values = {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
-        phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '',
+        phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '', governorate: application?.governorate ?? '',
         vehicle_type: currentVehicle?.vehicle_type ?? application?.vehicle_type ?? 'car', plate_number: currentVehicle?.plate_number ?? application?.vehicle_plate_number ?? '',
         make: currentVehicle?.make ?? '', model: currentVehicle?.model ?? '', color: currentVehicle?.color ?? '',
       };
       setProfileOriginal(values);
-      setProfileName(values.full_name); setProfilePhone(values.phone); setProfileCity(values.city);
+      setProfileName(values.full_name); setProfilePhone(values.phone); setProfileCity(values.city); setProfileGovernorate(values.governorate);
       setAvatarPreview(data?.avatar_url ?? null);
       setVehicleType(values.vehicle_type as 'bicycle'|'motorcycle'|'car'|'van'|'other');
       setPlateNumber(values.plate_number); setVehicleMake(values.make); setVehicleModel(values.model); setVehicleColor(values.color);
@@ -824,7 +825,7 @@ export default function HomeScreen() {
     // Phone is immutable in profile requests until a verified Auth-phone change flow exists.
     const changes: Record<string, string> = {};
     const proposed: Record<string, string> = {
-      full_name: profileName.trim(), city: profileCity.trim(),
+      full_name: profileName.trim(), governorate: profileGovernorate.trim(), city: profileCity.trim(),
       vehicle_type: vehicleType, plate_number: plateNumber.trim(), make: vehicleMake.trim(),
       model: vehicleModel.trim(), color: vehicleColor.trim(),
     };
@@ -1233,6 +1234,8 @@ export default function HomeScreen() {
           <Text style={styles.label}>رقم الهاتف</Text>
           <TextInput style={[styles.input, { opacity: 0.7 }]} value={profilePhone} editable={false} selectTextOnFocus={false} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
           <Text style={styles.small}>رقم الهاتف للقراءة فقط حالياً، ولا يمكن تغييره من الملف الشخصي.</Text>
+          <Text style={styles.label}>المحافظة</Text>
+          <View style={styles.vehicleChoices}>{governorates.map((item) => <TouchableOpacity key={item.name_ar} onPress={() => setProfileGovernorate(item.name_ar)} style={[styles.vehicleChoice, profileGovernorate === item.name_ar && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, profileGovernorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text></TouchableOpacity>)}</View>
           <Text style={styles.label}>البلدة</Text>
           <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="البلدة" />
           <Text style={styles.preferenceTitle}>بيانات المركبة</Text>
