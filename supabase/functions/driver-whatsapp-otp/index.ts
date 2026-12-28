@@ -183,12 +183,17 @@ Deno.serve(async (req: Request) => {
       const payload = await readToken(proof, key);
       const phone = typeof body.phone === "string" ? body.phone.trim() : "";
       const fullName = typeof body.full_name === "string" ? body.full_name.trim() : "";
+      const governorate = typeof body.governorate === "string" ? body.governorate.trim() : "";
       const city = typeof body.city === "string" ? body.city.trim() : "";
       const password = typeof body.password === "string" ? body.password : "";
       if (!payload || payload.purpose !== "driver_registration" || payload.phone !== phone ||
           !/^\+[1-9]\d{7,14}$/.test(phone) || fullName.length < 2 || fullName.length > 120 ||
-          city.length < 2 || city.length > 100 || password.length < 8) {
-        return json({ error: "Verified phone, name, city and a password of at least 8 characters are required" }, 400);
+          governorate.length < 2 || governorate.length > 100 || city.length < 2 || city.length > 100 || password.length < 8) {
+        return json({ error: "Verified phone, name, governorate, city and a password of at least 8 characters are required" }, 400);
+      }
+      const governorateRows = await db("/rest/v1/governorates?select=name_ar&name_ar=eq." + encodeURIComponent(governorate) + "&is_active=eq.true", { method: "GET" });
+      if (!Array.isArray(governorateRows) || governorateRows.length !== 1) {
+        return json({ error: "Please choose an active governorate from the list" }, 400);
       }
       if (!await consumeProof(payload)) return json({ error: "Phone verification proof has already been used or expired" }, 409);
 
@@ -204,7 +209,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: createResponse.status === 422 ? "This phone number is already registered" : "Could not create driver account" }, createResponse.status === 422 ? 409 : 502);
       }
       const application = {
-        user_id: created.id, full_name: fullName, phone, city,
+        user_id: created.id, full_name: fullName, phone, governorate, city,
         ...(email ? { email } : {}),
         ...(typeof body.experience_notes === "string" ? { experience_notes: body.experience_notes.slice(0, 2000) } : {}),
         ...(typeof body.vehicle_type === "string" ? { vehicle_type: body.vehicle_type.slice(0, 80) } : {}),
