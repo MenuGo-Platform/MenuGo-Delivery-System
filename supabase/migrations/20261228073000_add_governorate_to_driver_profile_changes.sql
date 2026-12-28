@@ -2,7 +2,7 @@ create or replace function public.submit_driver_profile_change_request(p_changes
 returns uuid
 language plpgsql
 security definer
-set search_path to ''
+set search_path = ''
 as $function$
 declare v_user_id uuid := auth.uid(); v_driver_id uuid; v_key text; v_value text; v_id uuid;
 begin
@@ -30,7 +30,7 @@ create or replace function public.admin_review_driver_profile_change_request(p_r
 returns void
 language plpgsql
 security definer
-set search_path to ''
+set search_path = ''
 as $function$
 declare v_request public.driver_profile_change_requests%rowtype; v_changes jsonb;
 begin
