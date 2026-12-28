@@ -3,6 +3,13 @@ name: Build MenuGo Driver APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/driver-app/**'
+      - 'packages/shared/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/build-driver-apk.yml'
 
 permissions:
   contents: read
@@ -16,10 +23,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout review branch
+      - name: Checkout requested source commit
         uses: actions/checkout@v4
         with:
-          ref: fix/github-preflight-2026-12
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Verify source commit
