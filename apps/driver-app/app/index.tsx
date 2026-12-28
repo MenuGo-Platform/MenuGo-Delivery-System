@@ -648,8 +648,8 @@ export default function HomeScreen() {
     }
   }
 
-  async function enablePushNotifications() {
-    if (!supabase || !session?.user.id) return;
+  async function enablePushNotifications(): Promise<boolean> {
+    if (!supabase || !session?.user.id) return false;
     try {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
@@ -660,25 +660,31 @@ export default function HomeScreen() {
       const current = await Notifications.getPermissionsAsync();
       const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
       if (permission.status !== 'granted') {
-        setPushRegistrationStatus('لم تمنح إذن الإشعارات. يمكنك تفعيله لاحقاً من إعدادات الجهاز.');
-        return;
+        setPushRegistrationStatus('لم تمنح إذن الإشعارات. فعّل الإذن حتى تتمكن من استقبال عروض الطلبات أثناء إطفاء الشاشة.');
+        return false;
       }
       const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
         || Constants.easConfig?.projectId
         || Constants.expoConfig?.extra?.eas?.projectId;
       if (!projectId) {
-        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. أضف EXPO_PUBLIC_EAS_PROJECT_ID قبل بناء التطبيق.');
-        return;
+        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. لا يمكن تسجيل إشعارات Push لهذا الجهاز.');
+        return false;
       }
       const token = await Notifications.getExpoPushTokenAsync({ projectId });
       const { error } = await supabase.rpc('register_my_push_token', {
         p_token: token.data,
         p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
       });
-      if (error) setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات: ${error.message}`);
-      else { setDriverNotificationPreferences(current => ({ ...current, push: true })); setPushRegistrationStatus('تم تسجيل جهازك لاستقبال إشعارات المهام والطلبات.'); }
+      if (error) {
+        setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات: ${error.message}`);
+        return false;
+      }
+      setDriverNotificationPreferences(current => ({ ...current, push: true }));
+      setPushRegistrationStatus('تم تسجيل جهازك لاستقبال إشعارات المهام والطلبات.');
+      return true;
     } catch (error) {
       setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر تفعيل إشعارات الجهاز.');
+      return false;
     }
   }
 
@@ -891,6 +897,12 @@ export default function HomeScreen() {
     setMessage('');
     if (available) {
       try {
+        const pushReady = await enablePushNotifications();
+        if (!pushReady) {
+          setBusy(false);
+          setMessage('فعّل إشعارات هذا الجهاز أولاً حتى تصلك عروض الطلبات عندما تكون متاحاً، حتى لو كانت الشاشة مطفأة.');
+          return;
+        }
         const servicesEnabled = await Location.hasServicesEnabledAsync();
         if (!servicesEnabled) {
           setBusy(false);
