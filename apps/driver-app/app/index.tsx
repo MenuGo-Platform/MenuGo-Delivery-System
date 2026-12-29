@@ -32,6 +32,7 @@ type DriverRecord = {
   id: string;
   vehicle_id?: string | null;
   approval_status: string;
+  employment_status: string;
   availability_status: string;
   vehicles?: {
     vehicle_type?: string;
@@ -203,7 +204,7 @@ export default function HomeScreen() {
     if (!supabase) return;
     const { data: driverData, error: driverError } = await supabase
       .from('drivers')
-      .select('id,vehicle_id,approval_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
+      .select('id,vehicle_id,approval_status,employment_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
       .eq('user_id', userId)
       .maybeSingle();
 
@@ -900,6 +901,15 @@ export default function HomeScreen() {
         if (permission.status !== 'granted') {
           setBusy(false);
           setMessage('يجب السماح للتطبيق باستخدام الموقع أثناء الاستخدام حتى تتمكن من استقبال الطلبات.');
+          return;
+        }
+        let backgroundPermission = await Location.getBackgroundPermissionsAsync();
+        if (backgroundPermission.status !== 'granted') {
+          backgroundPermission = await Location.requestBackgroundPermissionsAsync();
+        }
+        if (backgroundPermission.status !== 'granted') {
+          setBusy(false);
+          setMessage('لتظهر على خريطة الإدارة أثناء عمل التطبيق بالخلفية، يجب السماح بمشاركة الموقع دائماً أثناء الدوام.');
           return;
         }
       } catch (error) {
