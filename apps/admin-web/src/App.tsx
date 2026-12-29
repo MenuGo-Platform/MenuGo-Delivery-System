@@ -1140,7 +1140,7 @@ export default function App() {
         </div>
 
         <section className="ops-section">
-          <div className="section-heading"><div><h3>مواقع السائقين على الخريطة</h3><p className="muted">تظهر العلامات ذات تحديث موقع لا يتجاوز 90 ثانية. الأخضر متاح، والأزرق مشغول، والذهبي عرض بانتظار الرد أو متوقف مؤقتاً، والرمادي غير متصل.</p></div></div>
+          <div className="section-heading"><div><h3>مواقع السائقين على الخريطة</h3><p className="muted">تظهر مواقع السائقين المعروفة خلال آخر 24 ساعة؛ الموقع الحديث ملوّن حسب الحالة، والرمادي يعني آخر موقع معروف غير حديث. الأخضر متاح، والأزرق مشغول، والذهبي عرض بانتظار الرد أو متوقف مؤقتاً.</p></div></div>
           <OperationsMap drivers={operationsSnapshot?.drivers ?? []} />
           <div className="ops-driver-list">
             {(operationsSnapshot?.drivers ?? []).map(driver => <article key={driver.driver_id}>

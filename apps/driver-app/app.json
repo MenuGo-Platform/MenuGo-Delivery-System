@@ -13,7 +13,7 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "نستخدم موقعك لإسناد الطلبات ومتابعة التوصيل أثناء العمل.",
-          "locationAlwaysAndWhenInUsePermission": "نستخدم موقعك في الخلفية أثناء تنفيذ طلب توصيل نشط فقط.",
+          "locationAlwaysAndWhenInUsePermission": "نستخدم موقعك في الخلفية أثناء دوامك عند تفعيل استقبال الطلبات، وأثناء تنفيذ طلب توصيل نشط. يراه المدير خلال الدوام، والعميل فقط أثناء طلبه النشط.",
           "isAndroidBackgroundLocationEnabled": true,
           "isIosBackgroundLocationEnabled": true
         }

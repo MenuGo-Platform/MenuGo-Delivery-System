@@ -9,6 +9,7 @@ const supabase = read('apps/driver-app/lib/supabase.ts');
 const envExample = read('apps/driver-app/.env.example');
 const appConfig = read('apps/driver-app/app.config.js');
 const types = read('packages/shared/src/database.types.ts');
+const liveLocationTask = read('apps/driver-app/tasks/live-location.ts');
 const failures = [];
 const checks = [
   ['Driver app has no payout request RPC or withdrawal form', !/driver_request_payout|submitPayoutRequest|payoutMethod|payoutDetails|إرسال طلب السحب/.test(driver + wallet) && !types.includes('driver_request_payout:')],
@@ -20,7 +21,7 @@ const checks = [
   ['Driver env template targets the expected Supabase project without embedding a key', /https:\/\/megrugtuidopwbuckpoo\.supabase\.co/.test(envExample) && /^EXPO_PUBLIC_SUPABASE_ANON_KEY=$/m.test(envExample)],
   ['Android Google Maps key is wired through build-time configuration', /GOOGLE_MAPS_API_KEY/.test(appConfig) && /^GOOGLE_MAPS_API_KEY=$/m.test(envExample)],
   ['Start shift checks Android location services and foreground permission', /hasServicesEnabledAsync/.test(driver) && /requestForegroundPermissionsAsync/.test(driver)],
-  ['Dispatch GPS heartbeat reports Supabase RPC errors instead of swallowing them', /تعذر حفظ موقعك في قاعدة البيانات/.test(driver)],
+  ['Dispatch GPS heartbeat reports Supabase RPC errors instead of swallowing them', driver.includes('تعذر مشاركة موقع الدوام مع الإدارة:') && liveLocationTask.includes('Dispatch GPS heartbeat failed:') && liveLocationTask.includes('Assignment location publish failed:')],
   ['Active delivery tracking checks that device GPS services are enabled', /خدمة GPS مغلقة في الهاتف/.test(driver)],
   ['Driver delivery confirmation uses OTP and GPS accuracy', driver.includes('driver_confirm_delivery') && driver.includes('p_accuracy_meters: position.coords.accuracy') && types.includes('driver_confirm_delivery:')],
 ];

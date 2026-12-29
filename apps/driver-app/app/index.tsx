@@ -32,6 +32,7 @@ type DriverRecord = {
   id: string;
   vehicle_id?: string | null;
   approval_status: string;
+  employment_status: string;
   availability_status: string;
   vehicles?: {
     vehicle_type?: string;
@@ -203,7 +204,7 @@ export default function HomeScreen() {
     if (!supabase) return;
     const { data: driverData, error: driverError } = await supabase
       .from('drivers')
-      .select('id,vehicle_id,approval_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
+      .select('id,vehicle_id,approval_status,employment_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
       .eq('user_id', userId)
       .maybeSingle();
 
@@ -418,49 +419,8 @@ export default function HomeScreen() {
     };
   }, [session?.user.id, loadDashboard]);
 
-  // Dispatch needs a recent driver position. This foreground heartbeat runs
-  // only while the approved driver is marked available; accepted assignments
-  // use the separate foreground/background live-tracking lifecycle below.
-  useEffect(() => {
-    const client = supabase;
-    if (!client || !session?.user.id || !driver?.id
-      || driver.approval_status !== 'approved' || driver.availability_status !== 'available') return;
-    let active = true;
-    const publishLocation = async () => {
-      try {
-        const servicesEnabled = await Location.hasServicesEnabledAsync();
-        if (!active) return;
-        if (!servicesEnabled) {
-          setMessage('خدمة الموقع GPS مغلقة في الهاتف. فعّل الموقع من إعدادات الجهاز ثم أعد المحاولة.');
-          return;
-        }
-        let permission = await Location.getForegroundPermissionsAsync();
-        if (permission.status !== 'granted') permission = await Location.requestForegroundPermissionsAsync();
-        if (!active || permission.status !== 'granted') {
-          if (active) setMessage('لم تسمح للتطبيق باستخدام الموقع. امنح إذن الموقع أثناء الاستخدام لتفعيل استقبال الطلبات.');
-          return;
-        }
-        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        if (!active) return;
-        const { data, error } = await client.rpc('driver_record_dispatch_location', {
-          p_latitude: position.coords.latitude,
-          p_longitude: position.coords.longitude,
-          p_accuracy_meters: position.coords.accuracy ?? undefined,
-          p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 && position.coords.heading < 360 ? position.coords.heading : undefined,
-          p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : undefined,
-        });
-        if (!active) return;
-        const result = asRpcObject(data);
-        if (error) setMessage(`تعذر حفظ موقعك في قاعدة البيانات: ${error.message}`);
-        else if (result?.ok === false && result.reason === 'driver_not_available') setMessage('لم يتم تفعيل حالة استقبال الطلبات في حسابك بعد.');
-      } catch (error) {
-        if (active) setMessage(error instanceof Error ? `تعذر تحديد موقعك: ${error.message}` : 'تعذر تحديد موقعك. تحقق من GPS والإنترنت.');
-      }
-    };
-    void publishLocation();
-    const heartbeat = setInterval(() => { void publishLocation(); }, 30_000);
-    return () => { active = false; clearInterval(heartbeat); };
-  }, [session?.user.id, driver?.id, driver?.approval_status, driver?.availability_status]);
+  // The location lifecycle below keeps an available driver visible to operations
+  // and shares assignment-specific coordinates with the customer only during delivery.
 
   const activeAssignment = useMemo(
     () => assignments.find((item) => item.status === 'accepted') ?? null,
@@ -506,12 +466,18 @@ export default function HomeScreen() {
   }, [activeAssignment?.id, activeAssignment?.order.id]);
 
 
-  // Live tracking starts only after accepting a delivery assignment and stops
-  // immediately when that assignment is completed, cancelled, or removed.
+  // While available, publish the driver's work location for the manager.
+  // After accepting an assignment, publish to the assignment-specific customer feed.
+  // The background task makes the same distinction when the app is not foregrounded.
   useEffect(() => {
-    if (!supabase || !session?.user.id || !activeAssignment?.id) {
+    const client = supabase;
+    const availableForDispatch = driver?.approval_status === 'approved'
+      && driver?.employment_status === 'active'
+      && driver?.availability_status === 'available';
+    const assignmentId = activeAssignment?.id ?? null;
+    if (!client || !session?.user.id || (!assignmentId && !availableForDispatch)) {
       void Location.stopLocationUpdatesAsync(LIVE_LOCATION_TASK).catch(() => undefined);
-      setLiveTrackingStatus('التتبع متوقف — لا توجد مهمة نشطة');
+      setLiveTrackingStatus('التتبع متوقف — لست في الدوام ولا توجد مهمة نشطة');
       return;
     }
     let cancelled = false;
@@ -530,51 +496,72 @@ export default function HomeScreen() {
           return;
         }
         const publish = async (position: Location.LocationObject) => {
-          if (cancelled || !supabase) return;
-          setDriverMapPosition({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-          const { data, error } = await supabase.rpc('driver_publish_live_location', {
-            p_assignment_id: activeAssignment.id,
-            p_latitude: position.coords.latitude,
-            p_longitude: position.coords.longitude,
-            p_accuracy_meters: position.coords.accuracy ?? undefined,
-            p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 ? position.coords.heading : undefined,
-            p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : undefined,
-            p_recorded_at: new Date(position.timestamp).toISOString(),
-          });
-          if (!cancelled) {
-            const result = asRpcObject(data);
-            if (error) setLiveTrackingStatus(`تعذر إرسال الموقع إلى Supabase: ${error.message}`);
-            else if (result?.ok === false && result.reason === 'location_rate_limited') setLiveTrackingStatus('الموقع حديث بالفعل — جارٍ انتظار التحديث التالي');
-            else if (result?.ok === false) setLiveTrackingStatus(`لم يُحفظ الموقع: ${String(result.reason || 'سبب غير معروف')}`);
-            else setLiveTrackingStatus(`آخر إرسال ناجح: ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
+          if (cancelled || !client) return;
+          if (assignmentId) {
+            setDriverMapPosition({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+            const { data, error } = await client.rpc('driver_publish_live_location', {
+              p_assignment_id: assignmentId,
+              p_latitude: position.coords.latitude,
+              p_longitude: position.coords.longitude,
+              p_accuracy_meters: position.coords.accuracy ?? undefined,
+              p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 ? position.coords.heading : undefined,
+              p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : undefined,
+              p_recorded_at: new Date(position.timestamp).toISOString(),
+            });
+            if (!cancelled) {
+              const result = asRpcObject(data);
+              if (error) setLiveTrackingStatus(`تعذر إرسال موقع الطلب إلى Supabase: ${error.message}`);
+              else if (result?.ok === false && result.reason === 'location_rate_limited') setLiveTrackingStatus('الموقع حديث بالفعل — جارٍ انتظار التحديث التالي');
+              else if (result?.ok === false) setLiveTrackingStatus(`لم يُحفظ موقع الطلب: ${String(result.reason || 'سبب غير معروف')}`);
+              else setLiveTrackingStatus(`موقع الطلب يُحدّث · آخر إرسال ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
+            }
+          } else {
+            const { error } = await client.rpc('driver_record_dispatch_location', {
+              p_latitude: position.coords.latitude,
+              p_longitude: position.coords.longitude,
+              p_accuracy_meters: position.coords.accuracy ?? undefined,
+              p_heading_degrees: position.coords.heading !== null && position.coords.heading >= 0 && position.coords.heading < 360 ? position.coords.heading : undefined,
+              p_speed_mps: position.coords.speed !== null && position.coords.speed >= 0 ? position.coords.speed : undefined,
+            });
+            if (!cancelled) {
+              if (error) setLiveTrackingStatus(`تعذر مشاركة موقع الدوام مع الإدارة: ${error.message}`);
+              else setLiveTrackingStatus(`موقعك ظاهر للإدارة أثناء الدوام · آخر إرسال ${new Date().toLocaleTimeString('ar-u-nu-latn')}`);
+            }
           }
         };
-        const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const trackingAccuracy = assignmentId ? Location.Accuracy.High : Location.Accuracy.Balanced;
+        const initial = await Location.getCurrentPositionAsync({ accuracy: trackingAccuracy });
         await publish(initial);
         let background = await Location.getBackgroundPermissionsAsync();
         if (background.status !== 'granted') background = await Location.requestBackgroundPermissionsAsync();
         if (background.status === 'granted') {
           const running = await Location.hasStartedLocationUpdatesAsync(LIVE_LOCATION_TASK);
           if (!running) await Location.startLocationUpdatesAsync(LIVE_LOCATION_TASK, {
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 30000,
-            distanceInterval: 50,
-            pausesUpdatesAutomatically: true,
+            accuracy: trackingAccuracy,
+            timeInterval: assignmentId ? 15000 : 30000,
+            distanceInterval: assignmentId ? 20 : 50,
+            pausesUpdatesAutomatically: false,
             showsBackgroundLocationIndicator: true,
             foregroundService: {
-              notificationTitle: 'تتبع مهمة التوصيل',
-              notificationBody: 'يتم تحديث موقعك للعميل أثناء تنفيذ المهمة النشطة فقط.',
+              notificationTitle: assignmentId ? 'تتبع مهمة التوصيل' : 'مشاركة موقعك أثناء الدوام',
+              notificationBody: assignmentId
+                ? 'يتم تحديث موقعك بدقة أعلى للعميل أثناء تنفيذ هذه المهمة، وللإدارة ضمن خريطة السائقين.'
+                : 'يتم تحديث موقعك للإدارة ما دمت في حالة استقبال الطلبات.',
               notificationColor: '#0f766e',
             },
           });
-          if (!cancelled) setLiveTrackingStatus('التتبع نشط في الواجهة والخلفية');
+          if (!cancelled) setLiveTrackingStatus(assignmentId
+            ? 'التتبع الدقيق نشط للعميل والإدارة في الواجهة والخلفية'
+            : 'موقعك ظاهر للإدارة في الواجهة والخلفية أثناء الدوام');
         } else {
           watcher = await Location.watchPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 15000,
-            distanceInterval: 25,
+            accuracy: trackingAccuracy,
+            timeInterval: assignmentId ? 10000 : 15000,
+            distanceInterval: assignmentId ? 15 : 25,
           }, (position) => { void publish(position); });
-          if (!cancelled) setLiveTrackingStatus('التتبع نشط أثناء استخدام التطبيق فقط — إذن الخلفية غير ممنوح');
+          if (!cancelled) setLiveTrackingStatus(assignmentId
+            ? 'التتبع نشط أثناء استخدام التطبيق فقط — إذن الخلفية غير ممنوح'
+            : 'موقعك ظاهر للإدارة أثناء استخدام التطبيق فقط — إذن الخلفية غير ممنوح');
         }
       } catch {
         if (!cancelled) setLiveTrackingStatus('تعذر تحديث الموقع حالياً — تحقق من GPS والإنترنت');
@@ -586,7 +573,8 @@ export default function HomeScreen() {
       watcher?.remove();
       void Location.stopLocationUpdatesAsync(LIVE_LOCATION_TASK).catch(() => undefined);
     };
-  }, [session?.user.id, activeAssignment?.id]);
+  }, [session?.user.id, driver?.approval_status, driver?.employment_status, driver?.availability_status, activeAssignment?.id]);
+
   const expiryRequests = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -914,6 +902,15 @@ export default function HomeScreen() {
         if (permission.status !== 'granted') {
           setBusy(false);
           setMessage('يجب السماح للتطبيق باستخدام الموقع أثناء الاستخدام حتى تتمكن من استقبال الطلبات.');
+          return;
+        }
+        let backgroundPermission = await Location.getBackgroundPermissionsAsync();
+        if (backgroundPermission.status !== 'granted') {
+          backgroundPermission = await Location.requestBackgroundPermissionsAsync();
+        }
+        if (backgroundPermission.status !== 'granted') {
+          setBusy(false);
+          setMessage('لتظهر على خريطة الإدارة أثناء عمل التطبيق بالخلفية، يجب السماح بمشاركة الموقع دائماً أثناء الدوام.');
           return;
         }
       } catch (error) {

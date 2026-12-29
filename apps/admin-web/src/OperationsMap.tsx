@@ -37,23 +37,24 @@ export default function OperationsMap({ drivers }: { drivers: OperationsMapDrive
       markers.current.forEach((marker) => marker.remove());
       markers.current = [];
       const L = window.L;
-      const eligible = driversRef.current.filter((driver) =>
-        ['available', 'busy', 'offered', 'paused', 'offline'].includes(driver.availability_status)
-        && driver.location_fresh
-        && driver.location_latitude !== null
-        && driver.location_longitude !== null
-        && driver.location_received_at
-        && Date.now() - new Date(driver.location_received_at).getTime() <= 90000,
-      );
+      const eligible = driversRef.current.filter((driver) => {
+        if (!['available', 'busy', 'offered', 'paused', 'offline'].includes(driver.availability_status)
+          || driver.location_latitude === null || driver.location_longitude === null || !driver.location_received_at) return false;
+        const age = Date.now() - new Date(driver.location_received_at).getTime();
+        return age >= -30000 && age <= 24 * 60 * 60 * 1000;
+      });
       eligible.forEach((driver) => {
-        const color = driver.availability_status === 'available' ? '#16834a'
-          : driver.availability_status === 'busy' ? '#3157a4'
-            : driver.availability_status === 'offline' ? '#68727e' : '#a16b12';
+        const ageMs = Math.max(0, Date.now() - new Date(driver.location_received_at!).getTime());
+        const fresh = driver.location_fresh && ageMs <= 90000;
+        const color = !fresh || driver.availability_status === 'offline' ? '#68727e'
+          : driver.availability_status === 'available' ? '#16834a'
+            : driver.availability_status === 'busy' ? '#3157a4' : '#a16b12';
         const marker = L.circleMarker([driver.location_latitude, driver.location_longitude], {
-          radius: 9, color, weight: 2, fillColor: color, fillOpacity: 0.85,
+          radius: 9, color, weight: 2, fillColor: color, fillOpacity: fresh ? 0.85 : 0.45,
         }).addTo(map.current);
         const order = driver.active_order_number ? ` · الطلب #${driver.active_order_number}` : '';
-        marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>آخر تحديث: ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn'))}</small>`);
+        const freshness = fresh ? 'موقع حديث' : `آخر موقع معروف · منذ ${Math.max(1, Math.floor(ageMs / 60000))} دقيقة`;
+        marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>${escapeHtml(freshness)} · ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn'))}</small>`);
         markers.current.push(marker);
       });
       if (markers.current.length === 1) map.current.setView(markers.current[0].getLatLng(), 13);
@@ -100,25 +101,26 @@ export default function OperationsMap({ drivers }: { drivers: OperationsMapDrive
     markers.current.forEach((marker) => marker.remove());
     markers.current = [];
     const L = window.L;
-    const eligible = drivers.filter((driver) =>
-      ['available', 'busy', 'offered', 'paused', 'offline'].includes(driver.availability_status)
-      && driver.location_fresh
-      && driver.location_latitude !== null
-      && driver.location_longitude !== null
-      && driver.location_received_at
-      && Date.now() - new Date(driver.location_received_at).getTime() <= 90000,
-    );
+    const eligible = drivers.filter((driver) => {
+        if (!['available', 'busy', 'offered', 'paused', 'offline'].includes(driver.availability_status)
+          || driver.location_latitude === null || driver.location_longitude === null || !driver.location_received_at) return false;
+      const age = Date.now() - new Date(driver.location_received_at).getTime();
+      return age >= -30000 && age <= 24 * 60 * 60 * 1000;
+      });
     eligible.forEach((driver) => {
-      const color = driver.availability_status === 'available' ? '#16834a'
-        : driver.availability_status === 'busy' ? '#3157a4'
-          : driver.availability_status === 'offline' ? '#68727e' : '#a16b12';
+      const ageMs = Math.max(0, Date.now() - new Date(driver.location_received_at!).getTime());
+      const fresh = driver.location_fresh && ageMs <= 90000;
+      const color = !fresh || driver.availability_status === 'offline' ? '#68727e'
+          : driver.availability_status === 'available' ? '#16834a'
+            : driver.availability_status === 'busy' ? '#3157a4' : '#a16b12';
       const marker = L.circleMarker([driver.location_latitude, driver.location_longitude], {
-        radius: 9, color, weight: 2, fillColor: color, fillOpacity: 0.85,
+        radius: 9, color, weight: 2, fillColor: color, fillOpacity: fresh ? 0.85 : 0.45,
       }).addTo(map.current);
       const order = driver.active_order_number ? ` · الطلب #${driver.active_order_number}` : '';
-      marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>آخر تحديث: ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn'))}</small>`);
+      const freshness = fresh ? 'موقع حديث' : `آخر موقع معروف · منذ ${Math.max(1, Math.floor(ageMs / 60000))} دقيقة`;
+      marker.bindPopup(`<strong>${escapeHtml(driver.driver_name || 'سائق')}</strong><br>${escapeHtml(statusLabel[driver.availability_status] ?? driver.availability_status)}${escapeHtml(order)}<br><small>${escapeHtml(freshness)} · ${escapeHtml(new Date(driver.location_received_at!).toLocaleTimeString('ar-SY-u-nu-latn'))}</small>`);
       markers.current.push(marker);
-    });
+      });
     if (markers.current.length === 1) map.current.setView(markers.current[0].getLatLng(), 13);
     else if (markers.current.length > 1) map.current.fitBounds(L.featureGroup(markers.current).getBounds().pad(0.18), { maxZoom: 14 });
   }, [drivers]);

@@ -229,50 +229,57 @@ async function processDispatch(env: Env): Promise<Record<string, number>> {
         continue;
       }
 
-      const candidates = await rpc<Candidate[]>(env, "dispatch_get_candidates", {
-        p_order_id: order.order_id,
-        p_max_location_age_seconds: 180,
-        p_limit: 50,
-        p_exclude_tried: true,
-      });
+      let candidates: Candidate[] = [];
+      let ranked: Array<{ candidate: Candidate; eta: number; distance: number }> = [];
+      let hadCandidatesInSearchArea = false;
 
-      if (!candidates.length) {
-        const anyEligible = await rpc<Candidate[]>(env, "dispatch_get_candidates", {
+      // Search progressively farther from the restaurant. The routing matrix,
+      // not straight-line distance, chooses the fastest eligible driver.
+      for (const radiusMeters of [5000, 10000, 20000]) {
+        candidates = await rpc<Candidate[]>(env, "dispatch_get_candidates_in_radius", {
+          p_order_id: order.order_id,
+          p_max_location_age_seconds: 180,
+          p_limit: 50,
+          p_exclude_tried: true,
+          p_radius_meters: radiusMeters,
+        });
+        if (!candidates.length) continue;
+        hadCandidatesInSearchArea = true;
+
+        const matrix = await getRoadMatrix(env, candidates, order);
+        ranked = candidates
+          .map((candidate, index) => ({
+            candidate,
+            eta: matrix.durations?.[index]?.[0],
+            distance: matrix.distances?.[index]?.[0],
+          }))
+          .filter((entry): entry is { candidate: Candidate; eta: number; distance: number } =>
+            typeof entry.eta === "number" && Number.isFinite(entry.eta) &&
+            typeof entry.distance === "number" && Number.isFinite(entry.distance) &&
+            entry.eta >= 0 && entry.distance >= 0,
+          )
+          .sort((a, b) => a.eta - b.eta || a.distance - b.distance);
+
+        if (ranked.length) break;
+      }
+
+      if (!ranked.length) {
+        const anyEligible = await rpc<Candidate[]>(env, "dispatch_get_candidates_in_radius", {
           p_order_id: order.order_id,
           p_max_location_age_seconds: 180,
           p_limit: 50,
           p_exclude_tried: false,
+          p_radius_meters: 20000,
         });
         await rpc(env, "dispatch_defer_order", {
           p_order_id: order.order_id,
-          p_reason: anyEligible.length ? "all_eligible_drivers_tried_in_cycle" : "no_fresh_available_driver_in_service_zone",
+          p_reason: hadCandidatesInSearchArea
+            ? "no_road_route_available_for_candidates"
+            : anyEligible.length
+              ? "all_eligible_drivers_tried_in_cycle"
+              : "no_fresh_available_driver_within_20km",
           p_retry_seconds: 60,
-          p_cycle_exhausted: anyEligible.length > 0,
-        });
-        result.deferred += 1;
-        continue;
-      }
-
-      const matrix = await getRoadMatrix(env, candidates, order);
-      const ranked = candidates
-        .map((candidate, index) => ({
-          candidate,
-          eta: matrix.durations?.[index]?.[0],
-          distance: matrix.distances?.[index]?.[0],
-        }))
-        .filter((entry): entry is { candidate: Candidate; eta: number; distance: number } =>
-          typeof entry.eta === "number" && Number.isFinite(entry.eta) &&
-          typeof entry.distance === "number" && Number.isFinite(entry.distance) &&
-          entry.eta >= 0 && entry.distance >= 0,
-        )
-        .sort((a, b) => a.eta - b.eta || a.distance - b.distance);
-
-      if (!ranked.length) {
-        await rpc(env, "dispatch_defer_order", {
-          p_order_id: order.order_id,
-          p_reason: "no_road_route_available_for_candidates",
-          p_retry_seconds: 60,
-          p_cycle_exhausted: false,
+          p_cycle_exhausted: !hadCandidatesInSearchArea && anyEligible.length > 0,
         });
         result.deferred += 1;
         continue;
