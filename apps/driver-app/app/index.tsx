@@ -529,34 +529,35 @@ export default function HomeScreen() {
             }
           }
         };
-        const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const trackingAccuracy = assignmentId ? Location.Accuracy.High : Location.Accuracy.Balanced;
+        const initial = await Location.getCurrentPositionAsync({ accuracy: trackingAccuracy });
         await publish(initial);
         let background = await Location.getBackgroundPermissionsAsync();
         if (background.status !== 'granted') background = await Location.requestBackgroundPermissionsAsync();
         if (background.status === 'granted') {
           const running = await Location.hasStartedLocationUpdatesAsync(LIVE_LOCATION_TASK);
           if (!running) await Location.startLocationUpdatesAsync(LIVE_LOCATION_TASK, {
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 30000,
-            distanceInterval: 50,
+            accuracy: trackingAccuracy,
+            timeInterval: assignmentId ? 15000 : 30000,
+            distanceInterval: assignmentId ? 20 : 50,
             pausesUpdatesAutomatically: false,
             showsBackgroundLocationIndicator: true,
             foregroundService: {
               notificationTitle: assignmentId ? 'تتبع مهمة التوصيل' : 'مشاركة موقعك أثناء الدوام',
               notificationBody: assignmentId
-                ? 'يتم تحديث موقعك للعميل أثناء تنفيذ هذه المهمة، وللإدارة ضمن خريطة السائقين.'
+                ? 'يتم تحديث موقعك بدقة أعلى للعميل أثناء تنفيذ هذه المهمة، وللإدارة ضمن خريطة السائقين.'
                 : 'يتم تحديث موقعك للإدارة ما دمت في حالة استقبال الطلبات.',
               notificationColor: '#0f766e',
             },
           });
           if (!cancelled) setLiveTrackingStatus(assignmentId
-            ? 'التتبع نشط للعميل والإدارة في الواجهة والخلفية'
+            ? 'التتبع الدقيق نشط للعميل والإدارة في الواجهة والخلفية'
             : 'موقعك ظاهر للإدارة في الواجهة والخلفية أثناء الدوام');
         } else {
           watcher = await Location.watchPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 15000,
-            distanceInterval: 25,
+            accuracy: trackingAccuracy,
+            timeInterval: assignmentId ? 10000 : 15000,
+            distanceInterval: assignmentId ? 15 : 25,
           }, (position) => { void publish(position); });
           if (!cancelled) setLiveTrackingStatus(assignmentId
             ? 'التتبع نشط أثناء استخدام التطبيق فقط — إذن الخلفية غير ممنوح'
