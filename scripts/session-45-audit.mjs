@@ -58,14 +58,17 @@ check('Session 45 checklist and operations guide exist',
   fs.existsSync(path.join(root, 'docs/SESSION-45-CHECKLIST.md'))
   && fs.existsSync(path.join(root, 'docs/SESSION-45.md')));
 
-for (const [target, file] of [
-  ['api-worker', 'services/api/wrangler.toml'],
-  ['direct-worker', 'workers/delivery-api/wrangler.toml'],
-]) {
-  const result = validateWranglerConfig(target, read(file));
-  const blockedPlaceholder = result.errors.some((error) => error.includes('reserved example-domain placeholder'));
-  check(`${target} Wrangler preflight rejects placeholder production URLs`, blockedPlaceholder);
-}
+const apiWrangler = validateWranglerConfig('api-worker', read('services/api/wrangler.toml'));
+check('API Worker accepts its configured HTTPS production endpoints without requiring a Cron schedule',
+  apiWrangler.errors.length === 0
+  && !apiWrangler.errors.some((error) => error.includes('reserved example-domain placeholder'))
+  && !/^[\\t ]*\\[triggers\\]/m.test(read('services/api/wrangler.toml')));
+
+const directConfig = read('workers/delivery-api/wrangler.toml');
+const directWrangler = validateWranglerConfig('direct-worker', directConfig);
+check('Direct Worker rejects reserved example URLs and retains its required minute Cron',
+  directWrangler.errors.some((error) => error.includes('reserved example-domain placeholder'))
+  && /crons\\s*=\\s*\\[\\s*["']\\* \\* \\* \\* \\*["']\\s*\\]/.test(directConfig));
 
 const lockPath = path.join(root, 'pnpm-lock.yaml');
 const lockReady = fs.existsSync(lockPath) && fs.statSync(lockPath).size > 0;
