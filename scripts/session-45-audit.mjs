@@ -68,7 +68,7 @@ const directConfig = read('workers/delivery-api/wrangler.toml');
 const directWrangler = validateWranglerConfig('direct-worker', directConfig);
 check('Direct Worker rejects reserved example URLs and retains its required minute Cron',
   directWrangler.errors.some((error) => error.includes('reserved example-domain placeholder'))
-  && /crons\\s*=\\s*\\[\\s*["']\\* \\* \\* \\* \\*["']\\s*\\]/.test(directConfig));
+  && /crons\s*=\s*\[\s*["']\* \* \* \* \*["']\s*\]/.test(directConfig));
 
 const lockPath = path.join(root, 'pnpm-lock.yaml');
 const lockReady = fs.existsSync(lockPath) && fs.statSync(lockPath).size > 0;
