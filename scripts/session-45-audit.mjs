@@ -62,9 +62,19 @@ for (const [target, file] of [
   ['api-worker', 'services/api/wrangler.toml'],
   ['direct-worker', 'workers/delivery-api/wrangler.toml'],
 ]) {
-  const result = validateWranglerConfig(target, read(file));
-  const blockedPlaceholder = result.errors.some((error) => error.includes('reserved example-domain placeholder'));
-  check(`${target} Wrangler preflight rejects placeholder production URLs`, blockedPlaceholder);
+  const config = read(file);
+  const productionResult = validateWranglerConfig(target, config);
+  check(`${target} Wrangler production config passes preflight`, productionResult.errors.length === 0);
+
+  const placeholderConfig = config.replace(
+    /^ROUTING_BASE_URL\\s*=\\s*".*"$/m,
+    'ROUTING_BASE_URL = "https://router.example.com"',
+  );
+  const placeholderResult = validateWranglerConfig(target, placeholderConfig);
+  check(
+    `${target} Wrangler preflight rejects placeholder production URLs`,
+    placeholderResult.errors.some((error) => error.includes('reserved example-domain placeholder')),
+  );
 }
 
 const lockPath = path.join(root, 'pnpm-lock.yaml');

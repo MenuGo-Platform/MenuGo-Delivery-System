@@ -7,7 +7,7 @@ APP_ENV = "production"
 # Replace with exact browser origins; comma-separated, no wildcard.
 CORS_ORIGIN = "https://menugo-platform.github.io"
 # HTTPS URL of the OSRM-compatible road routing service.
-ROUTING_BASE_URL = "https://router.example.com"
+ROUTING_BASE_URL = "https://api.simplerouting.io/osrm"
 
 [triggers]
 crons = ["* * * * *"]
