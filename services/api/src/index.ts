@@ -710,14 +710,21 @@ export default {
           headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
           signal: AbortSignal.timeout(8000),
         })),
-        check("simple_routing", () => {
+        check("simple_routing", async () => {
           const url = new URL(`${env.ROUTING_BASE_URL.replace(/\/$/, "")}/route/v1/driving/7.752,48.583;7.760,48.590`);
           url.searchParams.set("overview", "false");
           url.searchParams.set("alternatives", "false");
-          return fetch(url.toString(), {
+          const response = await fetch(url.toString(), {
             headers: { accept: "application/json", ...(env.ROUTING_API_KEY ? { authorization: `Bearer ${env.ROUTING_API_KEY}` } : {}) },
             signal: AbortSignal.timeout(8000),
           });
+          if (!response.ok) return response;
+          const payload = await response.json() as { code?: string; routes?: { distance?: number; duration?: number }[] };
+          const route = payload.routes?.[0];
+          if (payload.code !== "Ok" || !route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration)) {
+            return new Response(null, { status: 502 });
+          }
+          return new Response(null, { status: 200 });
         }),
       ]);
       const ok = Object.values(checks).every((item) => item.ok);
