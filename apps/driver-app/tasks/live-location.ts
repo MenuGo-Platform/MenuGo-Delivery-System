@@ -61,17 +61,19 @@ if (!TaskManager.isTaskDefined(LIVE_LOCATION_TASK)) {
       };
 
       if (assignment) {
-        await supabase.rpc('driver_publish_live_location', {
+        const { error: publishError } = await supabase.rpc('driver_publish_live_location', {
           p_assignment_id: assignment.id,
           ...location,
           p_recorded_at: new Date(latest.timestamp).toISOString(),
         });
+        if (publishError) console.warn('[driver-live-location] Assignment location publish failed:', publishError.message);
       } else if (driverData.approval_status === 'approved'
         && driverData.employment_status === 'active'
         && driverData.availability_status === 'available') {
         // During an available shift, publish only to the manager's dispatch map.
         // Customer-specific live tracking begins only after an assignment is accepted.
-        await supabase.rpc('driver_record_dispatch_location', location);
+        const { error: dispatchError } = await supabase.rpc('driver_record_dispatch_location', location);
+        if (dispatchError) console.warn('[driver-live-location] Dispatch GPS heartbeat failed:', dispatchError.message);
       }
     } catch {
       // Background location is best-effort; the server expires stale driver positions.
