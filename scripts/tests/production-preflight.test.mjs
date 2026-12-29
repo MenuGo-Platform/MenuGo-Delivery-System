@@ -144,19 +144,29 @@ crons = ["* * * * *"]
   assert.deepEqual(result.warnings, []);
 });
 
-test('Worker cron schedule is required for scheduled dispatch and notification processing', () => {
-  const result = validateWranglerConfig('api-worker', `
-name = \"delivery-management-api\"
-main = \"src/index.ts\"
-compatibility_date = \"2026-12-01\"
+test('API Worker may remain unscheduled while direct-dispatch Worker requires Cron', () => {
+  const apiResult = validateWranglerConfig('api-worker', `
+name = "delivery-management-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
 [vars]
-APP_ENV = \"production\"
-CORS_ORIGIN = \"https://menu.menugo.com\"
-ROUTING_BASE_URL = \"https://router.menugo.com\"
+APP_ENV = "production"
+CORS_ORIGIN = "https://menu.menugo.com"
+ROUTING_BASE_URL = "https://router.menugo.com"
 `);
-  assert.ok(result.errors.some((error) => error.includes('crons schedule')));
-});
+  assert.deepEqual(apiResult.errors, []);
 
+  const directResult = validateWranglerConfig('direct-worker', `
+name = "delivery-management-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+[vars]
+APP_ENV = "production"
+CORS_ORIGIN = "https://menu.menugo.com"
+ROUTING_BASE_URL = "https://router.menugo.com"
+`);
+  assert.ok(directResult.errors.some((error) => error.includes('crons schedule')));
+});
 test('configured Worker Web Push requires a customer environment comparison file', () => {
   assert.equal(validateWebPushCompareRequirement({ WEB_PUSH_VAPID_PUBLIC_KEY: 'public', WEB_PUSH_VAPID_PRIVATE_KEY: 'private', WEB_PUSH_VAPID_SUBJECT: 'mailto:push@menugo.com' }, false).length, 1);
   assert.deepEqual(validateWebPushCompareRequirement({}, false), []);

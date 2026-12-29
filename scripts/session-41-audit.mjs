@@ -23,7 +23,8 @@ check('Both public API URLs are documented in root env example', rootEnv.include
 check('Both public API URLs are documented in customer env example', customerEnv.includes('VITE_RESTAURANT_DELIVERY_API_URL') && customerEnv.includes('VITE_DIRECT_DELIVERY_API_URL'));
 check('Direct Worker Wrangler config is at project root', fs.existsSync(path.join(root, directConfigPath)) && !fs.existsSync(path.join(root, 'workers/delivery-api/src/wrangler.toml')));
 check('Direct Worker Wrangler entrypoint resolves', directConfig.includes('main = "src/index.ts"') && fs.existsSync(path.join(root, 'workers/delivery-api/src/index.ts')));
-check('Both Workers declare the minute Cron', serviceConfig.includes('crons = ["* * * * *"]') && directConfig.includes('crons = ["* * * * *"]'));
+check('Direct dispatch Worker retains its minute Cron and scheduled handler', directConfig.includes('crons = ["* * * * *"]') && directWorker.includes('scheduled('));
+check('Delivery quote/notification Worker keeps automatic Cron disabled until provider and queue readiness are verified', !/^\\s*\\[triggers\\]/m.test(serviceConfig) && !/^\\s*crons\\s*=/m.test(serviceConfig));
 check('Direct Worker CORS is exact allow-list, not wildcard', directWorker.includes('origins.includes(origin)') && !directWorker.includes("origin = '*'"));
 check('Direct Worker validates coordinate ranges', directWorker.includes('Math.abs(point.latitude) <= 90') && directWorker.includes('Math.abs(point.longitude) <= 180'));
 check('Direct Worker has a health endpoint', directWorker.includes("url.pathname === '/health'"));

@@ -44,8 +44,11 @@ assert('Worker implements all four channel adapters', worker.includes('sendExpoP
   && worker.includes('sendSendGridEmail') && worker.includes('sendMetaWhatsApp'));
 assert('Provider error logs avoid raw response payloads and use permanent/transient classifications', worker.includes('Keep provider response bodies out of admin-visible logs')
   && worker.includes('isPermanentProviderError'));
-assert('Worker schedule processes both dispatch and notification queues', worker.includes('processNotificationQueue(env)')
-  && read('services/api/wrangler.toml').includes('crons = ["* * * * *"]'));
+assert('Worker retains dispatch and notification handlers while automatic cron remains disabled', worker.includes('async scheduled(_event: ScheduledEvent')
+  && worker.includes("['restaurant_dispatch', processDispatch(env)]")
+  && worker.includes("['notification_queue', processNotificationQueue(env)]")
+  && !read('services/api/wrangler.toml').includes('[triggers]')
+  && !read('services/api/wrangler.toml').includes('crons ='));
 assert('Admin UI can test, manage templates and retry', admin.includes('admin_queue_notification_test')
   && admin.includes('admin_save_notification_template') && admin.includes('admin_retry_notification'));
 assert('Customer and restaurant can manage notification preferences', customer.includes('set_my_notification_preference')

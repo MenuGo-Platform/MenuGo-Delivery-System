@@ -4,10 +4,10 @@ compatibility_date = "2026-12-01"
 
 [vars]
 APP_ENV = "production"
-# Replace with exact browser origins; comma-separated, no wildcard.
+# Exact browser origins only; confirm deployed Pages origin before enabling quote requests.
 CORS_ORIGIN = "https://menugo-platform.github.io"
-# HTTPS URL of the OSRM-compatible road routing service.
-ROUTING_BASE_URL = "https://router.example.com"
+# OSRM-compatible Simple Routing endpoint configured in Cloudflare Worker secrets/vars.
+ROUTING_BASE_URL = "https://api.simplerouting.io/osrm"
 
-[triggers]
-crons = ["* * * * *"]
+# Scheduled dispatch/notification/advertising processing is intentionally disabled
+# until queue contents, provider configuration, and end-to-end tests are verified.

@@ -196,8 +196,12 @@ export function validateWranglerConfig(target, contents) {
     }
   }
 
-  if (!parsed.sections.has('triggers') || !/crons\s*=\s*\[[^\]]+\]/.test(String(contents))) {
-    errors.push('Wrangler must define a non-empty [triggers].crons schedule; this Worker relies on scheduled processing.');
+  // Only the direct-dispatch Worker performs scheduled dispatch. The API Worker
+  // intentionally has no Cron until notification/advertising providers and queues
+  // have passed readiness and end-to-end checks.
+  if (target === 'direct-worker'
+    && (!parsed.sections.has('triggers') || !/crons\s*=\s*\[[^\]]+\]/.test(String(contents)))) {
+    errors.push('Direct-dispatch Wrangler config must define a non-empty [triggers].crons schedule.');
   }
   return { errors, warnings, parsed };
 }
