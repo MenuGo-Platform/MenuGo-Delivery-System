@@ -62,7 +62,7 @@ const apiWrangler = validateWranglerConfig('api-worker', read('services/api/wran
 check('API Worker accepts its configured HTTPS production endpoints without requiring a Cron schedule',
   apiWrangler.errors.length === 0
   && !apiWrangler.errors.some((error) => error.includes('reserved example-domain placeholder'))
-  && !/^[\\t ]*\\[triggers\\]/m.test(read('services/api/wrangler.toml')));
+  && !read('services/api/wrangler.toml').includes('[triggers]'));
 
 const directConfig = read('workers/delivery-api/wrangler.toml');
 const directWrangler = validateWranglerConfig('direct-worker', directConfig);
