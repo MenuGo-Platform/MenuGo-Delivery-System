@@ -689,6 +689,43 @@ async function processAdvertisingPushQueue(env: Env): Promise<Record<string, num
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health/dependencies") {
+      const checks: Record<string, { ok: boolean; status?: number; latency_ms: number; error?: string }> = {};
+      const check = async (name: string, run: () => Promise<Response>) => {
+        const started = Date.now();
+        try {
+          const response = await run();
+          checks[name] = { ok: response.ok, status: response.status, latency_ms: Date.now() - started };
+          try { await response.body?.cancel(); } catch { /* Best-effort response cleanup. */ }
+        } catch (error) {
+          checks[name] = {
+            ok: false,
+            latency_ms: Date.now() - started,
+            error: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection_failed",
+          };
+        }
+      };
+      await Promise.all([
+        check("supabase_rest", () => fetch(`${env.SUPABASE_URL.replace(/\/$/, "")}/rest/v1/`, {
+          headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
+          signal: AbortSignal.timeout(8000),
+        })),
+        check("simple_routing", () => {
+          const url = new URL(`${env.ROUTING_BASE_URL.replace(/\/$/, "")}/route/v1/driving/7.752,48.583;7.760,48.590`);
+          url.searchParams.set("overview", "false");
+          url.searchParams.set("alternatives", "false");
+          return fetch(url.toString(), {
+            headers: { accept: "application/json", ...(env.ROUTING_API_KEY ? { authorization: `Bearer ${env.ROUTING_API_KEY}` } : {}) },
+            signal: AbortSignal.timeout(8000),
+          });
+        }),
+      ]);
+      const ok = Object.values(checks).every((item) => item.ok);
+      return json({ ok, service: "delivery-management-api", checks }, {
+        status: 200,
+        headers: { "cache-control": "no-store" },
+      });
+    }
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "delivery-management-api", environment: env.APP_ENV });
     }
