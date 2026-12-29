@@ -1,0 +1,28 @@
+name: Deploy delivery API to Cloudflare
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-api-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy delivery API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: "7c9a28e553341c25df6a1c0e049d59f1"
+          workingDirectory: "services/api"
+          command: deploy --config wrangler.toml
