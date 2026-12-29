@@ -5260,6 +5260,22 @@ export type Database = {
           service_zone_id: string
         }[]
       }
+      dispatch_get_candidates_in_radius: {
+        Args: {
+          p_exclude_tried?: boolean
+          p_limit?: number
+          p_max_location_age_seconds?: number
+          p_order_id: string
+          p_radius_meters?: number
+        }
+        Returns: {
+          driver_id: string
+          latitude: number
+          location_received_at: string
+          longitude: number
+          service_zone_id: string
+        }[]
+      }
       dispatch_get_direct_driver_candidates: {
         Args: { p_limit?: number; p_order_id: string }
         Returns: {
