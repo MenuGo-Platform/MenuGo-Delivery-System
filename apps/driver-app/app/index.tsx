@@ -883,14 +883,12 @@ export default function HomeScreen() {
     if (!supabase) return;
     setBusy(true);
     setMessage('');
+    let pushReady = false;
     if (available) {
       try {
-        const pushReady = await enablePushNotifications();
-        if (!pushReady) {
-          setBusy(false);
-          setMessage('فعّل إشعارات هذا الجهاز أولاً حتى تصلك عروض الطلبات عندما تكون متاحاً، حتى لو كانت الشاشة مطفأة.');
-          return;
-        }
+        // Push registration is attempted, but must not prevent availability changes.
+        // In-app polling remains available while the driver app is open.
+        pushReady = await enablePushNotifications();
         const servicesEnabled = await Location.hasServicesEnabledAsync();
         if (!servicesEnabled) {
           setBusy(false);
@@ -922,7 +920,14 @@ export default function HomeScreen() {
     const { error } = await supabase.rpc('driver_set_availability', { p_available: available });
     setBusy(false);
     if (error) setMessage(error.message);
-    else if (session) await loadDashboard(session.user.id);
+    else {
+      if (session) await loadDashboard(session.user.id);
+      if (available && !pushReady) {
+        setMessage('تم تحديث حالة الدوام، لكن إشعارات الهاتف لم تُفعّل؛ ستظهر العروض داخل التطبيق أثناء فتحه فقط.');
+      } else {
+        setMessage(available ? 'أنت الآن متاح لاستقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.');
+      }
+    }
   }
 
   async function respondToOffer(assignmentId: string, accept: boolean) {

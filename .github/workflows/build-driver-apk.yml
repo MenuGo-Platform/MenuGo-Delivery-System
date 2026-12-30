@@ -75,6 +75,24 @@ jobs:
           console.log('Firebase Android config validated for com.delivery.driver.');
           NODE
 
+      - name: Verify resolved Expo Firebase configuration
+        working-directory: apps/driver-app
+        run: |
+          set -euo pipefail
+          npx expo config --type prebuild --json > "$RUNNER_TEMP/driver-expo-config.json"
+          node - "$RUNNER_TEMP/driver-expo-config.json" <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const config = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const configured = config.android?.googleServicesFile;
+          if (!configured) throw new Error('Expo did not resolve android.googleServicesFile.');
+          const resolved = path.resolve(process.cwd(), configured);
+          if (!fs.existsSync(resolved)) throw new Error('Resolved Firebase file is missing from the EAS workspace.');
+          if (config.android?.package !== 'com.delivery.driver') throw new Error('Unexpected Android package.');
+          if (!config.extra?.eas?.projectId) throw new Error('EAS projectId is missing.');
+          console.log('Resolved Expo config contains Firebase file, Android package, and EAS project ID.');
+          NODE
+
       - name: Build Android APK
         working-directory: apps/driver-app
         env:
