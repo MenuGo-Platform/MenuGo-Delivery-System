@@ -40,7 +40,12 @@ function parseHistory(value: unknown): DailyRow[] {
 }
 
 const dayLabel = (date: string) => {
-  const [year, month, day] = date.split('-').map(Number);
+  const parts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+  if (!parts) return date;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return date;
   return new Date(year, month - 1, day).toLocaleDateString('ar-SY-u-nu-latn', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
