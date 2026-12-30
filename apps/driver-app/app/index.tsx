@@ -884,10 +884,15 @@ export default function HomeScreen() {
     setMessage('');
     let pushReady = false;
     if (available) {
+      // Push is best-effort: a Firebase/FCM error must never prevent the shift
+      // availability RPC. Location permission remains mandatory for dispatch.
       try {
-        // Push registration is attempted, but must not prevent availability changes.
-        // In-app polling remains available while the driver app is open.
         pushReady = await enablePushNotifications();
+      } catch {
+        pushReady = false;
+      }
+
+      try {
         const servicesEnabled = await Location.hasServicesEnabledAsync();
         if (!servicesEnabled) {
           setBusy(false);
