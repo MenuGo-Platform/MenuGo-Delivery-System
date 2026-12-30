@@ -8,6 +8,3 @@ APP_ENV = "production"
 CORS_ORIGIN = "https://menugo-platform.github.io"
 # Geoapify API base URL; ROUTING_API_KEY is stored as a Worker secret.
 ROUTING_BASE_URL = "https://api.geoapify.com/v1"
-
-[triggers]
-crons = ["* * * * *"]
