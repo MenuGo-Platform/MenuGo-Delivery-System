@@ -77,7 +77,7 @@ async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Pr
 
 async function getRoadMatrix(env: Env, candidates: Candidate[], order: DueOrder): Promise<RouteMatrix> {
   if (!env.ROUTING_API_KEY) throw new Error("geoapify_api_key_not_configured");
-  const url = new URL("https://api.geoapify.com/v1/routematrix");
+  const url = new URL(`${env.ROUTING_BASE_URL.replace(/\\/$/, "")}/routematrix`);
   url.searchParams.set("apiKey", env.ROUTING_API_KEY);
   const response = await fetch(url.toString(), {
     method: "POST",
@@ -169,7 +169,7 @@ async function createDeliveryQuote(request: Request, env: Env): Promise<Response
 
     if (!env.ROUTING_BASE_URL) return json({ error: "خدمة توجيه الطرق غير مضبوطة حالياً" }, { status: 503, headers: cors });
     if (!env.ROUTING_API_KEY) return json({ error: "خدمة توجيه الطرق غير مضبوطة حالياً" }, { status: 503, headers: cors });
-    const routeUrl = new URL("https://api.geoapify.com/v1/routing");
+    const routeUrl = new URL(`${env.ROUTING_BASE_URL.replace(/\\/$/, "")}/routing`);
     routeUrl.searchParams.set("waypoints",
       `${context.pickup_latitude},${context.pickup_longitude}|${context.delivery_latitude},${context.delivery_longitude}`);
     routeUrl.searchParams.set("mode", "drive");
@@ -717,10 +717,10 @@ export default {
           headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
           signal: AbortSignal.timeout(8000),
         })),
-        check("simple_routing", async () => {
+        check("geoapify_routing", async () => {
           if (!env.ROUTING_API_KEY) return new Response(null, { status: 503 });
           const url = new URL("https://api.geoapify.com/v1/routing");
-          url.searchParams.set("waypoints", "48.583,7.752|48.590,7.760");
+          url.searchParams.set("waypoints", "33.519800376009314,36.29375008493207|33.5199256,36.2920442");
           url.searchParams.set("mode", "drive");
           url.searchParams.set("format", "json");
           url.searchParams.set("apiKey", env.ROUTING_API_KEY);
