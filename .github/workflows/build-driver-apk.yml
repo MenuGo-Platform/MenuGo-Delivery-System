@@ -69,8 +69,8 @@ jobs:
           const valid = clients.some((client) =>
             client.client_info?.android_client_info?.package_name === 'com.delivery.driver'
           );
-          if (!config.project_info?.project_id || !valid) {
-            throw new Error('Firebase config is invalid or does not contain Android package com.delivery.driver.');
+          if (config.project_info?.project_id !== 'menugo-8d7d2' || !valid) {
+            throw new Error('Firebase config must belong to project menugo-8d7d2 and contain Android package com.delivery.driver.');
           }
           console.log('Firebase Android config validated for com.delivery.driver.');
           NODE
