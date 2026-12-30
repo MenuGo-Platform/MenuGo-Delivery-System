@@ -137,11 +137,28 @@ compatibility_date = "2026-12-01"
 APP_ENV = "production"
 CORS_ORIGIN = "https://menu.menugo.com,https://www.menugo.com"
 ROUTING_BASE_URL = "https://router.menugo.com"
+SCHEDULED_JOBS_ENABLED = "false"
 [triggers]
 crons = ["* * * * *"]
 `);
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.warnings, []);
+});
+
+test('API Worker rejects scheduled processing when explicitly enabled', () => {
+  const result = validateWranglerConfig('api-worker', `
+name = "delivery-management-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+[vars]
+APP_ENV = "production"
+CORS_ORIGIN = "https://menu.menugo.com"
+ROUTING_BASE_URL = "https://router.menugo.com"
+SCHEDULED_JOBS_ENABLED = "true"
+[triggers]
+crons = ["* * * * *"]
+`);
+  assert.ok(result.errors.some((error) => error.includes('scheduled queue processing must remain disabled')));
 });
 
 test('Worker cron schedule is required for scheduled dispatch and notification processing', () => {
