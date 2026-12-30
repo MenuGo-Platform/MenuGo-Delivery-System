@@ -155,7 +155,7 @@ begin
   get diagnostics v_deleted_details = row_count;
 
   delete from public.driver_daily_order_stats
-  where stat_date < (now() at time zone 'UTC')::date - 29;
+  where stat_date < (now() at time zone 'UTC')::date - 90;
   get diagnostics v_deleted_stats = row_count;
 
   return v_deleted_details + v_deleted_stats;
