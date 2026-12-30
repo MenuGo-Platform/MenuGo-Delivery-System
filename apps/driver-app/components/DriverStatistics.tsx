@@ -40,11 +40,11 @@ function parseHistory(value: unknown): DailyRow[] {
 
 const dayLabel = (date: string) => {
   const [year, month, day] = date.split('-').map(Number);
-  return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString('ar-SY', {
+  return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString('ar-SY-u-nu-latn', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
 };
-const timeLabel = (value: string) => new Date(value).toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' });
+const timeLabel = (value: string) => new Date(value).toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
 const number = (value: number) => value.toLocaleString('ar-SY-u-nu-latn');
 
 export default function DriverStatistics() {
