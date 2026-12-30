@@ -6085,6 +6085,10 @@ export type Database = {
         Args: { p_batch_size?: number; p_campaign_limit?: number }
         Returns: Json
       }
+      get_my_driver_daily_earnings_history: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

@@ -26,7 +26,6 @@ import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
 import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 import DriverStatistics from '../components/DriverStatistics';
-import DriverWallet from '../components/DriverWallet';
 
 type DriverRecord = {
   id: string;
@@ -883,14 +882,17 @@ export default function HomeScreen() {
     if (!supabase) return;
     setBusy(true);
     setMessage('');
+    let pushReady = false;
     if (available) {
+      // Push is best-effort: a Firebase/FCM error must never prevent the shift
+      // availability RPC. Location permission remains mandatory for dispatch.
       try {
-        const pushReady = await enablePushNotifications();
-        if (!pushReady) {
-          setBusy(false);
-          setMessage('فعّل إشعارات هذا الجهاز أولاً حتى تصلك عروض الطلبات عندما تكون متاحاً، حتى لو كانت الشاشة مطفأة.');
-          return;
-        }
+        pushReady = await enablePushNotifications();
+      } catch {
+        pushReady = false;
+      }
+
+      try {
         const servicesEnabled = await Location.hasServicesEnabledAsync();
         if (!servicesEnabled) {
           setBusy(false);
@@ -922,7 +924,14 @@ export default function HomeScreen() {
     const { error } = await supabase.rpc('driver_set_availability', { p_available: available });
     setBusy(false);
     if (error) setMessage(error.message);
-    else if (session) await loadDashboard(session.user.id);
+    else {
+      if (session) await loadDashboard(session.user.id);
+      if (available && !pushReady) {
+        setMessage('تم تحديث حالة الدوام، لكن إشعارات الهاتف لم تُفعّل؛ ستظهر العروض داخل التطبيق أثناء فتحه فقط.');
+      } else {
+        setMessage(available ? 'أنت الآن متاح لاستقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.');
+      }
+    }
   }
 
   async function respondToOffer(assignmentId: string, accept: boolean) {
@@ -1350,7 +1359,6 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.card}>
-        <DriverWallet />
         <DriverStatistics />
       </View>
 
