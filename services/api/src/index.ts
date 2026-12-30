@@ -9,6 +9,8 @@ export interface Env {
   /** Comma-separated exact browser origins; wildcard origins are not supported. */
   CORS_ORIGIN?: string;
   ROUTING_API_KEY?: string;
+  /** Keep scheduled queue processing paused until production safety checks are approved. */
+  SCHEDULED_JOBS_ENABLED?: string;
   DISPATCH_SECRET?: string;
   NOTIFICATION_WORKER_SECRET?: string;
   EXPO_ACCESS_TOKEN?: string;
@@ -782,6 +784,10 @@ export default {
   },
 
   async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
+    if (env.SCHEDULED_JOBS_ENABLED !== "true") {
+      console.log("scheduled_jobs_paused");
+      return;
+    }
     // Run independently so a routing/dispatch failure does not suppress notifications.
     const tasks = [
       ['restaurant_dispatch', processDispatch(env)],
