@@ -109,20 +109,22 @@ function validateRoutingBaseUrl(value: string): URL {
 }
 
 async function routeBetween(env: Env, from: Point, to: Point) {
-  const base = validateRoutingBaseUrl(env.ROUTING_BASE_URL).toString().replace(/\/$/, '');
-  const url = `${base}/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}?overview=false&alternatives=false`;
-  const response = await fetch(url, {
-    headers: env.ROUTING_API_KEY ? { authorization: `Bearer ${env.ROUTING_API_KEY}`, accept: 'application/json' } : { accept: 'application/json' },
-    signal: AbortSignal.timeout(12_000),
+  validateRoutingBaseUrl(env.ROUTING_BASE_URL);
+  if (!env.ROUTING_API_KEY) throw new Error("geoapify_api_key_not_configured");
+  const url = new URL("https://api.geoapify.com/v1/routing");
+  url.searchParams.set("waypoints", `${from.latitude},${from.longitude}|${to.latitude},${to.longitude}`);
+  url.searchParams.set("mode", "drive");
+  url.searchParams.set("format", "json");
+  url.searchParams.set("apiKey", env.ROUTING_API_KEY);
+  const response = await fetch(url.toString(), {
+    headers: { accept: "application/json" }, signal: AbortSignal.timeout(12_000),
   });
-  if (!response.ok) throw new Error(`routing_provider_http_${response.status}`);
-  const data = await response.json() as { code?: string; routes?: Array<{ distance: number; duration: number }> };
-  const route = data.routes?.[0];
-  if (data.code !== 'Ok' || !route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration)
-    || route.distance < 0 || route.duration < 0) {
-    throw new Error('routing_provider_no_valid_road_route');
-  }
-  return { distance: Math.ceil(route.distance), duration: Math.ceil(route.duration) };
+  if (!response.ok) throw new Error(`geoapify_routing_http_${response.status}`);
+  const data = await response.json() as { results?: Array<{ distance: number; time: number }> };
+  const route = data.results?.[0];
+  if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.time)
+    || route.distance < 0 || route.time < 0) throw new Error("geoapify_no_valid_road_route");
+  return { distance: Math.ceil(route.distance), duration: Math.ceil(route.time) };
 }
 
 async function rankCandidatesByRoadEta(env: Env, candidates: DriverCandidate[], pickup: Point) {
