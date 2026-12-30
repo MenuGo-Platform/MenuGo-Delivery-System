@@ -111,7 +111,7 @@ function validateRoutingBaseUrl(value: string): URL {
 async function routeBetween(env: Env, from: Point, to: Point) {
   validateRoutingBaseUrl(env.ROUTING_BASE_URL);
   if (!env.ROUTING_API_KEY) throw new Error("geoapify_api_key_not_configured");
-  const url = new URL(`${env.ROUTING_BASE_URL.replace(/\\/$/, "")}/routing`);
+  const url = new URL(`${env.ROUTING_BASE_URL.replace(/\/$/, "")}/routing`);
   url.searchParams.set("waypoints", `${from.latitude},${from.longitude}|${to.latitude},${to.longitude}`);
   url.searchParams.set("mode", "drive");
   url.searchParams.set("format", "json");
