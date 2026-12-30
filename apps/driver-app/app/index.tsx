@@ -885,12 +885,9 @@ export default function HomeScreen() {
     setMessage('');
     if (available) {
       try {
+        // Push registration is attempted, but must not prevent availability changes.
+        // In-app polling remains available while the driver app is open.
         const pushReady = await enablePushNotifications();
-        if (!pushReady) {
-          setBusy(false);
-          setMessage('فعّل إشعارات هذا الجهاز أولاً حتى تصلك عروض الطلبات عندما تكون متاحاً، حتى لو كانت الشاشة مطفأة.');
-          return;
-        }
         const servicesEnabled = await Location.hasServicesEnabledAsync();
         if (!servicesEnabled) {
           setBusy(false);
