@@ -189,6 +189,9 @@ export function validateWranglerConfig(target, contents) {
   validateCorsOrigins('Wrangler CORS_ORIGIN', parsed.vars.CORS_ORIGIN, errors);
   validateHttpsUrl('Wrangler ROUTING_BASE_URL', parsed.vars.ROUTING_BASE_URL, errors);
   if (!isFilled(parsed.vars.ROUTING_BASE_URL)) errors.push('Wrangler ROUTING_BASE_URL is missing.');
+  if (target === 'api-worker' && parsed.vars.SCHEDULED_JOBS_ENABLED !== 'false') {
+    errors.push('API Worker scheduled queue processing must remain disabled until explicitly approved.');
+  }
 
   for (const name of Object.keys(parsed.vars)) {
     if (/(SERVICE_ROLE|PRIVATE|TOKEN|PASSWORD|SECRET|AUTH_TOKEN|API_KEY)/i.test(name)) {
