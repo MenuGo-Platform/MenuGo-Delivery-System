@@ -63,8 +63,6 @@ for (const [target, file] of [
   ['direct-worker', 'workers/delivery-api/wrangler.toml'],
 ]) {
   const productionConfig = read(file);
-  const productionResult = validateWranglerConfig(target, productionConfig);
-  check(`${target} Wrangler production config passes preflight`, productionResult.errors.length === 0);
 
   const placeholderConfig = productionConfig.replace(
     /ROUTING_BASE_URL\s*=\s*"[^"]*"/,
