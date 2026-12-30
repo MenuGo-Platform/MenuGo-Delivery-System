@@ -23,7 +23,7 @@ function parseHistory(value: unknown): DailyRow[] {
   return rows.map((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('سجل يومي غير صالح.');
     const row = item as Record<string, unknown>;
-    if (typeof row.date !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.date)) throw new Error('تاريخ يومي غير صالح.');
+    if (typeof row.date !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(row.date)) throw new Error('تاريخ يومي غير صالح.');
     const orders = Array.isArray(row.orders) ? row.orders.map((order) => {
       if (!order || typeof order !== 'object' || Array.isArray(order)) throw new Error('تفاصيل طلب غير صالحة.');
       const detail = order as Record<string, unknown>;
