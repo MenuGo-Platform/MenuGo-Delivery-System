@@ -117,3 +117,11 @@ test('driver messaging is separated from external notification integrations and 
   assert.doesNotMatch(notifications, /DriverAnnouncements/);
   assert.match(component, /supabase\.rpc\('admin_send_driver_notification'/);
 });
+
+test('admin cannot enable direct delivery before its dedicated Worker URL is configured', () => {
+  const app = read('apps/admin-web/src/App.tsx');
+  const workflow = read('.github/workflows/deploy-customer-pages.yml');
+  assert.match(app, /key === 'direct_delivery' && !setting\.enabled && !directDeliveryApiUrl/);
+  assert.match(app, /لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وضبط عنوانه/);
+  assert.match(workflow, /VITE_DIRECT_DELIVERY_API_URL: \$\{\{ vars\.VITE_DIRECT_DELIVERY_API_URL \}\}/);
+});
