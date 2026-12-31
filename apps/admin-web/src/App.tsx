@@ -13,7 +13,6 @@ import NotificationCenter from './NotificationCenter';
 import DriverProfileChangeRequests from './DriverProfileChangeRequests';
 import DeliveryProofReview from './DeliveryProofReview';
 import DriverStatistics from './DriverStatistics';
-import DriverPayoutRequests from './DriverPayoutRequests';
 import { useAppFeedback } from '@delivery/ui';
 
 type StaffNotification = { id: string; title: string; body: string; data?: Record<string, unknown> | null; read_at: string | null; created_at: string };
@@ -1649,7 +1648,6 @@ export default function App() {
         </div>
       </div>}
 
-      {tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests />}
 
       {tab === 'payments' && financeAccess && <div className="panel payment-collection-panel">
         <div className="section-heading">
