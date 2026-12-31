@@ -72,16 +72,24 @@ jobs:
         working-directory: apps/driver-app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest build:download --build-id "$EAS_BUILD_ID" --non-interactive
+        run: |
+          DOWNLOAD_LOG="$RUNNER_TEMP/eas-download.log"
+          npx --yes eas-cli@latest build:download --build-id "$EAS_BUILD_ID" --non-interactive 2>&1 | tee "$DOWNLOAD_LOG"
+
+          DOWNLOADED_APK="$(sed -n 's/^Build downloaded to //p' "$DOWNLOAD_LOG" | tail -n 1)"
+          test -n "$DOWNLOADED_APK" || { echo "EAS download output did not include the APK path"; exit 1; }
+          test -f "$DOWNLOADED_APK" || { echo "EAS reported an APK path that does not exist: $DOWNLOADED_APK"; exit 1; }
+
+          mkdir -p "$RUNNER_TEMP/menugo-driver-artifact"
+          cp "$DOWNLOADED_APK" "$RUNNER_TEMP/menugo-driver-artifact/menugo-driver.apk"
+          echo "APK_PATH=$RUNNER_TEMP/menugo-driver-artifact/menugo-driver.apk" >> "$GITHUB_ENV"
+          ls -lh "$RUNNER_TEMP/menugo-driver-artifact/menugo-driver.apk"
 
       - name: Verify APK archive, signature and Android package
-        working-directory: apps/driver-app
         run: |
-          APK="$(find . -maxdepth 3 -type f -name '*.apk' -print -quit)"
-          test -n "$APK" || { echo "No .apk artifact was downloaded"; exit 1; }
-          echo "APK_PATH=$GITHUB_WORKSPACE/apps/driver-app/$APK" >> "$GITHUB_ENV"
-          echo "APK file: $APK"
-          ls -lh "$APK"
+          APK="$APK_PATH"
+          test -f "$APK" || { echo "APK file is missing: $APK"; exit 1; }
+          echo "Verifying: $APK"
           unzip -t "$APK"
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
