@@ -1376,8 +1376,7 @@ export default function App() {
       </> : <p className="hint">تعذر الحصول على موقع حديث للسائق حالياً. لن نعرض موقعاً قديماً على أنه مباشر.</p>) : null}
     </section>}
 
-    {selectedRestaurant && enabledServices.phone_order && selectedRestaurant.phone_orders_enabled && <section className="cart-section phone-order-section">
-      <div className="catalog-heading"><h2>طلب عبر الهاتف</h2><span className="hint">{selectedRestaurant.name}</span></div>
+    {selectedRestaurant && enabledServices.phone_order && selectedRestaurant.phone_orders_enabled && <details className="cart-section phone-order-section"><summary className="phone-order-summary"><strong>طلب عبر الهاتف</strong><span className="hint">خيار إضافي — {selectedRestaurant.name}</span></summary><div className="phone-order-content">
       <p className="hint">استخدم هذه الخدمة إذا اتفقت مع المطعم هاتفياً، أو إذا أردت أن يتصل السائق بالمطعم نيابةً عنك.</p>
       {selectedRestaurant.phone && <p><a className="button-link" href={`tel:${selectedRestaurant.phone}`}>اتصل بالمطعم · {selectedRestaurant.phone}</a></p>}
       <div className="checkout-panel">
@@ -1386,7 +1385,7 @@ export default function App() {
         <label>تفاصيل الطعام أو الطلب<textarea value={phoneRequestDescription} onChange={e=>setPhoneRequestDescription(e.target.value)} placeholder="اكتب الأصناف والكميات والإضافات وأي تفاصيل اتفقت عليها..." /></label>
         {phoneOrderMode === 'customer_called' ? <label>السعر المتفق عليه مع المطعم (ل.س)<input type="number" min="1" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(normalizeDigits(e.target.value))} placeholder="مثال: 75000" step="1" inputMode="numeric" /></label> :
           <label>السعر المتوقع إن وجد (ل.س)<input type="number" min="0" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(normalizeDigits(e.target.value))} placeholder="اتركه 0 إذا لم تعرف السعر" step="1" inputMode="numeric" /></label>}
-        <h4>إضافة عنوان جديد عند الحاجة</h4>
+        <details className="checkout-address-details"><summary>إضافة عنوان جديد (اختياري)</summary>
         <div className="address-grid">
           <label>اسم العنوان<input value={addressLabel} onChange={e=>setAddressLabel(e.target.value)} placeholder="المنزل"/></label>
           <label>اسم المستلم<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} placeholder="الاسم"/></label>
@@ -1396,7 +1395,7 @@ export default function App() {
           <label>خط العرض<input dir="ltr" value={latitude} onChange={e=>setLatitude(e.target.value)} placeholder="33.5138"/></label>
           <label>خط الطول<input dir="ltr" value={longitude} onChange={e=>setLongitude(e.target.value)} placeholder="36.2765"/></label>
         </div>
-        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ عنوان التسليم</button>
+        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ عنوان التسليم</button></details>
         <label>عنوان التسليم المحفوظ</label>
         <select value={selectedAddressId} onChange={e=>{setSelectedAddressId(e.target.value);setDeliveryQuote(null);}}>
           <option value="">اختر عنوان التسليم</option>
@@ -1408,8 +1407,7 @@ export default function App() {
          <label>ملاحظة للمطعم<textarea value={restaurantNotes} onChange={e=>setRestaurantNotes(e.target.value)} maxLength={1500} placeholder="مثلاً: بدون بصل أو تقليل الملح"/></label>
          <label>ملاحظات للسائق<textarea value={driverOrderNotes} onChange={e=>setDriverOrderNotes(e.target.value)} placeholder="تعليمات إضافية للسائق" /></label>
         <button className="place-order" disabled={busy || !selectedAddressId || !deliveryQuote} onClick={()=>void createPhoneOrder()}>{busy ? 'جارٍ تسجيل الطلب...' : 'تسجيل الطلب الهاتفي وطلب سائق'}</button>
-      </div>
-    </section>}
+      </div></div></details>}
 
     {cart.length > 0 && <section className="cart-section"><div className="catalog-heading"><h2>سلتك</h2><strong>{formatSyp(cartTotal)}</strong><button className="secondary" type="button" onClick={clearCart}>إفراغ السلة</button></div>{cart.map(line => <div className="cart-line" key={line.key}><span>{line.product.name}{line.selectedOptions.length > 0 && <small className="cart-options">الإضافات: {line.selectedOptions.map(x => x.name).join('، ')}</small>}</span><div><button type="button" onClick={() => changeQuantity(line.key, -1)} aria-label="إنقاص">−</button><b>{line.quantity}</b><button type="button" onClick={() => changeQuantity(line.key, 1)} aria-label="زيادة">+</button><button className="secondary" type="button" onClick={() => removeCartLine(line.key)} aria-label={`حذف ${line.product.name}`}>حذف</button></div><strong>{formatSyp((line.product.price_minor + line.selectedOptions.reduce((v, option) => v + option.price_delta_minor, 0)) * line.quantity)}</strong></div>)}
       <div className="checkout-panel">
@@ -1421,7 +1419,7 @@ export default function App() {
       {fulfillmentType === 'delivery' ? <>
         <h3>عنوان التسليم</h3>
         {addresses.length > 0 && <><label>اختر عنواناً محفوظاً</label><select value={selectedAddressId} onChange={e=>{setSelectedAddressId(e.target.value);setDeliveryQuote(null);}}><option value="">اختر العنوان</option>{addresses.map(a=><option key={a.id} value={a.id}>{a.label} — {a.address_line}{a.is_default ? ' (افتراضي)' : ''}</option>)}</select></>}
-        <h4>إضافة عنوان جديد</h4>
+        <details className="checkout-address-details"><summary>إضافة عنوان جديد (اختياري)</summary>
         <div className="address-grid">
           <label>اسم العنوان<input value={addressLabel} onChange={e=>setAddressLabel(e.target.value)} placeholder="المنزل"/></label>
           <label>اسم المستلم<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} placeholder="الاسم"/></label>
@@ -1435,7 +1433,7 @@ export default function App() {
           <label>خط الطول (Longitude)<input dir="ltr" value={longitude} onChange={e=>setLongitude(e.target.value)} placeholder="مثال: 36.2765"/></label>
           <label className="wide">ملاحظات الوصول<input value={deliveryNotes} onChange={e=>setDeliveryNotes(e.target.value)} placeholder="علامة مميزة أو تعليمات الوصول"/></label>
         </div>
-        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ العنوان</button>
+        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ العنوان</button></details>
         <div className="delivery-quote-panel">
           <button className="secondary" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>{busy ? 'يرجى الانتظار...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
           {deliveryQuote && <div className="quote-details">
