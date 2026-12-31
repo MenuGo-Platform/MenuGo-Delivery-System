@@ -57,7 +57,7 @@ type OrderSummary = {
 };
 
 type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
-type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
+type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string; event_key: string | null; data: Record<string, unknown> | null };
 type DriverNotificationChannel = 'push';
 
 function asRpcObject(value: unknown): Record<string, unknown> | null {
@@ -180,10 +180,11 @@ export default function HomeScreen() {
   const [phoneQuoteAmount, setPhoneQuoteAmount] = useState('');
   const [directPurchaseAmount, setDirectPurchaseAmount] = useState('');
   const [pushRegistrationStatus, setPushRegistrationStatus] = useState('لم يتم تفعيل إشعارات الجهاز بعد.');
-  const [driverNotifications, setDriverNotifications] = useState<DriverNotification[]>([]);
+  const [systemAdminMessages, setSystemAdminMessages] = useState<DriverNotification[]>([]);
   const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false });
   const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
   const [preferenceMessage, setPreferenceMessage] = useState('');
+  const [notificationSettingsVisible, setNotificationSettingsVisible] = useState(false);
   const [profileVisible, setProfileVisible] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
@@ -357,7 +358,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!supabase || !session?.user.id) {
-      setDriverNotifications([]);
+      setSystemAdminMessages([]);
       setDriverNotificationPreferences({ push: false });
       return;
     }
@@ -365,12 +366,18 @@ export default function HomeScreen() {
     let active = true;
     const refreshNotifications = async () => {
       const [notificationResult, preferenceResult] = await Promise.all([
-        supabase!.from('notifications').select('id,title,body,read_at,created_at')
-          .eq('user_id', userId).eq('channel', 'in_app').order('created_at', { ascending: false }).limit(12),
+        supabase!.from('notifications').select('id,title,body,read_at,created_at,event_key,data')
+          .eq('user_id', userId).eq('channel', 'in_app').order('created_at', { ascending: false }).limit(60),
         supabase!.rpc('get_my_notification_preferences'),
       ]);
       if (!active) return;
-      setDriverNotifications((notificationResult.data ?? []) as DriverNotification[]);
+      const messages = (notificationResult.data ?? []).filter((item: any) => {
+        const metadata = item.data && typeof item.data === 'object' ? item.data as Record<string, unknown> : {};
+        const eventKey = typeof item.event_key === 'string' ? item.event_key : '';
+        return eventKey.startsWith('admin_message:') || eventKey.startsWith('system_message:')
+          || metadata.audience === 'all_drivers' || metadata.audience === 'single_driver';
+      });
+      setSystemAdminMessages(messages as DriverNotification[]);
       if (!preferenceResult.error && preferenceResult.data) {
         const data = preferenceResult.data as Record<string, boolean>;
         setDriverNotificationPreferences({ push: Boolean(data.push) });
@@ -388,7 +395,7 @@ export default function HomeScreen() {
     const readAt = new Date().toISOString();
     const { error } = await supabase.from('notifications').update({ read_at: readAt })
       .eq('id', notificationId).eq('user_id', session.user.id).eq('channel', 'in_app');
-    if (!error) setDriverNotifications(items => items.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
+    if (!error) setSystemAdminMessages(items => items.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
   }
 
   async function updateDriverNotificationPreference(channel: DriverNotificationChannel, enabled: boolean) {
@@ -639,8 +646,10 @@ export default function HomeScreen() {
     if (!supabase || !session?.user.id) return false;
     try {
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'إشعارات المهام', importance: Notifications.AndroidImportance.MAX,
+        await Notifications.setNotificationChannelAsync('driver-tasks', {
+          name: 'إشعارات MenuGo للطلبات والمهام',
+          importance: Notifications.AndroidImportance.MAX,
+          sound: 'default',
           vibrationPattern: [0, 250, 250, 250],
         });
       }
@@ -1359,34 +1368,54 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.card}>
-        <DriverStatistics />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <Text style={styles.sectionTitle}>رسائل النظام والمدير</Text>
+          {!!systemAdminMessages.filter(item => !item.read_at).length && <Text style={styles.small}>{systemAdminMessages.filter(item => !item.read_at).length} غير مقروءة</Text>}
+        </View>
+        <Text style={styles.body}>رسائل الإدارة والتنبيهات العامة هنا بشكل مستقل عن مهام وطلبات التوصيل.</Text>
+        {systemAdminMessages.length === 0
+          ? <Text style={styles.small}>لا توجد رسائل من النظام أو الإدارة حالياً.</Text>
+          : systemAdminMessages.slice(0, 20).map(item => <View key={item.id} style={styles.driverNotificationRow}>
+              <View style={styles.driverNotificationContent}>
+                <Text style={styles.preferenceLabel}>{item.title}</Text>
+                <Text style={styles.body}>{item.body}</Text>
+                <Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text>
+              </View>
+              {!item.read_at && <TouchableOpacity style={styles.secondaryButton} onPress={() => void markDriverNotificationRead(item.id)}><Text style={styles.secondaryButtonText}>تمت القراءة</Text></TouchableOpacity>}
+            </View>)}
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>إشعارات المهام</Text>
-        <Text style={styles.body}>{pushRegistrationStatus}</Text>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => void enablePushNotifications()} disabled={busy}>
-          <Text style={styles.secondaryButtonText}>تفعيل إشعارات هذا الجهاز</Text>
+        <TouchableOpacity onPress={() => setNotificationSettingsVisible(value => !value)} activeOpacity={0.75}
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
+            <Text style={styles.small}>{driverNotificationPreferences.push ? 'إشعارات الهاتف مفعّلة' : 'إشعارات الهاتف غير مفعّلة'}</Text>
+          </View>
+          <Text style={styles.preferenceLabel}>{notificationSettingsVisible ? 'إخفاء −' : 'عرض الإعدادات +'}</Text>
         </TouchableOpacity>
-        <Text style={styles.preferenceTitle}>قنوات إضافية (اختيارية)</Text>
-        {([['push','إشعارات Push']] as [DriverNotificationChannel,string][]).map(([channel,label]) => <View key={channel} style={styles.preferenceRow}>
-          <Text style={styles.preferenceLabel}>{label}</Text>
-          <Switch value={driverNotificationPreferences[channel]} disabled={preferenceSaving !== null}
-            onValueChange={value => {
-              if (channel === 'push' && value) void enablePushNotifications();
-              else void updateDriverNotificationPreference(channel,value);
-            }} />
-        </View>)}
-        {!!preferenceMessage && <Text style={styles.small}>{preferenceMessage}</Text>}
+        {notificationSettingsVisible && <>
+          <Text style={styles.body}>فعّل إشعارات الهاتف لتصلك عروض الطلبات ورسائل الإدارة حتى عندما يكون التطبيق في الخلفية، بشرط السماح بالإشعارات من إعدادات الهاتف.</Text>
+          <View style={styles.preferenceRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.preferenceLabel}>إشعارات الهاتف (Push)</Text>
+              <Text style={styles.small}>إشعارات فورية على شاشة الهاتف</Text>
+            </View>
+            <Switch value={driverNotificationPreferences.push} disabled={preferenceSaving !== null}
+              onValueChange={value => {
+                if (value) void enablePushNotifications();
+                else void updateDriverNotificationPreference('push', false);
+              }} />
+          </View>
+          <Text style={styles.small}>{pushRegistrationStatus}</Text>
+          {!!preferenceMessage && <Text style={styles.small}>{preferenceMessage}</Text>}
+          <Text style={styles.small}>قنوات SMS والبريد وواتساب لا تُعرض هنا قبل تجهيز مزوّدها والتحقق منه من لوحة الإدارة.</Text>
+        </>}
       </View>
 
-      {driverNotifications.length > 0 && <View style={styles.card}>
-        <Text style={styles.sectionTitle}>صندوق إشعارات السائق</Text>
-        {driverNotifications.slice(0,8).map(item => <View key={item.id} style={styles.driverNotificationRow}>
-          <View style={styles.driverNotificationContent}><Text style={styles.preferenceLabel}>{item.title}</Text><Text style={styles.body}>{item.body}</Text><Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text></View>
-          {!item.read_at && <TouchableOpacity style={styles.secondaryButton} onPress={() => void markDriverNotificationRead(item.id)}><Text style={styles.secondaryButtonText}>مقروء</Text></TouchableOpacity>}
-        </View>)}
-      </View>}
+      <View style={styles.card}>
+        <DriverStatistics />
+      </View>
 
       {!!message && <Text style={styles.message}>{message}</Text>}
 
