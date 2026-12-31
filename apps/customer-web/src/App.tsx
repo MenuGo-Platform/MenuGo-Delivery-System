@@ -279,6 +279,7 @@ export default function App() {
         return;
       }
       setEnabledServices(current => ({ ...current, ...(data as Partial<typeof current>) }));
+      setMessage(current => current === 'تعذر تحميل إعدادات خدمات الطلب؛ أوقفنا خيارات الطلب مؤقتاً لحماية العميل من بدء طلب غير متاح.' ? '' : current);
       if (!(data as { self_pickup?: boolean }).self_pickup) setFulfillmentType('delivery');
       if (!(data as { driver_order_restaurant?: boolean }).driver_order_restaurant) setPhoneOrderMode('customer_called');
       if (!(data as { restaurant_online_order?: boolean }).restaurant_online_order && !(data as { whatsapp_order?: boolean }).whatsapp_order) setCart([]);
