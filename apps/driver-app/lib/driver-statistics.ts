@@ -13,6 +13,18 @@ const count = (value: unknown, field: string): number => {
   return parsed;
 };
 
+export function normalizeDateOnly(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('تاريخ إحصائي غير صالح.');
+  const match = /^(\d{4}-\d{2}-\d{2})(?:$|T.*$)/.exec(value);
+  if (!match) throw new Error('تاريخ إحصائي غير صالح.');
+  const date = match[1];
+  const parsed = new Date(\${date}T00:00:00.000Z);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new Error('تاريخ إحصائي غير صالح.');
+  }
+  return date;
+}
+
 export function normalizeDriverOrderStatistics(value: unknown): DriverOrderStatistics {
   const raw = typeof value === 'string' ? JSON.parse(value) as unknown : value;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('استجابة الإحصائيات غير صالحة.');
@@ -21,8 +33,8 @@ export function normalizeDriverOrderStatistics(value: unknown): DriverOrderStati
   const daily_history = history.map((entry): DriverDailyOrderStatistic => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('سجل يومي غير صالح.');
     const row = entry as Record<string, unknown>;
-    if (typeof row.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.date)) throw new Error('تاريخ إحصائي غير صالح.');
-    return { date: row.date, accepted_orders: count(row.accepted_orders, 'accepted_orders') };
+    return { date: normalizeDateOnly(row.date), accepted_orders: count(row.accepted_orders, 'accepted_orders') };
+
   });
   return {
     today_accepted_orders: count(data.today_accepted_orders, 'today_accepted_orders'),
