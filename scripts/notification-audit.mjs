@@ -44,11 +44,19 @@ assert('Worker implements all four channel adapters', worker.includes('sendExpoP
   && worker.includes('sendSendGridEmail') && worker.includes('sendMetaWhatsApp'));
 assert('Provider error logs avoid raw response payloads and use permanent/transient classifications', worker.includes('Keep provider response bodies out of admin-visible logs')
   && worker.includes('isPermanentProviderError'));
-assert('Worker schedule retains dispatch and notification queues while production processing is paused by default',
-  worker.includes('processNotificationQueue(env)')
-  && worker.includes('if (env.SCHEDULED_JOBS_ENABLED !== "true")')
+assert('Worker keeps operational push, dispatch and advertising schedules independently gated',
+  worker.includes('if (env.SCHEDULED_JOBS_ENABLED === "true")')
+  && worker.includes("tasks.push(['restaurant_dispatch', processDispatch(env)])")
+  && worker.includes('if (env.SCHEDULED_NOTIFICATIONS_ENABLED === "true")')
+  && worker.includes("tasks.push(['notification_queue', processNotificationQueue(env)])")
+  && worker.includes('if (env.SCHEDULED_ADVERTISING_ENABLED === "true")')
+  && worker.includes("tasks.push(['advertising_campaigns', processAdvertisingCampaigns(env)])")
+  && worker.includes("tasks.push(['advertising_push_queue', processAdvertisingPushQueue(env)])")
+  && !worker.includes('if (env.SCHEDULED_JOBS_ENABLED !== "true")')
   && read('services/api/wrangler.toml').includes('crons = ["* * * * *"]')
-  && /SCHEDULED_JOBS_ENABLED\s*=\s*"false"/.test(read('services/api/wrangler.toml')));
+  && /SCHEDULED_JOBS_ENABLED\s*=\s*"false"/.test(read('services/api/wrangler.toml'))
+  && /SCHEDULED_NOTIFICATIONS_ENABLED\s*=\s*"false"/.test(read('services/api/wrangler.toml'))
+  && /SCHEDULED_ADVERTISING_ENABLED\s*=\s*"false"/.test(read('services/api/wrangler.toml')));
 assert('Admin UI can test, manage templates and retry', admin.includes('admin_queue_notification_test')
   && admin.includes('admin_save_notification_template') && admin.includes('admin_retry_notification'));
 assert('Customer and restaurant can manage notification preferences', customer.includes('set_my_notification_preference')
