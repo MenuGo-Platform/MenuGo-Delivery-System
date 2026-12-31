@@ -62,11 +62,13 @@ assert('Restaurant app has a realtime in-app notification inbox', restaurantApp.
   && restaurantApp.includes('markRestaurantNotificationRead'));
 assert('Driver app registers Expo push and provides a separate admin-only company test-device flow', driver.includes('getExpoPushTokenAsync')
   && driver.includes('register_my_push_token')
-  && driver.includes("'push','إشعارات Push'") && driver.includes('push: Boolean(data.push)')
+  && driver.includes('push: Boolean(data.push)') && driver.includes('set_my_notification_preference')
   && driver.includes('admin_register_notification_test_push_token') && driver.includes('registerAdminPushTestDevice'));
 assert('Driver separates manager/system messages from delivery tasks and puts channel controls in settings',
   driver.includes('رسائل النظام والمدير') && driver.includes('إعدادات الإشعارات')
   && driver.includes('event_key,data') && driver.includes('admin_message:'));
+const adminMessageMigration = read('supabase/migrations/20261231163721_fix_admin_driver_notification_event_key.sql');
+assert('Administrator announcements use a fresh unique event key per send', adminMessageMigration.includes("gen_random_uuid()") && adminMessageMigration.includes("'admin_message:'"));
 assert('Driver Android channel matches Expo plugin and Worker payload',
   driver.includes("setNotificationChannelAsync('driver-tasks'")
   && read('apps/driver-app/app.json').includes('"defaultChannel": "driver-tasks"')
