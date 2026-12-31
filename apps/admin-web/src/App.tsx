@@ -385,8 +385,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (hasPortalAccess && tab === 'revenue') void loadRevenueData();
-  }, [hasPortalAccess, tab, loadRevenueData]);
+    if (hasPortalAccess && financeAccess && tab === 'revenue') void loadRevenueData();
+  }, [hasPortalAccess, financeAccess, tab, loadRevenueData]);
 
   const loadFinancialData = useCallback(async () => {
     if (!supabase) return;
@@ -1100,7 +1100,7 @@ export default function App() {
           <section className="admin-nav-group">
             <h2>المالية والتقارير</h2>
             <div className="admin-nav-items">
-              <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}>العمولات ومصادر الدخل</button>
+              {financeAccess && <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}>العمولات ومصادر الدخل</button>}
               {financeAccess && <button className={tab === 'finance' ? 'active' : ''} onClick={() => setTab('finance')}>الحسابات والتسويات</button>}
               {financeAccess && <button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>التحصيل النقدي ({paymentOrders.filter(row => row.remaining_due_syp > 0).length})</button>}
               {financeAccess && <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>التقارير</button>}
@@ -1499,16 +1499,17 @@ export default function App() {
         </>}
       </div>}
 
-      {tab === 'revenue' && <div className="panel">
+      {tab === 'revenue' && financeAccess && <div className="panel">
         <div className="section-heading">
           <div><h2>العمولات ومصادر دخل الشركة</h2><p className="muted">كل المبالغ بالليرة السورية. تغيير النسبة الافتراضية يؤثر على المطاعم غير المحددة بعمولة مخصصة، ولا يعيد احتساب الطلبات السابقة.</p></div>
           <button className="secondary" disabled={revenueLoading || busy} onClick={() => void loadRevenueData()}>{revenueLoading ? 'جارٍ التحديث...' : 'تحديث البيانات'}</button>
         </div>
         {!revenueSettings ? <p className="empty">{revenueLoading ? 'جارٍ تحميل إعدادات الإيرادات...' : 'تعذر تحميل الإعدادات. يلزم حساب مخول.'}</p> : <>
           <div className="pricing-form revenue-settings-form">
-            <label>عمولة المطاعم الافتراضية (%)<input type="number" min="0" max="100" step="0.01" value={commissionPercent} onChange={e=>setCommissionPercent(e.target.value)} /></label>
+            <label>عمولة المطاعم الافتراضية (%)<input type="number" min="0" max="100" step="0.01" disabled={!restaurantAccess} value={commissionPercent} onChange={e=>setCommissionPercent(e.target.value)} /></label>
             <p className="muted revenue-help">تُطبّق على المطاعم غير المعلّمة بعمولة مخصصة. يمكن تخصيص عمولة مطعم بصورة مستقلة في إدارة المطاعم.</p>
-            <button disabled={busy} onClick={()=>void saveRevenueSettings()}>حفظ نسبة العمولة</button>
+            {!restaurantAccess && <p className="notice">صلاحيتك تسمح بعرض الإيرادات فقط. تعديل العمولات متاح للمالك والمدير.</p>}
+            <button disabled={busy || !restaurantAccess} onClick={()=>void saveRevenueSettings()}>حفظ نسبة العمولة</button>
           </div>
           <h3>مصادر الدخل</h3><p className="muted">رسوم الخدمة ورسوم المنطقة جزء من تسعير التوصيل. أما الاشتراكات والإعلانات المدفوعة فليستا جاهزتين للتحصيل أو الفوترة حالياً.</p>
           <details className="revenue-future-options"><summary>ميزات مستقبلية — غير متاحة حالياً</summary><div className="settings-list">
@@ -1518,7 +1519,7 @@ export default function App() {
           <h3>عمولات المطاعم</h3>
           {!restaurantCommissions.length ? <p className="empty">لا توجد مطاعم مسجلة بعد.</p> : <div className="settings-list">{restaurantCommissions.map(restaurant=><article className="settings-row" key={restaurant.restaurant_id}>
             <div className="settings-copy"><strong>{restaurant.restaurant_name}</strong><p>{commissionCustomDrafts[restaurant.restaurant_id] ? 'عمولة مخصصة لهذا المطعم' : 'يستخدم النسبة الافتراضية للشركة'}</p></div>
-            <div className="commission-editor"><label><input type="checkbox" checked={commissionCustomDrafts[restaurant.restaurant_id] ?? false} onChange={e=>setCommissionCustomDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.checked}))}/> عمولة مخصصة</label><input aria-label={`عمولة ${restaurant.restaurant_name}`} type="number" min="0" max="100" step="0.01" disabled={!commissionCustomDrafts[restaurant.restaurant_id]} value={commissionDrafts[restaurant.restaurant_id] ?? '0'} onChange={e=>setCommissionDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.value}))}/><button className="secondary" disabled={busy} onClick={()=>void saveRestaurantCommission(restaurant)}>حفظ</button></div>
+            <div className="commission-editor"><label><input type="checkbox" checked={commissionCustomDrafts[restaurant.restaurant_id] ?? false} disabled={!restaurantAccess} onChange={e=>setCommissionCustomDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.checked}))}/> عمولة مخصصة</label><input aria-label={`عمولة ${restaurant.restaurant_name}`} type="number" min="0" max="100" step="0.01" disabled={!restaurantAccess || !commissionCustomDrafts[restaurant.restaurant_id]} value={commissionDrafts[restaurant.restaurant_id] ?? '0'} onChange={e=>setCommissionDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.value}))}/><button className="secondary" disabled={busy || !restaurantAccess} onClick={()=>void saveRestaurantCommission(restaurant)}>حفظ</button></div>
           </article>)}</div>}
           <h3>ملخص الإيرادات المحققة — الطلبات المسلّمة فقط</h3>
           <p className="muted">الإيراد المعروض إجمالي قبل خصم مستحقات السائقين والمصروفات والتسويات، وهو مجموع عمولة المطعم وأجرة التوصيل والرسم الإضافي للمنطقة ورسوم الخدمة. لا تُحتسب الطلبات الملغاة أو غير المسلّمة، ولا أجرة توصيل للاستلام الذاتي.</p>
