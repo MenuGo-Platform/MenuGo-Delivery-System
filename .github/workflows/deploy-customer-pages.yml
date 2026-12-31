@@ -47,6 +47,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_RESTAURANT_DELIVERY_API_URL: https://delivery-management-api.menugo-platform.workers.dev
         run: |
           set -euo pipefail
 
@@ -67,6 +68,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_RESTAURANT_DELIVERY_API_URL: https://delivery-management-api.menugo-platform.workers.dev
 
       - name: Build admin portal
         run: pnpm --filter @delivery/admin-web build
