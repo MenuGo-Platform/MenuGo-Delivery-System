@@ -934,7 +934,7 @@ export default function App() {
   }
 
   async function reviewApplication(item: Application, decision: 'approved' | 'rejected' | 'under_review') {
-    const reason = decision === 'rejected' ? await requestText({ title: 'رفض طلب الانضمام', message: 'اكتب سبب الرفض ليُحفظ في سجل المراجعة.', placeholder: 'سبب الرفض', multiline: true, danger: true, confirmLabel: 'تأكيد الرفض' }) : null;
+    const reason = decision === 'rejected' ? await requestText({ title: 'رفض طلب الانضمام', message: 'اكتب سبب الرفض ليُحفظ في سجل المراجعة.', placeholder: 'اكتب سبب الرفض بوضوح', fieldLabel: 'سبب الرفض', multiline: true, danger: true, confirmLabel: 'تأكيد الرفض' }) : null;
     if (decision === 'rejected' && !reason?.trim()) return;
     await rpc('driver_admin_review_application', {
       p_application_id: item.id, p_decision: decision, p_rejection_reason: reason,
@@ -950,7 +950,7 @@ export default function App() {
   }
 
   async function driverAction(driver: Driver, action: string) {
-    const reason = await requestText({ title: 'سبب الإجراء الإداري', message: 'يرجى إدخال السبب. سيُحفظ مع الإجراء في سجل التدقيق.', placeholder: 'اكتب السبب هنا', multiline: true, confirmLabel: 'متابعة' });
+    const reason = await requestText({ title: 'سبب الإجراء الإداري', message: 'يرجى إدخال السبب. سيُحفظ مع الإجراء في سجل التدقيق.', placeholder: 'اكتب السبب الذي يوضح الإجراء الإداري', fieldLabel: 'سبب الإجراء', multiline: true, confirmLabel: 'متابعة' });
     if (!reason?.trim()) return;
     const map: Record<string, { rpc: keyof Database['public']['Functions']; args: Record<string, unknown>; done: string }> = {
       suspend: { rpc: 'driver_admin_suspend', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تم إيقاف السائق مؤقتاً.' },
