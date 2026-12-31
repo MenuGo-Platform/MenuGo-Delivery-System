@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 :root{font-family:'IBM Plex Sans Arabic','Inter',system-ui,sans-serif;color:#172033;background:#f4f6fa;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}body{margin:0;min-width:320px}.shell{max-width:1500px;margin:auto;padding:24px 22px}
@@ -555,3 +555,85 @@ label{color:var(--menugo-ink-soft)}
 .admin-nav-items button>span{display:block;font-weight:700}
 .admin-nav-items button>small{display:block;margin-top:3px;line-height:1.55;font-size:11px;color:inherit;opacity:.76}
 @media(max-width:640px){.admin-nav-group>summary{padding:12px}.admin-nav-group>.admin-nav-items{padding:0 10px 10px}.admin-nav-items button{flex:1 1 100%;text-align:right}}
+
+
+/* MenuGo mobile-first refresh: forest green, mint and clear Arabic typography. */
+:root{
+  --menugo-ink:#17352d;
+  --menugo-ink-soft:#36584d;
+  --menugo-primary:#174d3b;
+  --menugo-primary-hover:#103c2e;
+  --menugo-accent:#20a779;
+  --menugo-accent-soft:#e8f6ef;
+  --menugo-bg:#f3f8f5;
+  --menugo-surface:#ffffff;
+  --menugo-border:#dce9e1;
+  --menugo-muted:#668075;
+  --menugo-danger:#b93832;
+  --menugo-radius:16px;
+  --menugo-shadow:0 10px 28px rgba(23,77,59,.07);
+  font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;
+}
+html,body,button,input,textarea,select{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif}
+body{background:var(--menugo-bg);color:var(--menugo-ink)}
+h1,h2,h3,.operations-heading h1,.dashboard-heading h2{font-family:'IBM Plex Sans Arabic','IBM Plex Sans Arabic',sans-serif;letter-spacing:-.02em}
+button{font-weight:700}
+.operations{border:1px solid var(--menugo-border);border-radius:20px}
+.admin-nav-group{border-color:var(--menugo-border);border-radius:16px;box-shadow:0 5px 18px rgba(23,77,59,.035)}
+.admin-nav-group>summary h2{font-family:'IBM Plex Sans Arabic','IBM Plex Sans Arabic',sans-serif}
+.admin-nav-items button{border-radius:13px;min-height:48px}
+.admin-nav-items button.active{background:var(--menugo-primary);border-color:var(--menugo-primary);box-shadow:0 5px 13px rgba(23,77,59,.16)}
+.tabs button.active,.category-tabs button.active{background:var(--menugo-primary);border-color:var(--menugo-primary)}
+.auth-card button,.toolbar button:not(.secondary),.action-row button:not(.secondary),.compact-actions button:not(.secondary),.assignment-controls button,.application-card>button:not(.secondary),.inline-form button,.menu-manager form button,.menu-product-body>button,.pricing-form button,.finance-action{background:var(--menugo-primary)}
+.auth-card button:hover:not(:disabled),.toolbar button:not(.secondary):hover:not(:disabled),.action-row button:not(.secondary):hover:not(:disabled),.compact-actions button:not(.secondary):hover:not(:disabled),.assignment-controls button:hover:not(:disabled){background:var(--menugo-primary-hover)}
+.secondary,.toolbar button.secondary,.compact-actions button.secondary{background:#edf5f0;color:var(--menugo-primary);border:1px solid var(--menugo-border)}
+input,textarea,select{border-radius:12px}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid rgba(32,167,121,.32);outline-offset:3px}
+.mobile-admin-dock{display:none}
+
+@media(max-width:680px){
+  .shell{padding:10px 10px calc(96px + env(safe-area-inset-bottom))}
+  .shell>.admin-shell-header{top:0;padding:9px 10px;margin:0 -1px 12px;border-radius:0 0 15px 15px;gap:8px}
+  .admin-shell-header .brand-mark{width:36px;height:36px}
+  .admin-shell-header>strong{font-size:13px;flex:1}
+  .admin-route-switch{width:100%;margin:2px 0 0;order:4}
+  .admin-route-switch a{min-height:42px}
+  .admin-notification-bell{min-width:42px;min-height:42px;margin-inline-start:0}
+  .operations{padding:15px 11px;margin-top:8px;border-radius:18px}
+  .operations-heading{gap:12px}
+  .operations-heading h1{font-size:clamp(21px,6vw,27px);line-height:1.45}
+  .operations-heading p{font-size:14px;line-height:1.75}
+  .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .toolbar button{min-height:46px;padding:10px 9px}
+  .admin-nav-groups{gap:9px;margin:15px 0}
+  .admin-nav-group{border-radius:14px}
+  .admin-nav-group>summary{min-height:52px;padding:12px 13px}
+  .admin-nav-group>.admin-nav-items{display:grid;grid-template-columns:1fr;gap:8px;padding:0 10px 10px}
+  .admin-nav-items button{width:100%;min-width:0;max-width:none;min-height:54px;padding:10px 12px;border-radius:12px}
+  .admin-nav-items button>span{font-size:14px}
+  .admin-nav-items button>small{font-size:11px;line-height:1.5}
+  .panel,.dashboard-panel,.operations-center-panel{min-width:0}
+  .dashboard-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-metric-grid article{min-width:0;padding:12px;border-radius:13px}
+  .dashboard-metric-grid article strong{font-size:19px}
+  .facts{gap:8px}
+  .facts div{padding:10px;border-radius:12px}
+  .staff-notifications article{align-items:flex-start;flex-direction:column}
+  .mobile-admin-dock{
+    position:fixed;z-index:120;inset-inline:10px;bottom:calc(8px + env(safe-area-inset-bottom));
+    display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;
+    max-width:560px;margin-inline:auto;padding:7px;
+    border:1px solid rgba(210,228,217,.95);border-radius:19px;
+    background:rgba(255,255,255,.96);box-shadow:0 10px 32px rgba(18,55,42,.18);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
+  }
+  .mobile-admin-dock button{
+    display:flex;min-width:0;min-height:54px;align-items:center;justify-content:center;flex-direction:column;gap:2px;
+    border:0;border-radius:13px;background:transparent;color:#60786d;font:inherit;cursor:pointer
+  }
+  .mobile-admin-dock button>span{font-size:19px;line-height:1.2}
+  .mobile-admin-dock button>small{font-size:10px;font-weight:700;white-space:nowrap}
+  .mobile-admin-dock button.active{background:#e8f6ef;color:#174d3b}
+  .mobile-admin-dock button:focus-visible{outline:2px solid #20a779;outline-offset:1px}
+}
+@media(min-width:681px){.mobile-admin-dock{display:none!important}}

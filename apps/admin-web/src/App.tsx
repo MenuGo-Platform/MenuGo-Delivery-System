@@ -1163,6 +1163,13 @@ export default function App() {
           </details>
         </>}
       </nav>
+      {!supportOnly && <nav className="mobile-admin-dock" aria-label="التنقل السريع">
+        {financeAccess && <button type="button" className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><span aria-hidden="true">⌂</span><small>الرئيسية</small></button>}
+        {operationsAccess && <button type="button" className={tab === 'operations' || tab === 'assignment' ? 'active' : ''} onClick={() => setTab('operations')}><span aria-hidden="true">▤</span><small>الطلبات</small></button>}
+        {operationsAccess && <button type="button" className={['drivers','applications','driver_profile_requests','driver_statistics','driver_announcements','tracking'].includes(tab) ? 'active' : ''} onClick={() => setTab('drivers')}><span aria-hidden="true">♙</span><small>السائقون</small></button>}
+        {restaurantAccess && <button type="button" className={tab === 'restaurants' || tab === 'customers' ? 'active' : ''} onClick={() => setTab('restaurants')}><span aria-hidden="true">▦</span><small>المطاعم</small></button>}
+        {financeAccess && <button type="button" className={['revenue','finance','payments','reports'].includes(tab) ? 'active' : ''} onClick={() => setTab('finance')}><span aria-hidden="true">◷</span><small>المالية</small></button>}
+      </nav>}
       {tab === 'support' && supportAccess && <SupportDesk />}
       {tab === 'reports' && financeAccess && <ReportsCenter />}
       {tab === 'analytics' && restaurantAccess && <PlatformAnalytics />}
