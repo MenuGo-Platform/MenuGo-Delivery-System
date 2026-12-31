@@ -55,7 +55,7 @@ function polygonFromCoordinateLines(value: string) {
   return { type: 'Polygon' as const, coordinates: [ring] };
 }
 
-export default function DeliveryZoneManagement() {
+export default function DeliveryZoneManagement({ onChanged }: { onChanged?: () => void }) {
   const [zones, setZones] = useState<DeliveryZone[]>([]);
   const [activePricingZoneIds, setActivePricingZoneIds] = useState<Set<string>>(new Set());
   const [name, setName] = useState('');
@@ -105,6 +105,7 @@ export default function DeliveryZoneManagement() {
     setName(''); setCity(''); setCoordinates('');
     setMessage('تمت إضافة المنطقة كغير فعالة. أضف قاعدة تسعير ثم فعّلها.');
     await loadZones();
+    onChanged?.();
   }
 
   async function toggleZone(zone: DeliveryZone) {
@@ -118,6 +119,7 @@ export default function DeliveryZoneManagement() {
     if (error) { setMessage(`تعذر تحديث المنطقة: ${error.message}`); return; }
     setMessage(zone.is_active ? 'تم إيقاف منطقة التوصيل.' : 'تم تفعيل منطقة التوصيل.');
     await loadZones();
+    onChanged?.();
   }
 
   return <details className="delivery-zone-manager">
