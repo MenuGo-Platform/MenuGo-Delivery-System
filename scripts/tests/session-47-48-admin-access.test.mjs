@@ -206,12 +206,13 @@ test('admin can create inactive delivery zones and activate them after pricing i
   assert.match(component, /update\(\{ is_active: !zone\.is_active \}\)/);
 });
 
-test('customer delivery orders and driver quotes stay blocked while scheduled dispatch is paused, while pickup remains available', () => {
-  const app = read('apps/customer-web/src/App.tsx');
-  assert.match(app, /VITE_BACKGROUND_JOBS_ENABLED === 'true'/);
-  assert.match(app, /fulfillmentType === 'delivery' && !backgroundJobsEnabled/);
-  assert.match(app, /if \(!backgroundJobsEnabled\) return setMessage\('الطلب الهاتفي مع التوصيل متوقف مؤقتاً حتى تشغيل عامل الإسناد/);
-  assert.match(app, /disabled=\{!backgroundJobsEnabled\} onChange=\{\(\) => \{ setFulfillmentType\('delivery'\)/);
-  assert.match(app, /disabled=\{busy \|\| \(fulfillmentType === 'delivery' && \(!backgroundJobsEnabled/);
-  assert.match(app, /fulfillmentType === 'pickup' \? 'تأكيد طلب الاستلام الذاتي'/);
+test('restaurant delivery stays available with manual assignment notice while direct delivery remains blocked', () => {
+  const customer = read('apps/customer-web/src/App.tsx');
+  const admin = read('apps/admin-web/src/App.tsx');
+  assert.match(customer, /VITE_BACKGROUND_JOBS_ENABLED === 'true'/);
+  assert.match(customer, /الإسناد التلقائي متوقف حالياً. يمكن تسجيل طلب التوصيل، لكن ستتولى الإدارة إسناد السائق يدوياً/);
+  assert.doesNotMatch(customer, /fulfillmentType === 'delivery' && !backgroundJobsEnabled/);
+  assert.match(customer, /disabled=\{busy \|\| \(fulfillmentType === 'delivery' && \(!selectedAddressId \|\| !deliveryQuote\)\)\}/);
+  assert.match(customer, /disabled=\{busy \|\| !directDeliveryApiUrl \|\| !backgroundJobsEnabled\}/);
+  assert.match(admin, /admin_assign_driver_to_order/);
 });
