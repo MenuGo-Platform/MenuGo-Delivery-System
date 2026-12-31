@@ -51,3 +51,24 @@ test('Pages deployment requires the frozen lockfile', () => {
   assert.match(workflow, /pnpm install --frozen-lockfile/);
   assert.doesNotMatch(workflow, /pnpm install --no-frozen-lockfile/);
 });
+
+
+test('admin navigation and data loading follow the actual Supabase role boundaries', () => {
+  const app = read('apps/admin-web/src/App.tsx');
+  assert.match(app, /operationsAccess && <button className=\{tab === 'drivers'/);
+  assert.match(app, /operationsAccess && <button className=\{tab === 'applications'/);
+  assert.match(app, /operationsAccess && <button className=\{tab === 'assignment'/);
+  assert.match(app, /operationsAccess && <button className=\{tab === 'delivery_proofs'/);
+  assert.match(app, /financeAccess && <button className=\{tab === 'revenue'/);
+  assert.match(app, /restaurantAccess && <button className=\{tab === 'settings'/);
+  assert.match(app, /\{tab === 'drivers' && operationsAccess &&/);
+  assert.match(app, /\{tab === 'applications' && operationsAccess &&/);
+  assert.match(app, /\{tab === 'delivery_proofs' && operationsAccess &&/);
+  assert.match(app, /\{tab === 'revenue' && financeAccess &&/);
+  assert.match(app, /\{tab === 'settings' && restaurantAccess &&/);
+  assert.match(app, /if \(operationsAccess\) \{\s*tasks\.push\(loadDrivers\(\), loadApplications\(\), loadOrders\(\), loadWhatsAppOrders\(\), loadPhoneOrders\(\), loadDirectOrders\(\)\)/);
+  assert.match(app, /if \(financeAccess \|\| operationsAccess\) tasks\.push\(loadZones\(\), loadPricingRules\(\)\)/);
+  assert.match(app, /if \(!restaurantAccess\).*تغيير إعدادات النظام متاح للمالك والمدير فقط/);
+  assert.match(app, /if \(!restaurantAccess\).*تعديل أسعار التوصيل متاح للمالك والمدير فقط/);
+  assert.match(app, /disabled=\{!restaurantAccess \|\| !zones\.length\}/);
+});
