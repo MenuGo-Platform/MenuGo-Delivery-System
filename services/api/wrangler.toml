@@ -10,6 +10,11 @@ CORS_ORIGIN = "https://menugo-platform.github.io"
 ROUTING_BASE_URL = "https://api.geoapify.com/v1"
 # Cron events remain registered, but queue processing stays paused until explicitly enabled.
 SCHEDULED_JOBS_ENABLED = "false"
+# Enable only after Push channel/device verification; never starts order dispatch.
+SCHEDULED_NOTIFICATIONS_ENABLED = "false"
 
 [triggers]
 crons = ["* * * * *"]
+
+# Marketing delivery is separately gated to prevent accidental campaign sends.
+SCHEDULED_ADVERTISING_ENABLED = "false"

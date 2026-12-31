@@ -28,6 +28,16 @@ import { LIVE_LOCATION_TASK } from '../tasks/live-location';
 import DriverStatistics from '../components/DriverStatistics';
 import DriverWallet from '../components/DriverWallet';
 
+// Display remote pushes as native system notifications while the app is open.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
+
 type DriverRecord = {
   id: string;
   vehicle_id?: string | null;
@@ -603,9 +613,9 @@ export default function HomeScreen() {
     }
     try {
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'إشعارات اختبار المنصة', importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
+        await Notifications.setNotificationChannelAsync('driver-tasks', {
+          name: 'طلبات MenuGo وتنبيهات الإدارة', importance: Notifications.AndroidImportance.MAX,
+          sound: 'default', vibrationPattern: [0, 250, 250, 250], enableVibrate: true,
         });
       }
       const current = await Notifications.getPermissionsAsync();
@@ -640,9 +650,9 @@ export default function HomeScreen() {
     if (!supabase || !session?.user.id) return false;
     try {
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'إشعارات المهام', importance: Notifications.AndroidImportance.MAX,
-          vibrationPattern: [0, 250, 250, 250],
+        await Notifications.setNotificationChannelAsync('driver-tasks', {
+          name: 'طلبات MenuGo وتنبيهات الإدارة', importance: Notifications.AndroidImportance.MAX,
+          sound: 'default', vibrationPattern: [0, 250, 250, 250], enableVibrate: true,
         });
       }
       const current = await Notifications.getPermissionsAsync();

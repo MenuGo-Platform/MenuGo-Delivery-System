@@ -1,10 +1,9 @@
-
 name: Build MenuGo Driver APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/admin-driver-notification-event-key]
     paths:
       - 'apps/driver-app/**'
       - 'packages/shared/**'
@@ -52,7 +51,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build Android APK
+      - name: Build Android APK on EAS
         working-directory: apps/driver-app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -60,5 +59,52 @@ jobs:
           npx --yes eas-cli@latest build \
             --profile preview \
             --platform android \
-            --non-interactive
-            
+            --non-interactive \
+            --json \
+            --wait > "$RUNNER_TEMP/eas-build.json"
+
+          BUILD_ID="$(node -e "const fs=require('fs');const v=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/eas-build.json','utf8'));const b=Array.isArray(v)?v[0]:(v.builds?.[0]??v);if(!b?.id)throw new Error('EAS did not return a build ID');process.stdout.write(b.id)")"
+          echo "EAS_BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
+          echo "EAS_BUILD_URL=https://expo.dev/accounts/menugo-driver/projects/menugo-driver/builds/$BUILD_ID" >> "$GITHUB_STEP_SUMMARY"
+          echo "EAS build completed: $BUILD_ID"
+
+      - name: Download the exact EAS build artifact
+        working-directory: apps/driver-app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          DOWNLOAD_LOG="$RUNNER_TEMP/eas-download.log"
+          npx --yes eas-cli@latest build:download --build-id "$EAS_BUILD_ID" --non-interactive 2>&1 | tee "$DOWNLOAD_LOG"
+
+          DOWNLOADED_APK="$(sed -n 's/^Build downloaded to //p' "$DOWNLOAD_LOG" | tail -n 1)"
+          test -n "$DOWNLOADED_APK" || { echo "EAS download output did not include the APK path"; exit 1; }
+          test -f "$DOWNLOADED_APK" || { echo "EAS reported an APK path that does not exist: $DOWNLOADED_APK"; exit 1; }
+
+          mkdir -p "$RUNNER_TEMP/menugo-driver-artifact"
+          cp "$DOWNLOADED_APK" "$RUNNER_TEMP/menugo-driver-artifact/menugo-driver.apk"
+          echo "APK_PATH=$RUNNER_TEMP/menugo-driver-artifact/menugo-driver.apk" >> "$GITHUB_ENV"
+          ls -lh "$RUNNER_TEMP/menugo-driver-artifact/menugo-driver.apk"
+
+      - name: Verify APK archive, signature and Android package
+        run: |
+          APK="$APK_PATH"
+          test -f "$APK" || { echo "APK file is missing: $APK"; exit 1; }
+          echo "Verifying: $APK"
+          unzip -t "$APK"
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER" || { echo "Android apksigner not found"; exit 1; }
+          test -x "$AAPT" || { echo "Android aapt not found"; exit 1; }
+          "$APKSIGNER" verify --verbose "$APK"
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "package: name='com.delivery.driver'" "$RUNNER_TEMP/apk-badging.txt"
+          sha256sum "$APK" | tee "$RUNNER_TEMP/apk-sha256.txt"
+
+      - name: Upload verified APK for direct download
+        uses: actions/upload-artifact@v4
+        with:
+          name: menugo-driver-apk-${{ github.sha }}
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 14
