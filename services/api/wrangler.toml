@@ -10,6 +10,8 @@ CORS_ORIGIN = "https://menugo-platform.github.io"
 ROUTING_BASE_URL = "https://api.geoapify.com/v1"
 # Cron events remain registered, but queue processing stays paused until explicitly enabled.
 SCHEDULED_JOBS_ENABLED = "false"
+# Process verified user notification deliveries without enabling dispatch or advertising.
+SCHEDULED_NOTIFICATIONS_ENABLED = "true"
 
 [triggers]
 crons = ["* * * * *"]
