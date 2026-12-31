@@ -28,7 +28,8 @@
       [
         "expo-notifications",
         {
-          "color": "#0d1f3a"
+          "color": "#0d1f3a",
+          "defaultChannel": "driver-tasks"
         }
       ],
       [
