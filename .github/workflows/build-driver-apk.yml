@@ -88,8 +88,11 @@ jobs:
           const resolved = path.resolve(process.cwd(), configured);
           if (!fs.existsSync(resolved)) throw new Error('Resolved Firebase file is missing from the EAS workspace.');
           if (config.android?.package !== 'com.delivery.driver') throw new Error('Unexpected Android package.');
+          if (Number(config.android?.versionCode) < 3) throw new Error('Android versionCode must be greater than the v24 baseline.');
+          const notifications = (config.plugins || []).find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-notifications');
+          if (notifications?.[1]?.defaultChannel !== 'driver-tasks') throw new Error('Expo notifications defaultChannel must be driver-tasks.');
           if (!config.extra?.eas?.projectId) throw new Error('EAS projectId is missing.');
-          console.log('Resolved Expo config contains Firebase file, Android package, and EAS project ID.');
+          console.log('Resolved Expo config contains Firebase, Android package/version, driver notification channel, and EAS project ID.');
           NODE
 
       - name: Build Android APK on EAS
