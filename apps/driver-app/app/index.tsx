@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
@@ -485,7 +486,7 @@ export default function HomeScreen() {
   const [activeOrderContact, setActiveOrderContact] = useState<ActiveOrderContact | null>(null);
   const [driverMapPosition, setDriverMapPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const driverMapRef = useRef<MapView | null>(null);
-  const driverScrollRef = useRef<ScrollView | null>(null);
+  const driverScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const [failureReason, setFailureReason] = useState('تعذر الوصول إلى العميل');
   const [deliveryOtp, setDeliveryOtp] = useState('');
   const [deliveryProof, setDeliveryProof] = useState<{ uri: string; mimeType: string } | null>(null);
