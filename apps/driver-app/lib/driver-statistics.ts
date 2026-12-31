@@ -18,7 +18,7 @@ export function normalizeDateOnly(value: unknown): string {
   const match = /^(\d{4}-\d{2}-\d{2})(?:$|T.*$)/.exec(value);
   if (!match) throw new Error('تاريخ إحصائي غير صالح.');
   const date = match[1];
-  const parsed = new Date(\${date}T00:00:00.000Z);
+  const parsed = new Date(`${date}T00:00:00.000Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
     throw new Error('تاريخ إحصائي غير صالح.');
   }
