@@ -5,7 +5,8 @@ const read = (file) => fs.readFileSync(file, 'utf8');
 const driver = read('apps/driver-app/app/index.tsx');
 const adminProfile = read('apps/admin-web/src/DriverProfileChangeRequests.tsx');
 const adminNav = read('apps/admin-web/src/App.tsx');
-const adminPayout = read('apps/admin-web/src/DriverPayoutRequests.tsx');
+const payoutBase = read('supabase/migrations/20261226181000_driver_payout_requests_base.sql');
+const payoutAdmin = read('supabase/migrations/20261226181743_repair_driver_payout_admin_rpcs_and_statistics_contract.sql');
 const dbTypes = read('packages/shared/src/database.types.ts');
 const wallet = read('apps/driver-app/components/DriverWallet.tsx');
 const profileTableStart = dbTypes.indexOf('driver_profile_change_requests:');
@@ -20,8 +21,9 @@ const checks = [
   ['delivery completion goes through OTP and GPS RPC', driver.includes("driver_confirm_delivery") && driver.includes('p_latitude: position.coords.latitude') && !/\.update\(\{\s*status:\s*'delivered'/.test(driver)],
   ['delivery OTP functions are present in generated live types', dbTypes.includes('customer_issue_delivery_otp:') && dbTypes.includes('driver_confirm_delivery:')],
   ['payout request creation is not exposed to drivers', !dbTypes.includes('driver_request_payout:') && !/driver_request_payout|submitPayoutRequest/.test(driver)],
-  ['disabled admin payout queue stays hidden and its legacy component remains finance-guarded', !/<button className=\{tab === 'driver_payouts'/.test(adminNav) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(adminNav)],
-  ['admin payout review RPC exists and UI uses it', dbTypes.includes('admin_review_driver_payout_request:') && adminPayout.includes('admin_review_driver_payout_request')],
+  ['admin payout queue is intentionally absent from the current UI', !adminNav.includes('DriverPayoutRequests') && !adminNav.includes("tab === 'driver_payouts'") && !adminNav.includes("setTab('driver_payouts')")],
+  ['historical payout table is RLS-protected with direct client table access revoked', payoutBase.includes('enable row level security') && /revoke all on table public\.driver_payout_requests from public, anon, authenticated/i.test(payoutBase)],
+  ['retained payout review RPCs are restricted to authenticated finance roles and validate decisions', dbTypes.includes('admin_review_driver_payout_request:') && payoutAdmin.includes('admin_list_driver_payout_requests') && payoutAdmin.includes('admin_review_driver_payout_request') && payoutAdmin.includes("public.has_role('accountant')") && payoutAdmin.includes("public.has_role('owner')") && payoutAdmin.includes("public.has_role('admin')") && payoutAdmin.includes('REVOKE ALL ON FUNCTION public.admin_list_driver_payout_requests(text) FROM PUBLIC, anon') && payoutAdmin.includes('REVOKE ALL ON FUNCTION public.admin_review_driver_payout_request(uuid,text,text) FROM PUBLIC, anon') && payoutAdmin.includes("p_decision NOT IN ('approve','reject','pay')")],
   ['financial history and payout history tables remain in live schema types', dbTypes.includes('financial_account_entries:') && dbTypes.includes('driver_payout_requests:')],
   ['driver wallet is read-only', wallet.includes("supabase.rpc('driver_get_wallet')") && wallet.includes('طلب السحب غير متاح')],
 ];
