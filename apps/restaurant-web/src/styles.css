@@ -67,3 +67,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Session 38 — application-owned status surfaces. */
 .global-message,.notice,p[role="status"]{margin:12px 0;padding:11px 14px;border:1px solid #dce6ef;border-radius:14px;background:#f5f9fc;color:#334b63;font-size:13px;line-height:1.85}
 p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-radius:14px;background:#fff5f3;color:#a8322c;font-size:13px;line-height:1.85}
+
+
+/* Keep secondary onboarding out of the way for managers who already have a restaurant. */
+.restaurant-application-details{margin:18px 0;padding:14px;border:1px solid var(--menugo-border,#e3e9f1);border-radius:16px;background:#fff}.restaurant-application-details>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;list-style:none}.restaurant-application-details>summary::-webkit-details-marker{display:none}.restaurant-application-details>summary::after{content:'+';font-size:20px}.restaurant-application-details[open]>summary::after{content:'−'}.restaurant-application-details>.application-card{margin:14px 0 0}
