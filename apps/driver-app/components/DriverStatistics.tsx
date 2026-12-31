@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { formatSyp } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
-import { getDriverOrderStatistics, type DriverOrderStatistics } from '../lib/driver-statistics';
+import { getDriverOrderStatistics, normalizeDateOnly, type DriverOrderStatistics } from '../lib/driver-statistics';
 
 type DailyOrder = {
   assignment_id: string;
@@ -24,7 +24,7 @@ function parseHistory(value: unknown): DailyRow[] {
   return rows.map((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('سجل يومي غير صالح.');
     const row = item as Record<string, unknown>;
-    if (typeof row.date !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(row.date)) throw new Error('تاريخ يومي غير صالح.');
+    const normalizedDate = normalizeDateOnly(row.date);
     const orders = Array.isArray(row.orders) ? row.orders.map((order) => {
       if (!order || typeof order !== 'object' || Array.isArray(order)) throw new Error('تفاصيل طلب غير صالحة.');
       const detail = order as Record<string, unknown>;
@@ -35,12 +35,12 @@ function parseHistory(value: unknown): DailyRow[] {
         driver_fee_syp: Number(detail.driver_fee_syp ?? 0),
       };
     }) : [];
-    return { date: row.date, accepted_orders: Number(row.accepted_orders ?? orders.length), orders };
+    return { date: normalizedDate, accepted_orders: Number(row.accepted_orders ?? orders.length), orders };
   });
 }
 
 const dayLabel = (date: string) => {
-  const parts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!parts) return date;
   const year = Number(parts[1]);
   const month = Number(parts[2]);
@@ -52,9 +52,9 @@ const dayLabel = (date: string) => {
 };
 const timeLabel = (value: string) => new Date(value).toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
 const number = (value: number) => value.toLocaleString('ar-SY-u-nu-latn');
-const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-const dateOffset = (days: number) => { const value = new Date(); value.setDate(value.getDate() - days); return localDate(value); };
-const todayDate = () => localDate(new Date());
+const utcDate = (date: Date) => date.toISOString().slice(0, 10);
+const dateOffset = (days: number) => { const value = new Date(); value.setUTCDate(value.getUTCDate() - days); return utcDate(value); };
+const todayDate = () => utcDate(new Date());
 
 export default function DriverStatistics() {
   const [statistics, setStatistics] = useState<DriverOrderStatistics | null>(null);
