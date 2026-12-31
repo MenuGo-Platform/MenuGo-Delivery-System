@@ -92,8 +92,17 @@ test('direct delivery quote action stays disabled until its dedicated Worker URL
 
 test('notification test button stays disabled unless the background queue worker is enabled', () => {
   const component = read('apps/admin-web/src/NotificationCenter.tsx');
-  assert.match(component, /VITE_NOTIFICATION_WORKER_ENABLED === 'true'/);
-  assert.match(component, /!notificationWorkerEnabled \|\| setting\?\.integration_status === 'disabled' \|\| setting\?\.integration_status === 'not_configured'/);
+  assert.match(component, /VITE_BACKGROUND_JOBS_ENABLED === 'true'/);
+  assert.match(component, /!backgroundJobsEnabled \|\| setting\?\.integration_status === 'disabled' \|\| setting\?\.integration_status === 'not_configured'/);
+  assert.match(component, /disabled=\{saving \|\| !backgroundJobsEnabled\} onClick=\{\(\) => void retry\(row\)\}/);
   assert.match(component, /العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل/);
 });
 
+test('advertising campaign send, schedule and resume actions stay disabled while background jobs are paused', () => {
+  const component = read('apps/admin-web/src/AdvertisingCampaigns.tsx');
+  assert.match(component, /VITE_BACKGROUND_JOBS_ENABLED === 'true'/);
+  assert.match(component, /action !== 'draft' && !backgroundJobsEnabled/);
+  assert.match(component, /disabled=\{saving \|\| !backgroundJobsEnabled\} onClick=\{\(\) => void save\('send'\)\}/);
+  assert.match(component, /disabled=\{saving \|\| !backgroundJobsEnabled\} onClick=\{\(\) => void save\('schedule'\)\}/);
+  assert.match(component, /استئناف الحملة متوقف حتى تفعيل العامل المجدول/);
+});
