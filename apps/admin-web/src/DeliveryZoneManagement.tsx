@@ -7,12 +7,15 @@ type Coordinate = [number, number];
 
 function polygonFromCoordinateLines(value: string) {
   const points: Coordinate[] = value.split('\n').map(line => line.trim()).filter(Boolean).map((line) => {
-    const parts = line.split(',').map(part => Number(part.trim()));
-    if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) {
+    const parts = line.split(',').map(part => part.trim());
+    if (parts.length !== 2 || parts.some(part => part === '')) {
       throw new Error('اكتب كل نقطة بصيغة: خط العرض,خط الطول.');
     }
-    const latitude = parts[0]!;
-    const longitude = parts[1]!;
+    const latitude = Number(parts[0]);
+    const longitude = Number(parts[1]);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      throw new Error('إحدى النقاط تحتوي على إحداثيات غير رقمية.');
+    }
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
       throw new Error('إحداثيات إحدى النقاط خارج النطاق الجغرافي الصحيح.');
     }
