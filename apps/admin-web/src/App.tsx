@@ -350,13 +350,32 @@ export default function App() {
   const changeSystemSetting = useCallback(async (key: SystemSettingKey, enabled: boolean) => {
     if (!restaurantAccess) { setMessage('تغيير إعدادات النظام متاح للمالك والمدير فقط.'); return; }
     if (!supabase) return;
+    const labels: Record<SystemSettingKey, string> = {
+      restaurant_online_order: 'الطلب الإلكتروني من المطاعم',
+      whatsapp_order: 'الطلب عبر واتساب',
+      phone_order: 'الطلب عبر الهاتف',
+      direct_delivery: 'الدليفري المباشر',
+      self_pickup: 'الاستلام الذاتي',
+      driver_order_restaurant: 'طلب السائق للطعام من المطعم',
+      sms_phone_verification: 'التحقق من الهاتف عبر SMS لجميع الحسابات',
+    };
+    const impact = key === 'sms_phone_verification'
+      ? 'هذا الإعداد يغيّر سياسة التحقق من رقم الهاتف لجميع الحسابات وقد يؤثر على تسجيل الدخول والتسجيل. لا تفعّله قبل إعداد مزود SMS واختباره.'
+      : 'سيؤثر التغيير على إنشاء الطلبات الجديدة فقط؛ الطلبات السابقة والنشطة لن تتغير.';
+    const confirmed = await requestConfirm({
+      title: enabled ? 'تأكيد تفعيل الخدمة' : 'تأكيد إيقاف الخدمة',
+      message: `${enabled ? 'هل تريد تفعيل' : 'هل تريد إيقاف'} «${labels[key]}»؟ ${impact}`,
+      confirmLabel: enabled ? 'تفعيل الخدمة' : 'إيقاف الخدمة',
+      danger: key === 'sms_phone_verification' || !enabled,
+    });
+    if (!confirmed) return;
     setBusy(true); setMessage('');
     const { error } = await supabase.rpc('admin_set_system_setting', { p_setting_key: key, p_enabled: enabled });
     setBusy(false);
     if (error) { setMessage(`تعذر حفظ الإعداد: ${error.message}`); return; }
     setMessage('تم حفظ الإعداد وتسجيل التغيير.');
     await loadSystemSettings();
-  }, [loadSystemSettings, restaurantAccess]);
+  }, [loadSystemSettings, requestConfirm, restaurantAccess]);
 
   useEffect(() => {
     if (hasPortalAccess && restaurantAccess && tab === 'settings') void loadSystemSettings();
