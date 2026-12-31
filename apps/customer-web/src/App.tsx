@@ -1146,7 +1146,7 @@ export default function App() {
         </div>}
         <button className="place-order" disabled={busy || !directDeliveryQuote} onClick={()=>void createDirectDeliveryOrder()}>تأكيد طلب الدليفري المباشر</button>
       </div>}
-      </> : <div className="direct-delivery-unavailable"><h2>الدليفري المباشر</h2><p className="notice">الخدمة غير متاحة حالياً لأن عامل حساب أجرة الدليفري المباشر لم يُنشر بعد. يمكنك استخدام توصيل المطاعم عند توفره.</p></div>}
+      </> : <div className="direct-delivery-unavailable"><h2>الدليفري المباشر</h2><p className="notice">الخدمة غير متاحة حالياً لأن عامل حساب أجرة الدليفري المباشر لم يُنشر بعد. يمكنك استخدام توصيل طلبات المطاعم حالياً.</p></div>}
     </section>}
 
     {showNotificationPanel && <section className="notification-panel" aria-label="الإشعارات">
