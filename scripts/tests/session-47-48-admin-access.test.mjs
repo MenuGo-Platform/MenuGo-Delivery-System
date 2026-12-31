@@ -183,3 +183,12 @@ test('owner setup Edge Function keeps personal contact data in environment varia
   assert.doesNotMatch(worker, /\+?\d[\d\s()-]{8,}\d/);
   assert.doesNotMatch(worker, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
 });
+
+test('admin Google OAuth button remains disabled until provider readiness is confirmed', () => {
+  const app = read('apps/admin-web/src/App.tsx');
+  const workflow = read('.github/workflows/deploy-customer-pages.yml');
+  assert.match(app, /VITE_GOOGLE_OAUTH_CONFIGURED === 'true'/);
+  assert.match(app, /disabled=\{busy \|\| !googleOAuthConfigured\} onClick=\{\(\) => void signInAdminWithGoogle\(\)\}/);
+  assert.match(app, /تسجيل الدخول باستخدام Google غير متاح حتى تهيئة مزود Google في Supabase Auth/);
+  assert.match(workflow, /VITE_GOOGLE_OAUTH_CONFIGURED: \$\{\{ vars\.VITE_GOOGLE_OAUTH_CONFIGURED \}\}/);
+});
