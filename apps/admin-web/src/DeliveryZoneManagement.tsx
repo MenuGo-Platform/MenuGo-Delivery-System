@@ -49,6 +49,7 @@ function polygonFromCoordinateLines(value: string) {
 
 export default function DeliveryZoneManagement() {
   const [zones, setZones] = useState<DeliveryZone[]>([]);
+  const [activePricingZoneIds, setActivePricingZoneIds] = useState<Set<string>>(new Set());
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
   const [coordinates, setCoordinates] = useState('');
@@ -59,12 +60,18 @@ export default function DeliveryZoneManagement() {
   const loadZones = useCallback(async () => {
     if (!supabase) { setLoading(false); setMessage('إعدادات Supabase غير مكتملة.'); return; }
     setLoading(true);
-    const { data, error } = await supabase.from('delivery_zones')
-      .select('id,name,city,is_active')
-      .order('city')
-      .order('name');
-    if (error) setMessage(`تعذر تحميل مناطق التوصيل: ${error.message}`);
-    else setZones((data ?? []) as DeliveryZone[]);
+    const [zonesResult, pricingResult] = await Promise.all([
+      supabase.from('delivery_zones').select('id,name,city,is_active').order('city').order('name'),
+      supabase.from('pricing_rules').select('zone_id,is_active'),
+    ]);
+    if (zonesResult.error) setMessage(`تعذر تحميل مناطق التوصيل: ${zonesResult.error.message}`);
+    else setZones((zonesResult.data ?? []) as DeliveryZone[]);
+    if (pricingResult.error) {
+      setActivePricingZoneIds(new Set());
+      setMessage(`تعذر التحقق من قواعد التسعير: ${pricingResult.error.message}`);
+    } else {
+      setActivePricingZoneIds(new Set((pricingResult.data ?? []).filter(rule => rule.is_active && rule.zone_id).map(rule => rule.zone_id as string)));
+    }
     setLoading(false);
   }, []);
 
@@ -94,6 +101,7 @@ export default function DeliveryZoneManagement() {
 
   async function toggleZone(zone: DeliveryZone) {
     if (!supabase) return;
+    if (!zone.is_active && !activePricingZoneIds.has(zone.id)) { setMessage('أضف قاعدة تسعير فعالة لهذه المنطقة قبل تفعيلها.'); return; }
     setBusy(true); setMessage('');
     const { error } = await supabase.from('delivery_zones')
       .update({ is_active: !zone.is_active })
@@ -116,8 +124,8 @@ export default function DeliveryZoneManagement() {
     <h3>المناطق المسجلة</h3>
     {loading ? <p>جارٍ تحميل المناطق...</p> : zones.length === 0 ? <p className="empty">لا توجد مناطق توصيل مسجلة.</p> : <div className="delivery-zone-list">
       {zones.map(zone => <article key={zone.id}>
-        <div><strong>{zone.name}</strong><small>{zone.city}</small><span className={zone.is_active ? 'pill active' : 'pill'}>{zone.is_active ? 'فعالة' : 'غير فعالة'}</span></div>
-        <button type="button" className="secondary" disabled={busy} onClick={() => void toggleZone(zone)}>{zone.is_active ? 'إيقاف المنطقة' : 'تفعيل المنطقة'}</button>
+        <div><strong>{zone.name}</strong><small>{zone.city}</small><span className={zone.is_active ? 'pill active' : 'pill'}>{zone.is_active ? 'فعالة' : 'غير فعالة'}</span>{!activePricingZoneIds.has(zone.id) && <small>لا توجد قاعدة تسعير فعالة</small>}</div>
+        <button type="button" className="secondary" disabled={busy || (!zone.is_active && !activePricingZoneIds.has(zone.id))} onClick={() => void toggleZone(zone)}>{zone.is_active ? 'إيقاف المنطقة' : 'تفعيل المنطقة'}</button>
       </article>)}
     </div>}
     {message && <p className="notification-preferences-message" role="status">{message}</p>}
