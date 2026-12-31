@@ -3,47 +3,55 @@ import { supabase } from './lib/supabase';
 
 type DeliveryZone = { id: string; name: string; city: string; is_active: boolean };
 
+type Coordinate = [number, number];
+
 function polygonFromCoordinateLines(value: string) {
-  const points = value.split('\n').map(line => line.trim()).filter(Boolean).map((line) => {
+  const points: Coordinate[] = value.split('\n').map(line => line.trim()).filter(Boolean).map((line) => {
     const parts = line.split(',').map(part => Number(part.trim()));
     if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) {
       throw new Error('اكتب كل نقطة بصيغة: خط العرض,خط الطول.');
     }
-    const [latitude, longitude] = parts;
+    const latitude = parts[0]!;
+    const longitude = parts[1]!;
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
       throw new Error('إحداثيات إحدى النقاط خارج النطاق الجغرافي الصحيح.');
     }
-    return [longitude, latitude] as [number, number];
+    return [longitude, latitude];
   });
-  const openPoints = points.length > 1 && points[0][0] === points[points.length - 1][0] && points[0][1] === points[points.length - 1][1]
-    ? points.slice(0, -1)
-    : points;
+  const firstPoint = points[0];
+  const lastPoint = points[points.length - 1];
+  const isClosed = Boolean(firstPoint && lastPoint && firstPoint[0] === lastPoint[0] && firstPoint[1] === lastPoint[1]);
+  const openPoints: Coordinate[] = isClosed ? points.slice(0, -1) : points;
   if (new Set(openPoints.map(point => point.join(','))).size !== openPoints.length) {
     throw new Error('احذف النقاط المكررة من حدود المنطقة.');
   }
   if (openPoints.length < 3) throw new Error('تحتاج حدود المنطقة إلى ثلاث نقاط مختلفة على الأقل.');
   const area = openPoints.reduce((sum, point, index) => {
-    const next = openPoints[(index + 1) % openPoints.length];
+    const next = openPoints[(index + 1) % openPoints.length]!;
     return sum + point[0] * next[1] - next[0] * point[1];
   }, 0);
   if (Math.abs(area) < 1e-10) throw new Error('حدود المنطقة لا تشكل مساحة صالحة.');
 
-  const cross = (a: number[], b: number[], p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-  const intersects = (a: number[], b: number[], d: number[], e: number[]) => {
+  const cross = (a: Coordinate, b: Coordinate, point: Coordinate) => (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]);
+  const intersects = (a: Coordinate, b: Coordinate, d: Coordinate, e: Coordinate) => {
     const o1 = cross(a, b, d), o2 = cross(a, b, e), o3 = cross(d, e, a), o4 = cross(d, e, b);
     return o1 * o2 < 0 && o3 * o4 < 0;
   };
   for (let i = 0; i < openPoints.length; i++) {
-    const a = openPoints[i], b = openPoints[(i + 1) % openPoints.length];
+    const a = openPoints[i]!;
+    const b = openPoints[(i + 1) % openPoints.length]!;
     for (let j = i + 1; j < openPoints.length; j++) {
       if (j === i + 1 || (i === 0 && j === openPoints.length - 1)) continue;
-      const d = openPoints[j], e = openPoints[(j + 1) % openPoints.length];
+      const d = openPoints[j]!;
+      const e = openPoints[(j + 1) % openPoints.length]!;
       if (intersects(a, b, d, e)) throw new Error('حدود المنطقة تتقاطع مع نفسها؛ أعد ترتيب النقاط.');
     }
   }
 
-  const ring = openPoints.map(point => [...point]);
-  ring.push([...ring[0]]);
+  const ring: Coordinate[] = openPoints.map(point => [point[0], point[1]]);
+  const first = ring[0];
+  if (!first) throw new Error('حدود المنطقة غير مكتملة.');
+  ring.push([first[0], first[1]]);
   return { type: 'Polygon' as const, coordinates: [ring] };
 }
 
