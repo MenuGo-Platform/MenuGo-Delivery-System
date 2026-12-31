@@ -125,9 +125,9 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           set -euo pipefail
-          DOWNLOAD_LOG="$RUNNER_TEMP/eas-download.log"
-          npx --yes eas-cli@latest build:download --build-id "$EAS_BUILD_ID" --non-interactive 2>&1 | tee "$DOWNLOAD_LOG"
-          DOWNLOADED_APK="$(sed -n 's/^Build downloaded to //p' "$DOWNLOAD_LOG" | tail -n 1)"
+          DOWNLOAD_JSON="$RUNNER_TEMP/eas-download.json"
+          npx --yes eas-cli@latest build:download --build-id "$EAS_BUILD_ID" --json > "$DOWNLOAD_JSON"
+          DOWNLOADED_APK="$(node -e "const fs=require('fs');const v=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/eas-download.json','utf8'));if(typeof v.path!=='string'||!v.path)throw new Error('EAS JSON did not return an application archive path');process.stdout.write(v.path)")"
           test -n "$DOWNLOADED_APK" || { echo "EAS did not report the downloaded APK path"; exit 1; }
           test -f "$DOWNLOADED_APK" || { echo "Downloaded APK file is missing"; exit 1; }
           mkdir -p "$RUNNER_TEMP/menugo-driver-artifact"
