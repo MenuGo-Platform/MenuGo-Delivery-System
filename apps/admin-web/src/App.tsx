@@ -475,6 +475,8 @@ export default function App() {
     if (amount > Number(order.remaining_due_syp)) {
       setMessage(`المبلغ أكبر من المتبقي على العميل (${formatSyp(Number(order.remaining_due_syp))}).`); return;
     }
+    const confirmed = await requestConfirm({ title: 'تأكيد تسجيل التحصيل', message: `هل استلمت فعلياً ${formatSyp(amount)} من العميل للطلب #${order.order_number}؟ سيُسجّل المبلغ في سجل التحصيل.`, confirmLabel: 'تأكيد التحصيل' });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_record_order_cash_collection', {
       p_order_id: order.order_id, p_amount_syp: amount,
@@ -496,6 +498,8 @@ export default function App() {
     if (order.fulfillment_type === 'pickup' && (earning !== 0 || collected !== 0)) {
       setMessage('طلب الاستلام الذاتي لا يحتوي على مستحق أو تحصيل سائق.'); return;
     }
+    const confirmed = await requestConfirm({ title: 'تأكيد ترحيل الحساب المالي', message: `سيتم ترحيل الطلب #${order.order_number} مرة واحدة، وتسجيل مستحق السائق ${formatSyp(earning)} والنقد الذي قبضه فعلياً ${formatSyp(collected)}. راجع المبالغ قبل المتابعة.`, confirmLabel: 'ترحيل الحساب' });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_post_delivered_order_financials', {
       p_order_id: order.order_id, p_driver_earning_syp: earning, p_cash_collected_syp: collected,
@@ -525,6 +529,9 @@ export default function App() {
     if (financialMovementType === 'driver_paid_restaurant' && !financialMovementOrderId) {
       setMessage('اختر الطلب المرتبط بهذه الحركة المالية.'); return;
     }
+    const movementLabels: Record<FinancialMovementType, string> = { cash_handover: 'تسليم السائق نقداً للشركة', driver_paid_restaurant: 'دفع السائق للمطعم', driver_payment: 'دفع الشركة مستحقات السائق', restaurant_payment: 'دفع الشركة مستحق المطعم', restaurant_remittance: 'تحويل المطعم عمولته للشركة' };
+    const confirmed = await requestConfirm({ title: 'تأكيد الحركة المالية', message: `تسجيل «${movementLabels[financialMovementType]}» بمبلغ ${formatSyp(amount)} لحساب ${selectedFinancialAccount.entity_name}. سيُضاف قيد جديد إلى السجل المالي.`, confirmLabel: 'تسجيل الحركة' });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_record_financial_movement', {
       p_entity_type: selectedFinancialAccount.entity_type,
@@ -549,6 +556,9 @@ export default function App() {
     if (delta === null || delta === 0 || !financialAdjustmentReason.trim()) {
       setMessage('قيد التصحيح يتطلب مبلغاً موجباً أو سالباً صحيحاً وسبباً واضحاً.'); return;
     }
+    const adjustmentLabels: Record<string, string> = { driver_cash_due: 'النقد بعهدة السائق', driver_earnings_due: 'مستحقات السائق', restaurant_payable: 'مستحق المطعم', restaurant_commission_due: 'عمولة المطعم المستحقة للشركة' };
+    const confirmed = await requestConfirm({ title: 'تأكيد قيد التصحيح', message: `سيُضاف قيد جديد بقيمة ${delta > 0 ? '+' : ''}${formatSyp(delta)} إلى «${adjustmentLabels[financialAdjustmentAccount] ?? financialAdjustmentAccount}» لحساب ${selectedFinancialAccount.entity_name}. لن تُحذف القيود السابقة. السبب: ${financialAdjustmentReason.trim()}`, confirmLabel: 'إضافة قيد التصحيح', danger: true });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_add_financial_adjustment', {
       p_entity_type: selectedFinancialAccount.entity_type,
