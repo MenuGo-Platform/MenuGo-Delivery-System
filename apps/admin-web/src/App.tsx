@@ -685,9 +685,14 @@ export default function App() {
   const loadAll = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
-    await Promise.all([loadDrivers(), loadApplications(), loadOrders(), loadWhatsAppOrders(), loadPhoneOrders(), loadDirectOrders(), loadZones(), loadPricingRules()]);
+    const tasks: Promise<unknown>[] = [];
+    if (operationsAccess) {
+      tasks.push(loadDrivers(), loadApplications(), loadOrders(), loadWhatsAppOrders(), loadPhoneOrders(), loadDirectOrders(), loadZones());
+    }
+    if (financeAccess || operationsAccess) tasks.push(loadPricingRules());
+    await Promise.all(tasks);
     setLoading(false);
-  }, [loadDrivers, loadApplications, loadOrders, loadWhatsAppOrders, loadPhoneOrders, loadDirectOrders, loadZones, loadPricingRules]);
+  }, [operationsAccess, financeAccess, loadDrivers, loadApplications, loadOrders, loadWhatsAppOrders, loadPhoneOrders, loadDirectOrders, loadZones, loadPricingRules]);
 
   const loadDriverDetail = useCallback(async (driver: Driver) => {
     if (!supabase) return;
@@ -1076,18 +1081,18 @@ export default function App() {
             <div className="admin-nav-items">
               {financeAccess && <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>الرئيسية</button>}
               {operationsAccess && <button className={tab === 'operations' ? 'active' : ''} onClick={() => setTab('operations')}>مركز الطلبات والعمليات ({operationsSnapshot?.orders.length ?? 0})</button>}
-              <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}>تعيين ونقل الطلبات ({orders.length})</button>
-              <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}>إثباتات التسليم</button>
-              <button className={tab === 'whatsapp' ? 'active' : ''} onClick={() => setTab('whatsapp')}>طلبات واتساب ({whatsappOrders.length})</button>
-              <button className={tab === 'phone' ? 'active' : ''} onClick={() => setTab('phone')}>الطلبات الهاتفية ({phoneOrders.length})</button>
-              <button className={tab === 'direct' ? 'active' : ''} onClick={() => setTab('direct')}>الدليفري المباشر ({directOrders.length})</button>
+              {operationsAccess && <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}>تعيين ونقل الطلبات ({orders.length})</button>}
+              {operationsAccess && <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}>إثباتات التسليم</button>}
+              {operationsAccess && <button className={tab === 'whatsapp' ? 'active' : ''} onClick={() => setTab('whatsapp')}>طلبات واتساب ({whatsappOrders.length})</button>}
+              {operationsAccess && <button className={tab === 'phone' ? 'active' : ''} onClick={() => setTab('phone')}>الطلبات الهاتفية ({phoneOrders.length})</button>}
+              {operationsAccess && <button className={tab === 'direct' ? 'active' : ''} onClick={() => setTab('direct')}>الدليفري المباشر ({directOrders.length})</button>}
             </div>
           </section>
           <section className="admin-nav-group">
             <h2>السائقون</h2>
             <div className="admin-nav-items">
-              <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}>ملفات السائقين ({drivers.length})</button>
-              <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>
+              {operationsAccess && <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}>ملفات السائقين ({drivers.length})</button>}
+              {operationsAccess && <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>}
               {operationsAccess && <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}>طلبات تعديل الملفات</button>}
               {operationsAccess && <button className={tab === 'driver_statistics' ? 'active' : ''} onClick={() => setTab('driver_statistics')}>إحصائيات السائقين</button>}
               {notificationAccess && <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>}
@@ -1125,7 +1130,7 @@ export default function App() {
       {tab === 'reports' && financeAccess && <ReportsCenter />}
       {tab === 'analytics' && restaurantAccess && <PlatformAnalytics />}
       {tab === 'notifications' && notificationAccess && <NotificationCenter />}
-      {tab === 'delivery_proofs' && <DeliveryProofReview />}
+      {tab === 'delivery_proofs' && operationsAccess && <DeliveryProofReview />}
       {tab === 'driver_profile_requests' && operationsAccess && <DriverProfileChangeRequests />}
       {tab === 'driver_statistics' && operationsAccess && <DriverStatistics />}
 
@@ -1379,7 +1384,7 @@ export default function App() {
           </article>)}
       </div>}
 
-      {tab === 'assignment' && <div className="panel">
+      {tab === 'assignment' && operationsAccess && <div className="panel">
         <h2>تعيين السائق يدوياً ونقل الطلبات</h2>
         <p className="muted">تعرض الطلبات الجاهزة أو المسندة حالياً. يتحقق الخادم من اعتماد السائق ونشاط حسابه وعدم انشغاله، ويسجل السائق السابق والجديد وسبب النقل.</p>
         {orders.length === 0 ? <div className="empty">لا توجد طلبات جاهزة أو مسندة حالياً.</div> : orders.map(order =>
@@ -1413,7 +1418,7 @@ export default function App() {
         </div>}
       </section>}
 
-      {tab === 'whatsapp' && <div className="panel">
+      {tab === 'whatsapp' && operationsAccess && <div className="panel">
         <h2>متابعة الطلبات المسجلة عبر واتساب</h2>
         <p className="muted">هذه الطلبات مسجلة داخل المنصة. فتح واتساب لا يثبت إرسال الرسالة، وإرسال الرسالة لا يعني قبول المطعم.</p>
         {whatsappOrders.length === 0 ? <div className="empty">لا توجد طلبات واتساب حالياً.</div> : whatsappOrders.map(order =>
@@ -1430,7 +1435,7 @@ export default function App() {
         <button className="secondary" onClick={() => void loadWhatsAppOrders()}>تحديث طلبات واتساب</button>
       </div>}
 
-      {tab === 'phone' && <div className="panel">
+      {tab === 'phone' && operationsAccess && <div className="panel">
         <h2>متابعة الطلبات عبر الهاتف</h2>
         <p className="muted">تظهر طريقة التواصل والسعر المتوقع والسعر الذي أكده المطعم وحالة موافقة العميل وحالة التوصيل.</p>
         {phoneOrders.length === 0 ? <div className="empty">لا توجد طلبات هاتفية حالياً.</div> : phoneOrders.map(order => {
@@ -1451,7 +1456,7 @@ export default function App() {
         <button className="secondary" onClick={() => void loadPhoneOrders()}>تحديث الطلبات الهاتفية</button>
       </div>}
 
-      {tab === 'direct' && <div className="panel">
+      {tab === 'direct' && operationsAccess && <div className="panel">
         <h2>متابعة طلبات الدليفري المباشر</h2>
         <p className="muted">طلبات استلام وتسليم بين أي عنوانين، مع إظهار حالة الإسناد والشراء وموافقة العميل.</p>
         {directOrders.length === 0 ? <div className="empty">لا توجد طلبات دليفري مباشر حالياً.</div> : directOrders.map(order => {
