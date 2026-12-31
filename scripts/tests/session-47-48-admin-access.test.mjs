@@ -125,3 +125,11 @@ test('admin cannot enable direct delivery before its dedicated Worker URL is con
   assert.match(app, /لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وضبط عنوانه/);
   assert.match(workflow, /VITE_DIRECT_DELIVERY_API_URL: \$\{\{ vars\.VITE_DIRECT_DELIVERY_API_URL \}\}/);
 });
+
+test('admin cannot enable SMS phone verification before Auth provider readiness is explicitly configured', () => {
+  const app = read('apps/admin-web/src/App.tsx');
+  const workflow = read('.github/workflows/deploy-customer-pages.yml');
+  assert.match(app, /key === 'sms_phone_verification' && !setting\.enabled && import\.meta\.env\.VITE_AUTH_SMS_CONFIGURED !== 'true'/);
+  assert.match(app, /تفعيل التحقق عبر SMS محجوب حتى يتم إعداد مزود الرسائل واختباره في Supabase Auth/);
+  assert.match(workflow, /VITE_AUTH_SMS_CONFIGURED: \$\{\{ vars\.VITE_AUTH_SMS_CONFIGURED \}\}/);
+});
