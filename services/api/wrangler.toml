@@ -15,3 +15,6 @@ SCHEDULED_NOTIFICATIONS_ENABLED = "false"
 
 [triggers]
 crons = ["* * * * *"]
+
+# Marketing delivery is separately gated to prevent accidental campaign sends.
+SCHEDULED_ADVERTISING_ENABLED = "false"
