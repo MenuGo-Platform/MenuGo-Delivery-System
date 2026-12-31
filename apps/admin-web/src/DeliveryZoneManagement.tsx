@@ -16,7 +16,7 @@ function polygonFromCoordinateLines(value: string) {
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
       throw new Error('إحداثيات إحدى النقاط خارج النطاق الجغرافي الصحيح.');
     }
-    return [longitude, latitude];
+    return [longitude, latitude] as Coordinate;
   });
   const firstPoint = points[0];
   const lastPoint = points[points.length - 1];
@@ -48,7 +48,7 @@ function polygonFromCoordinateLines(value: string) {
     }
   }
 
-  const ring: Coordinate[] = openPoints.map(point => [point[0], point[1]]);
+  const ring: Coordinate[] = openPoints.map(point => [point[0], point[1]] as Coordinate);
   const first = ring[0];
   if (!first) throw new Error('حدود المنطقة غير مكتملة.');
   ring.push([first[0], first[1]]);
