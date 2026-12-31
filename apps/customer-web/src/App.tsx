@@ -118,6 +118,7 @@ function isManagerPortalReturnVisible() {
 }
 
 export default function App() {
+  const backgroundJobsEnabled = import.meta.env.VITE_BACKGROUND_JOBS_ENABLED === 'true';
   const directDeliveryApiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
   const [notifications, setNotifications] = useState<AppNotification[]>([]); const [notificationUnread, setNotificationUnread] = useState(0);
   const [siteAdvertisingCampaigns, setSiteAdvertisingCampaigns] = useState<SiteAdvertisingCampaign[]>([]);
@@ -280,7 +281,8 @@ export default function App() {
       }
       setEnabledServices(current => ({ ...current, ...(data as Partial<typeof current>) }));
       setMessage(current => current === 'تعذر تحميل إعدادات خدمات الطلب؛ أوقفنا خيارات الطلب مؤقتاً لحماية العميل من بدء طلب غير متاح.' ? '' : current);
-      if (!(data as { self_pickup?: boolean }).self_pickup) setFulfillmentType('delivery');
+      if (!backgroundJobsEnabled && (data as { self_pickup?: boolean }).self_pickup) setFulfillmentType('pickup');
+      else if (!(data as { self_pickup?: boolean }).self_pickup) setFulfillmentType('delivery');
       if (!(data as { driver_order_restaurant?: boolean }).driver_order_restaurant) setPhoneOrderMode('customer_called');
       if (!(data as { restaurant_online_order?: boolean }).restaurant_online_order && !(data as { whatsapp_order?: boolean }).whatsapp_order) setCart([]);
     };
@@ -839,6 +841,7 @@ export default function App() {
   }
 
   async function createDirectDeliveryOrder() {
+    if (!backgroundJobsEnabled) return setMessage('الدليفري المباشر متوقف حتى تشغيل عامل المعالجة الخلفية.');
     if (!directDeliveryApiUrl) return setMessage('خدمة الدليفري المباشر غير متاحة حالياً؛ لم يتم نشر عامل الخدمة أو ضبط عنوانه.');
     if (!enabledServices.direct_delivery) return setMessage('خدمة الدليفري المباشر متوقفة حالياً.');
 
@@ -873,6 +876,7 @@ export default function App() {
   }
 
   async function calculateDeliveryQuote() {
+    if (!backgroundJobsEnabled) return setMessage('طلبات التوصيل متوقفة مؤقتاً حتى تشغيل عامل الإسناد والمعالجة الخلفية. يمكنك اختيار الاستلام الذاتي إذا كان متاحاً.');
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     if ((!cart.length && !selectedRestaurant) || !selectedAddressId) return setMessage('اختر المطعم وعنوان التسليم أولاً.');
     const apiUrl = import.meta.env.VITE_RESTAURANT_DELIVERY_API_URL as string | undefined;
@@ -897,6 +901,7 @@ export default function App() {
   }
 
   async function placeOrder() {
+    if (fulfillmentType === 'delivery' && !backgroundJobsEnabled) return setMessage('طلبات التوصيل متوقفة مؤقتاً حتى تشغيل عامل الإسناد. يمكنك اختيار الاستلام الذاتي إذا كان متاحاً.');
     if (!enabledServices.restaurant_online_order) return setMessage('الطلب الإلكتروني من المطاعم متوقف حالياً.');
     const firstCartLine = cart[0];
     if (!firstCartLine) return setMessage('السلة فارغة.');
@@ -912,11 +917,12 @@ export default function App() {
     const payload = cart.map(line => ({ product_id: line.product.id, quantity: line.quantity, option_value_ids: line.selectedOptions.map(x => x.id) }));
     void trackCustomerAnalytics('checkout_start', firstCartLine.product.restaurant_id);
     setBusy(true); const { data, error } = await supabase.rpc('create_customer_order_with_fulfillment_session23', { p_restaurant_id: activeCartRestaurant.id, p_fulfillment_type: fulfillmentType, p_address_id: asNullableRpcUuid(fulfillmentType === 'delivery' ? selectedAddressId : null), p_items: payload, p_restaurant_notes: restaurantNotes, p_driver_notes: fulfillmentType === 'delivery' ? driverOrderNotes || undefined : undefined, p_payment_method: 'cash', p_general_order_notes: generalOrderNotes }); setBusy(false);
-    if (error) setMessage(error.message); else { const result = Array.isArray(data) ? data[0] : data; const createdOrderId = result?.order_id ?? ''; setCurrentOrderId(createdOrderId); setCurrentOrderNumber(Number(result?.order_number ?? 0) || null); if (createdOrderId) void trackCustomerOrderConversion(createdOrderId); setMessage(`تم تسجيل طلبك رقم ${result?.order_number ?? ''} بإجمالي ${formatSyp(Number(result?.total_syp ?? cartTotal))}. ${fulfillmentType === 'pickup' ? 'الطلب للاستلام الذاتي من المطعم، ولا حاجة إلى سائق.' : 'الدفع نقداً عند الاستلام.'}`); setCart([]); setDeliveryQuote(null); setRestaurantNotes(''); setDriverOrderNotes(''); setGeneralOrderNotes(''); setFulfillmentType('delivery'); }
+    if (error) setMessage(error.message); else { const result = Array.isArray(data) ? data[0] : data; const createdOrderId = result?.order_id ?? ''; setCurrentOrderId(createdOrderId); setCurrentOrderNumber(Number(result?.order_number ?? 0) || null); if (createdOrderId) void trackCustomerOrderConversion(createdOrderId); setMessage(`تم تسجيل طلبك رقم ${result?.order_number ?? ''} بإجمالي ${formatSyp(Number(result?.total_syp ?? cartTotal))}. ${fulfillmentType === 'pickup' ? 'الطلب للاستلام الذاتي من المطعم، ولا حاجة إلى سائق.' : 'الدفع نقداً عند الاستلام.'}`); setCart([]); setDeliveryQuote(null); setRestaurantNotes(''); setDriverOrderNotes(''); setGeneralOrderNotes(''); setFulfillmentType(backgroundJobsEnabled || !enabledServices.self_pickup ? 'delivery' : 'pickup'); }
   }
 
   async function sendWhatsAppOrder() {
     const restaurant = selectedRestaurant;
+    if (fulfillmentType === 'delivery' && !backgroundJobsEnabled) return setMessage('طلبات التوصيل عبر واتساب متوقفة مؤقتاً حتى تشغيل عامل الإسناد. يمكنك اختيار الاستلام الذاتي إذا كان متاحاً.');
     if (!enabledServices.whatsapp_order) return setMessage('الطلب عبر واتساب متوقف حالياً.');
     if (!restaurant || !restaurant.whatsapp_orders_enabled) return setMessage('الطلب عبر واتساب غير مفعل لهذا المطعم.');
     if (fulfillmentType === 'pickup' && !enabledServices.self_pickup) return setMessage('الاستلام الذاتي متوقف حالياً.');
@@ -998,10 +1004,11 @@ export default function App() {
     setRestaurantNotes('');
     setDriverOrderNotes('');
     setGeneralOrderNotes('');
-    setFulfillmentType('delivery');
+    setFulfillmentType(backgroundJobsEnabled || !enabledServices.self_pickup ? 'delivery' : 'pickup');
   }
 
   async function createPhoneOrder() {
+    if (!backgroundJobsEnabled) return setMessage('الطلب الهاتفي مع التوصيل متوقف مؤقتاً حتى تشغيل عامل الإسناد.');
     const restaurant = selectedRestaurant;
     if (!enabledServices.phone_order) return setMessage('الطلب عبر الهاتف متوقف حالياً.');
     if (!restaurant || !restaurant.phone_orders_enabled) return setMessage('الطلب عبر الهاتف غير مفعل لهذا المطعم.');
@@ -1412,19 +1419,20 @@ export default function App() {
           <option value="">اختر عنوان التسليم</option>
           {addresses.map(a=><option key={a.id} value={a.id}>{a.label} — {a.address_line}</option>)}
         </select>
-        <button className="secondary" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>حساب أجرة التوصيل حسب الطريق</button>
+        <button className="secondary" disabled={busy || !selectedAddressId || !backgroundJobsEnabled} onClick={()=>void calculateDeliveryQuote()}>حساب أجرة التوصيل حسب الطريق</button>
         {deliveryQuote && <p className="hint">أجرة التوصيل: {formatSyp(deliveryQuote.delivery_fee_syp)} · رسوم الخدمة: {formatSyp(deliveryQuote.service_fee_syp)} · الإجمالي المتوقع: {formatSyp((parseSypAmount(phoneExpectedAmount) ?? 0)+deliveryQuote.total_delivery_charges_syp)} · صالح حتى {new Date(deliveryQuote.expires_at).toLocaleTimeString('ar-SY-u-nu-latn')}</p>}
         <label>ملاحظة عامة للطلب<textarea value={generalOrderNotes} onChange={e=>setGeneralOrderNotes(e.target.value)} maxLength={1500} placeholder="ملاحظة عامة للطلب"/></label>
          <label>ملاحظة للمطعم<textarea value={restaurantNotes} onChange={e=>setRestaurantNotes(e.target.value)} maxLength={1500} placeholder="مثلاً: بدون بصل أو تقليل الملح"/></label>
          <label>ملاحظات للسائق<textarea value={driverOrderNotes} onChange={e=>setDriverOrderNotes(e.target.value)} placeholder="تعليمات إضافية للسائق" /></label>
-        <button className="place-order" disabled={busy || !selectedAddressId || !deliveryQuote} onClick={()=>void createPhoneOrder()}>{busy ? 'جارٍ تسجيل الطلب...' : 'تسجيل الطلب الهاتفي وطلب سائق'}</button>
+        <button className="place-order" disabled={busy || !backgroundJobsEnabled || !selectedAddressId || !deliveryQuote} onClick={()=>void createPhoneOrder()}>{busy ? 'جارٍ تسجيل الطلب...' : 'تسجيل الطلب الهاتفي وطلب سائق'}</button>
       </div></div></details>}
 
     {cart.length > 0 && <section className="cart-section"><div className="catalog-heading"><h2>سلتك</h2><strong>{formatSyp(cartTotal)}</strong><button className="secondary" type="button" onClick={clearCart}>إفراغ السلة</button></div>{cart.map(line => <div className="cart-line" key={line.key}><span>{line.product.name}{line.selectedOptions.length > 0 && <small className="cart-options">الإضافات: {line.selectedOptions.map(x => x.name).join('، ')}</small>}</span><div><button type="button" onClick={() => changeQuantity(line.key, -1)} aria-label="إنقاص">−</button><b>{line.quantity}</b><button type="button" onClick={() => changeQuantity(line.key, 1)} aria-label="زيادة">+</button><button className="secondary" type="button" onClick={() => removeCartLine(line.key)} aria-label={`حذف ${line.product.name}`}>حذف</button></div><strong>{formatSyp((line.product.price_minor + line.selectedOptions.reduce((v, option) => v + option.price_delta_minor, 0)) * line.quantity)}</strong></div>)}
       <div className="checkout-panel">
       <h3>طريقة الاستلام</h3>
+      {!backgroundJobsEnabled && <p className="notice">التوصيل متوقف مؤقتاً لأن عامل الإسناد الخلفي غير مفعّل. يمكنك استخدام الاستلام الذاتي إذا كان متاحاً.</p>}
       <div className="fulfillment-choice">
-        <label><input type="radio" name="fulfillment-type" checked={fulfillmentType === 'delivery'} onChange={() => { setFulfillmentType('delivery'); setDeliveryQuote(null); }} /> مع التوصيل إلى عنواني</label>
+        <label><input type="radio" name="fulfillment-type" checked={fulfillmentType === 'delivery'} disabled={!backgroundJobsEnabled} onChange={() => { setFulfillmentType('delivery'); setDeliveryQuote(null); }} /> مع التوصيل إلى عنواني</label>
         {enabledServices.self_pickup && <label><input type="radio" name="fulfillment-type" checked={fulfillmentType === 'pickup'} onChange={() => { setFulfillmentType('pickup'); setDeliveryQuote(null); }} /> استلام ذاتي من المطعم</label>}
       </div>
       {fulfillmentType === 'delivery' ? <>
@@ -1477,8 +1485,8 @@ export default function App() {
         <small>هذه مبالغ تقديرية للعرض؛ قاعدة البيانات تعيد التحقق من الأسعار والتوفر وأجرة الطريق عند إنشاء الطلب.</small>
       </div>
       <p className="hint">طريقة الدفع المتاحة حالياً: نقداً. يتم اعتماد الأسعار والتحقق منها مجدداً داخل قاعدة البيانات عند تأكيد الطلب.</p>
-      {enabledServices.restaurant_online_order && selectedRestaurant && selectedRestaurant.online_orders_enabled && <button className="place-order" disabled={busy || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void placeOrder()}>{busy ? 'جارٍ تأكيد الطلب...' : fulfillmentType === 'pickup' ? 'تأكيد طلب الاستلام الذاتي' : 'تأكيد طلب التوصيل'}</button>}
-      {enabledServices.whatsapp_order && selectedRestaurant && selectedRestaurant.whatsapp_orders_enabled && <button className="secondary" disabled={busy || !selectedRestaurant || !selectedRestaurant.phone || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void sendWhatsAppOrder()}>{busy ? 'جارٍ تجهيز الطلب...' : 'تسجيل الطلب وفتحه عبر واتساب'}</button>}
+      {enabledServices.restaurant_online_order && selectedRestaurant && selectedRestaurant.online_orders_enabled && <button className="place-order" disabled={busy || (fulfillmentType === 'delivery' && (!backgroundJobsEnabled || !selectedAddressId || !deliveryQuote))} onClick={()=>void placeOrder()}>{busy ? 'جارٍ تأكيد الطلب...' : fulfillmentType === 'pickup' ? 'تأكيد طلب الاستلام الذاتي' : 'تأكيد طلب التوصيل'}</button>}
+      {enabledServices.whatsapp_order && selectedRestaurant && selectedRestaurant.whatsapp_orders_enabled && <button className="secondary" disabled={busy || !selectedRestaurant || !selectedRestaurant.phone || (fulfillmentType === 'delivery' && (!backgroundJobsEnabled || !selectedAddressId || !deliveryQuote))} onClick={()=>void sendWhatsAppOrder()}>{busy ? 'جارٍ تجهيز الطلب...' : 'تسجيل الطلب وفتحه عبر واتساب'}</button>}
       <p className="hint">سيُسجّل الطلب في المنصة أولاً، ثم يفتح واتساب برسالة جاهزة. يجب عليك الضغط على إرسال داخل واتساب؛ لا نعتبر فتح التطبيق دليلاً على إرسال الرسالة أو موافقة المطعم.</p>
     </div></section>}
     {analyticsConsent === null && <aside className="analytics-consent" role="dialog" aria-label="موافقة التحليلات الاختيارية"><div><strong>تحسين المنصة</strong><p>نستخدم تحليلات اختيارية ومجمعة لفهم الزيارات وتحسين تجربة الموقع. يسجل QR الرئيسي إجمالي المسحات ومصدر الرمز أو الحملة بصورة مجمعة دون عنوان IP أو هوية زائر؛ أما معرفات الجلسات وفئات الجهاز والمتصفح وتحليلات التصفح فتُسجل فقط بعد الموافقة. لا نخزن الاسم أو رقم الهاتف ضمن سجل التحليلات، ويمكنك الرفض ومتابعة استخدام المنصة.</p></div><div><button className="secondary" onClick={() => { saveAnalyticsConsent('rejected'); setAnalyticsConsent('rejected'); }}>رفض التحليلات</button><button className="place-order" onClick={() => { saveAnalyticsConsent('accepted'); setAnalyticsConsent('accepted'); }}>موافقة</button></div></aside>}
