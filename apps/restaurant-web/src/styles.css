@@ -71,3 +71,7 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 
 /* Keep secondary onboarding out of the way for managers who already have a restaurant. */
 .restaurant-application-details{margin:18px 0;padding:14px;border:1px solid var(--menugo-border,#e3e9f1);border-radius:16px;background:#fff}.restaurant-application-details>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;list-style:none}.restaurant-application-details>summary::-webkit-details-marker{display:none}.restaurant-application-details>summary::after{content:'+';font-size:20px}.restaurant-application-details[open]>summary::after{content:'−'}.restaurant-application-details>.application-card{margin:14px 0 0}
+
+
+/* Keep restaurant menu management focused on the catalog; open creation forms only when needed. */
+.restaurant-manager-disclosure{margin:12px 0;border:1px solid var(--menugo-border,#e3e9f1);border-radius:14px;background:#fff;overflow:hidden}.restaurant-manager-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;font-weight:700;list-style:none}.restaurant-manager-disclosure>summary::-webkit-details-marker{display:none}.restaurant-manager-disclosure>summary::after{content:'+';font-size:20px}.restaurant-manager-disclosure[open]>summary::after{content:'−'}.restaurant-manager-disclosure>.application-card{margin:0;border:0;border-top:1px solid var(--menugo-border,#e3e9f1);border-radius:0;box-shadow:none}
