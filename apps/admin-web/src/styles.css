@@ -500,3 +500,10 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 .delivery-zone-list article>div{display:grid;gap:4px}
 .delivery-zone-list small{color:#778195}
 @media(max-width:620px){.delivery-zone-form{grid-template-columns:1fr}.delivery-zone-coordinates{grid-column:auto}.delivery-zone-list article{align-items:flex-start;flex-direction:column}}
+
+/* Clear navigation: every admin destination explains its purpose. */
+.admin-nav-items button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:right;min-width:170px;max-width:260px;white-space:normal;line-height:1.45}
+.admin-nav-items button>span{font-weight:700}
+.admin-nav-items button>small{font-size:11px;font-weight:400;color:#667085;line-height:1.5}
+.admin-nav-items button.active>small{color:#e0e7ff}
+@media(max-width:640px){.admin-nav-items button{min-width:0;max-width:none;flex:1 1 calc(50% - 8px);padding:10px;font-size:13px}.admin-nav-items button>small{font-size:10px}}
