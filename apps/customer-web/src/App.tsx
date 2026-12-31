@@ -1001,7 +1001,7 @@ export default function App() {
     setRestaurantNotes('');
     setDriverOrderNotes('');
     setGeneralOrderNotes('');
-    setFulfillmentType(backgroundJobsEnabled || !enabledServices.self_pickup ? 'delivery' : 'pickup');
+    setFulfillmentType('delivery');
   }
 
   async function createPhoneOrder() {
@@ -1451,7 +1451,7 @@ export default function App() {
         </div>
         <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ العنوان</button></details>
         <div className="delivery-quote-panel">
-          <button className="secondary" disabled={busy || !selectedAddressId || !backgroundJobsEnabled} onClick={()=>void calculateDeliveryQuote()}>{busy ? 'يرجى الانتظار...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
+          <button className="secondary" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>{busy ? 'يرجى الانتظار...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
           {deliveryQuote && <div className="quote-details">
             <p>مسافة الطريق: <strong>{(deliveryQuote.distance_meters / 1000).toFixed(2)} كم</strong> · زمن الطريق التقديري: <strong>{Math.ceil(deliveryQuote.duration_seconds / 60)} دقيقة</strong></p>
             <p>أجرة التوصيل: <strong>{formatSyp(deliveryQuote.delivery_fee_syp)}</strong></p>
