@@ -70,6 +70,11 @@ assert('Driver app registers Expo push and provides a separate admin-only compan
 assert('Driver separates manager/system messages from delivery tasks and puts channel controls in settings',
   driver.includes('رسائل النظام والمدير') && driver.includes('إعدادات الإشعارات')
   && driver.includes('event_key,data') && driver.includes('admin_message:'));
+assert('Tapping a manager/system push opens and highlights its message in the driver inbox',
+  driver.includes('addNotificationResponseReceivedListener')
+  && driver.includes('getLastNotificationResponseAsync')
+  && driver.includes('scrollTo({ y: Math.max(0, messagesSectionY - 12)')
+  && driver.includes('highlightedMessageEventKey === item.event_key'));
 const adminMessageMigration = read('supabase/migrations/20261231163721_fix_admin_driver_notification_event_key.sql');
 assert('Administrator announcements use a fresh unique event key per send', adminMessageMigration.includes("gen_random_uuid()") && adminMessageMigration.includes("'admin_message:'"));
 assert('Both driver and company test devices create the native push channel', (driver.match(/setNotificationChannelAsync\('driver-tasks'/g) ?? []).length >= 2);
