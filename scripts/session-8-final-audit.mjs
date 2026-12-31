@@ -20,7 +20,7 @@ const checks = [
   ['delivery completion goes through OTP and GPS RPC', driver.includes("driver_confirm_delivery") && driver.includes('p_latitude: position.coords.latitude') && !/\.update\(\{\s*status:\s*'delivered'/.test(driver)],
   ['delivery OTP functions are present in generated live types', dbTypes.includes('customer_issue_delivery_otp:') && dbTypes.includes('driver_confirm_delivery:')],
   ['payout request creation is not exposed to drivers', !dbTypes.includes('driver_request_payout:') && !/driver_request_payout|submitPayoutRequest/.test(driver)],
-  ['admin payout review is finance-gated', /financeAccess && <button className=\{tab === 'driver_payouts'/.test(adminNav) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(adminNav)],
+  ['disabled admin payout queue stays hidden and its legacy component remains finance-guarded', !/<button className=\{tab === 'driver_payouts'/.test(adminNav) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(adminNav)],
   ['admin payout review RPC exists and UI uses it', dbTypes.includes('admin_review_driver_payout_request:') && adminPayout.includes('admin_review_driver_payout_request')],
   ['financial history and payout history tables remain in live schema types', dbTypes.includes('financial_account_entries:') && dbTypes.includes('driver_payout_requests:')],
   ['driver wallet is read-only', wallet.includes("supabase.rpc('driver_get_wallet')") && wallet.includes('طلب السحب غير متاح')],
