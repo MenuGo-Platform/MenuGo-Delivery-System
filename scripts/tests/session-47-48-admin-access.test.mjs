@@ -122,7 +122,7 @@ test('admin cannot enable direct delivery before its dedicated Worker URL is con
   const app = read('apps/admin-web/src/App.tsx');
   const workflow = read('.github/workflows/deploy-customer-pages.yml');
   assert.match(app, /key === 'direct_delivery' && !setting\.enabled && \(!directDeliveryApiUrl \|\| !zones\.some\(zone => pricingRules\.some\(rule => rule\.zone_id === zone\.id && rule\.is_active\)\)\)/);
-  assert.match(app, /لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وضبط عنوانه/);
+  assert.match(app, /لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وإضافة منطقة خدمة فعالة وقاعدة تسعير فعالة مرتبطة بها/);
   assert.match(workflow, /VITE_DIRECT_DELIVERY_API_URL: \$\{\{ vars\.VITE_DIRECT_DELIVERY_API_URL \}\}/);
 });
 
