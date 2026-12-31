@@ -89,3 +89,10 @@ test('direct delivery quote action stays disabled until its dedicated Worker URL
   assert.match(app, /disabled=\{busy \|\| !directDeliveryApiUrl\} onClick=\{\(\)=>void calculateDirectDeliveryQuote\(\)\}/);
   assert.match(app, /لم يتم نشر عامل الخدمة أو ضبط عنوانه/);
 });
+
+test('notification test button stays disabled unless the background queue worker is enabled', () => {
+  const component = read('apps/admin-web/src/NotificationCenter.tsx');
+  assert.match(component, /VITE_NOTIFICATION_WORKER_ENABLED === 'true'/);
+  assert.match(component, /!notificationWorkerEnabled \|\| setting\?\.integration_status === 'disabled' \|\| setting\?\.integration_status === 'not_configured'/);
+  assert.match(component, /العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل/);
+});
