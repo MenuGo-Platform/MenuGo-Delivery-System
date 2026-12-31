@@ -271,7 +271,7 @@ export default function App() {
     if (!supabase) { setMessage('إعدادات Supabase غير مكتملة؛ خدمات الطلب متوقفة حتى استعادة الاتصال.'); return; }
     let active = true;
     const loadServices = async () => {
-      const { data, error } = await supabase.rpc('get_enabled_order_services');
+      const { data, error } = await supabase!.rpc('get_enabled_order_services');
       if (!active) return;
       if (error || !data) {
         setEnabledServices({ restaurant_online_order: false, whatsapp_order: false, phone_order: false, direct_delivery: false, self_pickup: false, driver_order_restaurant: false });
