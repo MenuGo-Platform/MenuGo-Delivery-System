@@ -1485,7 +1485,7 @@ export default function App() {
           <button className="secondary" disabled={settingsLoading || busy} onClick={() => void loadSystemSettings()}>{settingsLoading ? 'جارٍ التحديث...' : 'تحديث الإعدادات'}</button>
         </div>
         {!systemSettings ? <p className="empty-state">{settingsLoading ? 'جارٍ تحميل الإعدادات...' : 'تعذر تحميل الإعدادات أو لا توجد صلاحية إدارة. يلزم حساب مالك أو مدير.'}</p> : <>
-          {!directDeliveryApiUrl && <p className="notice">لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وضبط عنوانه. يمكنك إيقاف الخدمة الحالية، وسيظل التفعيل محجوباً حتى اكتمال الإعداد.</p>}
+          {(!directDeliveryApiUrl || !zones.some(zone => pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active))) && <p className="notice">لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وإضافة منطقة خدمة فعالة وقاعدة تسعير فعالة مرتبطة بها. يمكنك إيقاف الخدمة الحالية، وسيظل التفعيل محجوباً حتى اكتمال الإعداد.</p>}
           <div className="settings-list">
             {(['restaurant_online_order','whatsapp_order','phone_order','direct_delivery','self_pickup','driver_order_restaurant','sms_phone_verification'] as SystemSettingKey[]).map(key => {
               const setting = systemSettings.settings[key];
@@ -1495,7 +1495,7 @@ export default function App() {
                   <small>آخر تحديث: {new Date(setting.updated_at).toLocaleString('ar-SY-u-nu-latn')}</small>
                 </div>
                 <div className="compact-actions"><span className={`pill ${setting.enabled ? 'active' : ''}`}>{setting.enabled ? 'مفعّلة' : 'متوقفة'}</span>
-                  <button disabled={busy || (key === 'direct_delivery' && !setting.enabled && !directDeliveryApiUrl)} className={setting.enabled ? 'secondary' : ''} onClick={() => void changeSystemSetting(key, !setting.enabled)}>{setting.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>
+                  <button disabled={busy || (key === 'direct_delivery' && !setting.enabled && (!directDeliveryApiUrl || !zones.some(zone => pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active))))} className={setting.enabled ? 'secondary' : ''} onClick={() => void changeSystemSetting(key, !setting.enabled)}>{setting.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>
                 </div>
               </article>;
             })}
