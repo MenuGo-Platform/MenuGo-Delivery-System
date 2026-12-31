@@ -13,7 +13,6 @@ import NotificationCenter from './NotificationCenter';
 import DriverProfileChangeRequests from './DriverProfileChangeRequests';
 import DeliveryProofReview from './DeliveryProofReview';
 import DriverStatistics from './DriverStatistics';
-import DriverAnnouncements from './DriverAnnouncements';
 import { useAppFeedback } from '@delivery/ui';
 
 type StaffNotification = { id: string; title: string; body: string; data?: Record<string, unknown> | null; read_at: string | null; created_at: string };
@@ -1095,7 +1094,6 @@ export default function App() {
               {operationsAccess && <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>}
               {operationsAccess && <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}>طلبات تعديل الملفات</button>}
               {operationsAccess && <button className={tab === 'driver_statistics' ? 'active' : ''} onClick={() => setTab('driver_statistics')}>إحصائيات السائقين</button>}
-              {operationsAccess && <button className={tab === 'driver_announcements' ? 'active' : ''} onClick={() => setTab('driver_announcements')}>رسائل السائقين</button>}
               {notificationAccess && <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>}
             </div>
           </section>
@@ -1134,7 +1132,6 @@ export default function App() {
       {tab === 'delivery_proofs' && operationsAccess && <DeliveryProofReview />}
       {tab === 'driver_profile_requests' && operationsAccess && <DriverProfileChangeRequests />}
       {tab === 'driver_statistics' && operationsAccess && <DriverStatistics />}
-      {tab === 'driver_announcements' && operationsAccess && <DriverAnnouncements />}
 
 
       {tab === 'restaurants' && restaurantAccess && <RestaurantManagement />}
