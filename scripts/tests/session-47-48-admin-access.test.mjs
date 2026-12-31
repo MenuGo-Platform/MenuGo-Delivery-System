@@ -96,3 +96,12 @@ test('notification test button stays disabled unless the background queue worker
   assert.match(component, /!notificationWorkerEnabled \|\| setting\?\.integration_status === 'disabled' \|\| setting\?\.integration_status === 'not_configured'/);
   assert.match(component, /العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل/);
 });
+
+test('driver announcements are reachable only from the operations role and use the existing in-app notification flow', () => {
+  const app = read('apps/admin-web/src/App.tsx');
+  const component = read('apps/admin-web/src/DriverAnnouncements.tsx');
+  assert.match(app, /operationsAccess && <button className=\{tab === 'driver_announcements'/);
+  assert.match(app, /tab === 'driver_announcements' && operationsAccess && <DriverAnnouncements \/>/);
+  assert.match(component, /supabase\.rpc\('admin_send_driver_notification'/);
+  assert.match(component, /تم حفظ الإشعار داخل التطبيق/);
+});
