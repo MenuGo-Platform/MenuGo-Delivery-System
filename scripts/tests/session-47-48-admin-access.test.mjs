@@ -71,6 +71,7 @@ test('admin navigation and data loading follow the actual Supabase role boundari
   assert.match(app, /if \(!restaurantAccess\).*تغيير إعدادات النظام متاح للمالك والمدير فقط/);
   assert.match(app, /if \(!restaurantAccess\).*تعديل أسعار التوصيل متاح للمالك والمدير فقط/);
   assert.match(app, /disabled=\{!restaurantAccess \|\| !zones\.length\}/);
+  assert.doesNotMatch(app, /driver_payouts|DriverPayoutRequests/);
 });
 
 
