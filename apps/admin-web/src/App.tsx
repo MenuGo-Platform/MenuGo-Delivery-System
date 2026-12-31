@@ -345,6 +345,7 @@ export default function App() {
   }, []);
 
   const changeSystemSetting = useCallback(async (key: SystemSettingKey, enabled: boolean) => {
+    if (!restaurantAccess) { setMessage('تغيير إعدادات النظام متاح للمالك والمدير فقط.'); return; }
     if (!supabase) return;
     setBusy(true); setMessage('');
     const { error } = await supabase.rpc('admin_set_system_setting', { p_setting_key: key, p_enabled: enabled });
@@ -352,11 +353,11 @@ export default function App() {
     if (error) { setMessage(`تعذر حفظ الإعداد: ${error.message}`); return; }
     setMessage('تم حفظ الإعداد وتسجيل التغيير.');
     await loadSystemSettings();
-  }, [loadSystemSettings]);
+  }, [loadSystemSettings, restaurantAccess]);
 
   useEffect(() => {
-    if (hasPortalAccess && tab === 'settings') void loadSystemSettings();
-  }, [hasPortalAccess, tab, loadSystemSettings]);
+    if (hasPortalAccess && restaurantAccess && tab === 'settings') void loadSystemSettings();
+  }, [hasPortalAccess, restaurantAccess, tab, loadSystemSettings]);
 
   const loadRevenueData = useCallback(async () => {
     if (!supabase) return;
@@ -966,6 +967,8 @@ export default function App() {
 
 
   async function createPricingRule() {
+    if (!restaurantAccess) { setMessage('تعديل أسعار التوصيل متاح للمالك والمدير فقط.'); return; }
+    if (!zones.length) { setMessage('أضف منطقة خدمة فعالة أولاً قبل إنشاء قاعدة تسعير.'); return; }
     if (!supabase) return;
     const values = [ruleBase, rulePerKm, ruleMinimum, ruleService, ruleAreaFee].map(value => parseSypAmount(value));
     if (!ruleName.trim() || !ruleZone || values.some(value => value === null)) {
@@ -984,6 +987,7 @@ export default function App() {
   }
 
   async function togglePricingRule(rule: PricingRule) {
+    if (!restaurantAccess) { setMessage('تعديل أسعار التوصيل متاح للمالك والمدير فقط.'); return; }
     if (!supabase) return;
     setBusy(true);
     const { error } = await supabase.from('pricing_rules').update({ is_active: !rule.is_active }).eq('id', rule.id);
@@ -1112,7 +1116,7 @@ export default function App() {
               {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}>الإشعارات والتكاملات</button>}
               {supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>}
               <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}>أسعار التوصيل</button>
-              <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>إعدادات خدمات الطلبات</button>
+              {restaurantAccess && <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>إعدادات خدمات الطلبات</button>}
             </div>
           </section>
         </>}
@@ -1467,7 +1471,7 @@ export default function App() {
         <button className="secondary" onClick={() => void loadDirectOrders()}>تحديث الطلبات المباشرة</button>
       </div>}
 
-      {tab === 'settings' && <div className="panel">
+      {tab === 'settings' && restaurantAccess && <div className="panel">
         <div className="section-heading">
           <div><h2>إعدادات خدمات الطلبات</h2><p className="muted">تُطبّق هذه المفاتيح في قاعدة البيانات أيضاً. إيقاف الخدمة يمنع إنشاء طلبات جديدة فقط ولا يغيّر الطلبات السابقة أو النشطة.</p></div>
           <button className="secondary" disabled={settingsLoading || busy} onClick={() => void loadSystemSettings()}>{settingsLoading ? 'جارٍ التحديث...' : 'تحديث الإعدادات'}</button>
@@ -1692,23 +1696,25 @@ export default function App() {
 
       {tab === 'pricing' && <div className="panel">
         <h2>إدارة قواعد أجور التوصيل</h2>
+        {!restaurantAccess && <p className="notice">يمكنك عرض قواعد التسعير، لكن تعديلها متاح للمالك والمدير فقط.</p>}
+        {!zones.length && <p className="notice">لا توجد مناطق خدمة فعالة حالياً؛ لذلك لن يمكن إنشاء قاعدة تسعير حتى إضافة منطقة. إدارة المناطق غير متاحة من هذه الصفحة حالياً.</p>}
         <p className="muted">جميع القيم بالليرة السورية. أجرة الطريق = الأكبر بين الحد الأدنى وأجرة البداية + (مسافة الطريق بالكيلومتر × سعر الكيلومتر)، ثم يضاف رسم المنطقة مرة واحدة ورسوم الخدمة بصورة مستقلة. القواعد الجديدة لا تغيّر أجور الطلبات السابقة.</p>
         <div className="pricing-form">
-          <label>اسم القاعدة<input value={ruleName} onChange={e=>setRuleName(e.target.value)} placeholder="مثلاً: تسعير مركز المدينة"/></label>
-          <label>منطقة الخدمة<select value={ruleZone} onChange={e=>setRuleZone(e.target.value)}><option value="">اختر المنطقة</option>{zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
-          <label>أجرة البداية (ل.س)<input type="number" min="0" step="1" value={ruleBase} onChange={e=>setRuleBase(e.target.value)}/></label>
-          <label>سعر الكيلومتر (ل.س)<input type="number" min="0" step="1" value={rulePerKm} onChange={e=>setRulePerKm(e.target.value)}/></label>
-          <label>الحد الأدنى (ل.س)<input type="number" min="0" step="1" value={ruleMinimum} onChange={e=>setRuleMinimum(e.target.value)}/></label>
-          <label>رسوم الخدمة (ل.س)<input type="number" min="0" step="1" value={ruleService} onChange={e=>setRuleService(e.target.value)}/></label>
-          <label>الرسم الإضافي للمنطقة (ل.س)<input type="number" min="0" step="1" value={ruleAreaFee} onChange={e=>setRuleAreaFee(e.target.value)}/></label>
-          <button disabled={busy} onClick={()=>void createPricingRule()}>إضافة قاعدة تسعير</button>
+          <label>اسم القاعدة<input disabled={!restaurantAccess || !zones.length} value={ruleName} onChange={e=>setRuleName(e.target.value)} placeholder="مثلاً: تسعير مركز المدينة"/></label>
+          <label>منطقة الخدمة<select disabled={!restaurantAccess || !zones.length} value={ruleZone} onChange={e=>setRuleZone(e.target.value)}><option value="">اختر المنطقة</option>{zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
+          <label>أجرة البداية (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleBase} onChange={e=>setRuleBase(e.target.value)}/></label>
+          <label>سعر الكيلومتر (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={rulePerKm} onChange={e=>setRulePerKm(e.target.value)}/></label>
+          <label>الحد الأدنى (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleMinimum} onChange={e=>setRuleMinimum(e.target.value)}/></label>
+          <label>رسوم الخدمة (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleService} onChange={e=>setRuleService(e.target.value)}/></label>
+          <label>الرسم الإضافي للمنطقة (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleAreaFee} onChange={e=>setRuleAreaFee(e.target.value)}/></label>
+          <button disabled={busy || !restaurantAccess || !zones.length} onClick={()=>void createPricingRule()}>إضافة قاعدة تسعير</button>
         </div>
         <h3>القواعد الحالية</h3>
         {pricingRules.length === 0 ? <div className="empty">لا توجد قواعد تسعير.</div> : pricingRules.map(rule=>
           <article className="pricing-row" key={rule.id}>
             <div><strong>{rule.name}</strong><small>{zones.find(z=>z.id===rule.zone_id)?.name ?? 'منطقة غير ظاهرة / غير محددة'}</small>
               <small>بداية: {rule.base_fee_minor} · لكل كم: {rule.per_km_fee_minor} · حد أدنى: {rule.minimum_fee_minor} · خدمة: {rule.service_fee_minor} · رسم المنطقة: {rule.area_fee_minor ?? 0} ل.س</small></div>
-            <div className="compact-actions"><span className={`pill ${rule.is_active ? 'active' : ''}`}>{rule.is_active ? 'فعالة' : 'متوقفة'}</span><button className="secondary" disabled={busy} onClick={()=>void togglePricingRule(rule)}>{rule.is_active ? 'إيقاف' : 'تفعيل'}</button></div>
+            <div className="compact-actions"><span className={`pill ${rule.is_active ? 'active' : ''}`}>{rule.is_active ? 'فعالة' : 'متوقفة'}</span><button className="secondary" disabled={busy || !restaurantAccess} onClick={()=>void togglePricingRule(rule)}>{rule.is_active ? 'إيقاف' : 'تفعيل'}</button></div>
           </article>)}
       </div>}
     </section>}
