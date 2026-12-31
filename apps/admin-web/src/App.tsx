@@ -1711,7 +1711,7 @@ export default function App() {
         {!restaurantAccess && <p className="notice">يمكنك عرض قواعد التسعير، لكن تعديلها متاح للمالك والمدير فقط.</p>}
         {!zones.length && <p className="notice">لا توجد مناطق توصيل بعد. افتح إدارة المناطق لإضافة حدود الخدمة، ثم أضف قاعدة تسعير.</p>}
         {zones.length > 0 && !zones.some(zone => zone.is_active) && <p className="notice">المناطق المسجلة غير فعالة حالياً. يمكنك إضافة قواعد التسعير أولاً ثم تفعيل المنطقة.</p>}
-        {restaurantAccess && <DeliveryZoneManagement />}
+        {restaurantAccess && <DeliveryZoneManagement onChanged={() => void loadZones()} />}
         <p className="muted">جميع القيم بالليرة السورية. أجرة الطريق = الأكبر بين الحد الأدنى وأجرة البداية + (مسافة الطريق بالكيلومتر × سعر الكيلومتر)، ثم يضاف رسم المنطقة مرة واحدة ورسوم الخدمة بصورة مستقلة. القواعد الجديدة لا تغيّر أجور الطلبات السابقة.</p>
         <div className="pricing-form">
           <label>اسم القاعدة<input disabled={!restaurantAccess || !zones.length} value={ruleName} onChange={e=>setRuleName(e.target.value)} placeholder="مثلاً: تسعير مركز المدينة"/></label>
