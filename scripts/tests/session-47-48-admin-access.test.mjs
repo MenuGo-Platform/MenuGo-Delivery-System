@@ -155,7 +155,9 @@ test('admin QR generation receives the deployed customer website URL in Pages bu
 test('customer Web Push stays unavailable without a public VAPID key and the build accepts the optional key', () => {
   const component = read('apps/customer-web/src/NotificationPreferences.tsx');
   const workflow = read('.github/workflows/deploy-customer-pages.yml');
-  assert.match(component, /disabled=\{saving !== null \|\| !webPushSupported \|\| !publicVapidKey\}/);
+  assert.match(component, /VITE_WEB_PUSH_ENABLED === 'true' && Boolean\(publicVapidKey\)/);
+  assert.match(component, /disabled=\{saving !== null \|\| !webPushSupported \|\| \(!preferences\.push && !webPushReady\)\}/);
   assert.match(component, /خدمة إشعارات المتصفح غير مهيأة/);
   assert.match(workflow, /VITE_WEB_PUSH_PUBLIC_KEY: \$\{\{ vars\.VITE_WEB_PUSH_PUBLIC_KEY \}\}/);
+  assert.match(workflow, /VITE_WEB_PUSH_ENABLED: \$\{\{ vars\.VITE_WEB_PUSH_ENABLED \}\}/);
 });
