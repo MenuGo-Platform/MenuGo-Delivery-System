@@ -1414,6 +1414,7 @@ export default function App() {
           <label>خط الطول<input dir="ltr" value={longitude} onChange={e=>setLongitude(e.target.value)} placeholder="36.2765"/></label>
         </div>
         <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ عنوان التسليم</button></details>
+        {!backgroundJobsEnabled && <p className="notice">الطلب الهاتفي مع التوصيل متوقف حتى تشغيل عامل الإسناد الخلفي.</p>}
         <label>عنوان التسليم المحفوظ</label>
         <select value={selectedAddressId} onChange={e=>{setSelectedAddressId(e.target.value);setDeliveryQuote(null);}}>
           <option value="">اختر عنوان التسليم</option>
@@ -1454,7 +1455,7 @@ export default function App() {
         </div>
         <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ العنوان</button></details>
         <div className="delivery-quote-panel">
-          <button className="secondary" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>{busy ? 'يرجى الانتظار...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
+          <button className="secondary" disabled={busy || !selectedAddressId || !backgroundJobsEnabled} onClick={()=>void calculateDeliveryQuote()}>{busy ? 'يرجى الانتظار...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
           {deliveryQuote && <div className="quote-details">
             <p>مسافة الطريق: <strong>{(deliveryQuote.distance_meters / 1000).toFixed(2)} كم</strong> · زمن الطريق التقديري: <strong>{Math.ceil(deliveryQuote.duration_seconds / 60)} دقيقة</strong></p>
             <p>أجرة التوصيل: <strong>{formatSyp(deliveryQuote.delivery_fee_syp)}</strong></p>
