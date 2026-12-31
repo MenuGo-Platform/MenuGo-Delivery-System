@@ -87,7 +87,7 @@ test('direct delivery worker cron is paused by default and cannot dispatch befor
 test('direct delivery quote action stays disabled until its dedicated Worker URL is configured', () => {
   const app = read('apps/customer-web/src/App.tsx');
   assert.match(app, /const directDeliveryApiUrl = import\.meta\.env\.VITE_DIRECT_DELIVERY_API_URL as string \| undefined/);
-  assert.match(app, /disabled=\{busy \|\| !directDeliveryApiUrl\} onClick=\{\(\)=>void calculateDirectDeliveryQuote\(\)\}/);
+  assert.match(app, /disabled=\{busy \|\| !directDeliveryApiUrl \|\| !backgroundJobsEnabled\} onClick=\{\(\)=>void calculateDirectDeliveryQuote\(\)\}/);
   assert.match(app, /لم يتم نشر عامل الخدمة أو ضبط عنوانه/);
 });
 
@@ -197,7 +197,7 @@ test('admin Google OAuth button remains disabled until provider readiness is con
 test('admin can create inactive delivery zones and activate them after pricing is configured', () => {
   const app = read('apps/admin-web/src/App.tsx');
   const component = read('apps/admin-web/src/DeliveryZoneManagement.tsx');
-  assert.match(app, /restaurantAccess && <DeliveryZoneManagement onChanged=\{\(\) => void loadZones\(\)\} \/>/);
+  assert.match(app, /restaurantAccess && <DeliveryZoneManagement onChanged=\{\(\) => void loadZones\(\)\} refreshToken=\{pricingRules\.map\(rule => `\$\{rule\.id\}:\$\{rule\.is_active\}`\)\.join\('\|'\)\} \/>/);
   assert.match(app, /refreshToken=\{pricingRules\.map\(rule => `\$\{rule\.id\}:\$\{rule\.is_active\}`\)\.join\('\|'\)\}/);
   assert.match(component, /\[loadZones, refreshToken\]/);
   assert.match(component, /onChanged\?\.\(\)/);
