@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 :root{font-family:'Tajawal',system-ui,sans-serif;color:#172033;background:#f4f6fa;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}body{margin:0;min-width:320px}.shell{max-width:1500px;margin:auto;padding:24px 22px}
@@ -511,7 +512,7 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 
 
 /* MenuGo unified visual system — accessible Arabic-first interface */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
 :root{
   --menugo-ink:#14283f;--menugo-ink-soft:#344b63;--menugo-primary:#153b56;--menugo-primary-hover:#0f3047;
   --menugo-accent:#0f766e;--menugo-accent-soft:#e8f5f2;--menugo-gold:#e6a323;
