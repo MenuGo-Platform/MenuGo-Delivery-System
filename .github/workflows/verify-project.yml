@@ -7,6 +7,7 @@ on:
       - main
       - fix/github-preflight-2026-12
       - fix/ci-triggers-20261228
+      - release/driver-v24-notifications-repaired
   pull_request:
     branches:
       - main
