@@ -1126,7 +1126,7 @@ export default function App() {
           <section className="admin-nav-group">
             <h2>التواصل والإعدادات</h2>
             <div className="admin-nav-items">
-              {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}><span>الإشعارات والتكاملات</span><small>إعداد قنوات الرسائل ومراجعة سجل الإرسال.</small></button>}
+              {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}><span>إعدادات الإشعارات (متقدم)</span><small>لتهيئة Push وSMS والبريد وواتساب والقوالب وسجل الإرسال؛ الرسائل اليومية للسائقين في قسم مستقل.</small></button>}
               {supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>}
               <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}><span>أسعار التوصيل</span><small>تحديد مناطق الخدمة وقواعد حساب أجرة التوصيل.</small></button>
               {restaurantAccess && <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}><span>إعدادات خدمات الطلبات</span><small>تشغيل أو إيقاف طرق الطلب المتاحة للعملاء.</small></button>}
