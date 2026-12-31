@@ -55,7 +55,7 @@ function polygonFromCoordinateLines(value: string) {
   return { type: 'Polygon' as const, coordinates: [ring] };
 }
 
-export default function DeliveryZoneManagement({ onChanged }: { onChanged?: () => void }) {
+export default function DeliveryZoneManagement({ onChanged, refreshToken }: { onChanged?: () => void; refreshToken?: string }) {
   const [zones, setZones] = useState<DeliveryZone[]>([]);
   const [activePricingZoneIds, setActivePricingZoneIds] = useState<Set<string>>(new Set());
   const [name, setName] = useState('');
@@ -83,7 +83,7 @@ export default function DeliveryZoneManagement({ onChanged }: { onChanged?: () =
     setLoading(false);
   }, []);
 
-  useEffect(() => { void loadZones(); }, [loadZones]);
+  useEffect(() => { void loadZones(); }, [loadZones, refreshToken]);
 
   async function saveZone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
