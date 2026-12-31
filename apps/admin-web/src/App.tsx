@@ -1496,7 +1496,7 @@ export default function App() {
                   <small>آخر تحديث: {new Date(setting.updated_at).toLocaleString('ar-SY-u-nu-latn')}</small>
                 </div>
                 <div className="compact-actions"><span className={`pill ${setting.enabled ? 'active' : ''}`}>{setting.enabled ? 'مفعّلة' : 'متوقفة'}</span>
-                  <button disabled={busy || (key === 'direct_delivery' && !setting.enabled && (!directDeliveryApiUrl || !zones.some(zone => pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active)))) || (key === 'sms_phone_verification' && !setting.enabled && import.meta.env.VITE_AUTH_SMS_CONFIGURED !== 'true'))} className={setting.enabled ? 'secondary' : ''} onClick={() => void changeSystemSetting(key, !setting.enabled)}>{setting.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>
+                  <button disabled={busy || (key === 'direct_delivery' && !setting.enabled && (!directDeliveryApiUrl || !zones.some(zone => pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active)))) || (key === 'sms_phone_verification' && !setting.enabled && import.meta.env.VITE_AUTH_SMS_CONFIGURED !== 'true')} className={setting.enabled ? 'secondary' : ''} onClick={() => void changeSystemSetting(key, !setting.enabled)}>{setting.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>
                 </div>
               </article>;
             })}
