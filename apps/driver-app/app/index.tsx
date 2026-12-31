@@ -620,8 +620,10 @@ export default function HomeScreen() {
     }
     try {
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', {
-          name: 'إشعارات اختبار المنصة', importance: Notifications.AndroidImportance.MAX,
+        await Notifications.setNotificationChannelAsync('driver-tasks', {
+          name: 'إشعارات MenuGo للطلبات والمهام',
+          importance: Notifications.AndroidImportance.MAX,
+          sound: 'default',
           vibrationPattern: [0, 250, 250, 250],
         });
       }

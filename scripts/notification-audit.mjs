@@ -72,6 +72,7 @@ assert('Driver separates manager/system messages from delivery tasks and puts ch
   && driver.includes('event_key,data') && driver.includes('admin_message:'));
 const adminMessageMigration = read('supabase/migrations/20261231163721_fix_admin_driver_notification_event_key.sql');
 assert('Administrator announcements use a fresh unique event key per send', adminMessageMigration.includes("gen_random_uuid()") && adminMessageMigration.includes("'admin_message:'"));
+assert('Both driver and company test devices create the native push channel', (driver.match(/setNotificationChannelAsync\('driver-tasks'/g) ?? []).length >= 2);
 assert('Driver Android channel matches Expo plugin and Worker payload',
   driver.includes("setNotificationChannelAsync('driver-tasks'")
   && read('apps/driver-app/app.json').includes('"defaultChannel": "driver-tasks"')
