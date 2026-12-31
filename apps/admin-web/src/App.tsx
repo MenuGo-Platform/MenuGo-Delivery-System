@@ -180,6 +180,7 @@ function operationAddressText(address: Record<string, unknown> | null) {
 
 export default function App() {
   const directDeliveryApiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
+  const googleOAuthConfigured = import.meta.env.VITE_GOOGLE_OAUTH_CONFIGURED === 'true';
   const { prompt: requestText, confirm: requestConfirm, notify } = useAppFeedback();
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -872,6 +873,7 @@ export default function App() {
   }
 
   async function signInAdminWithGoogle() {
+    if (!googleOAuthConfigured) return setMessage('تسجيل الدخول باستخدام Google غير متاح حتى تهيئة مزود Google في Supabase Auth.');
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     setBusy(true);
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString() } });
@@ -1063,7 +1065,7 @@ export default function App() {
           <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
           <button disabled={busy} onClick={() => void signInAdminWithPassword('email')}>الدخول بالبريد وكلمة المرور</button>
           <button className="secondary" disabled={busy} onClick={() => void signInAdminWithPassword('phone')}>الدخول بالهاتف وكلمة المرور</button>
-          <button className="secondary" disabled={busy} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
+          {!googleOAuthConfigured && <small className="auth-provider-note">تسجيل الدخول باستخدام Google غير مفعّل حتى تأكيد إعداد مزود Google في Supabase Auth.</small>}<button className="secondary" disabled={busy || !googleOAuthConfigured} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
           <button className="secondary" disabled={busy} onClick={() => void requestPasswordReset()}>نسيت كلمة المرور؟ أرسل رابط الاستعادة</button>
         </>}
         {message && <p role="status">{message}</p>}
