@@ -36,15 +36,15 @@ async function walk(directory) {
   return files;
 }
 
-test('web portals use Tajawal as their shared Arabic UI font', async () => {
+test('web portals use IBM Plex Sans Arabic as their shared Arabic UI font', async () => {
   for (const rel of [
     'apps/customer-web/src/styles.css',
     'apps/admin-web/src/styles.css',
     'apps/restaurant-web/src/styles.css',
   ]) {
     const css = await readFile(path.join(root, rel), 'utf8');
-    assert.match(css, /Tajawal/);
-    assert.doesNotMatch(css, /IBM Plex Sans Arabic/);
+    assert.match(css, /IBM Plex Sans Arabic/);
+    assert.doesNotMatch(css, /Tajawal/);
   }
 });
 
