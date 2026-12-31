@@ -542,3 +542,16 @@ label{color:var(--menugo-ink-soft)}
 .app-toast{border-color:var(--menugo-border);font-family:inherit}.app-toast-icon{border-radius:12px}
 @media(max-width:650px){.auth-card,.operations,.catalog,.menu-section,.cart-section,.panel{border-radius:16px}.form-grid label,.checkout-panel label{min-width:0}.form-grid input,.form-grid textarea,.form-grid select,.checkout-panel input,.checkout-panel textarea,.checkout-panel select{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Compact navigation: show the current work area first, keep secondary areas folded. */
+.admin-nav-group{padding:0;overflow:hidden}
+.admin-nav-group>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;cursor:pointer;list-style:none;user-select:none}
+.admin-nav-group>summary::-webkit-details-marker{display:none}
+.admin-nav-group>summary::after{content:'+';display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#eef3f6;color:var(--menugo-primary);font-size:18px;font-weight:600;flex:0 0 25px}
+.admin-nav-group[open]>summary::after{content:'−';background:var(--menugo-accent-soft);color:var(--menugo-accent)}
+.admin-nav-group>summary h2{margin:0;color:var(--menugo-ink);font-size:15px}
+.admin-nav-group>.admin-nav-items{padding:0 13px 13px}
+.admin-nav-items button{min-height:44px}
+.admin-nav-items button>span{display:block;font-weight:700}
+.admin-nav-items button>small{display:block;margin-top:3px;line-height:1.55;font-size:11px;color:inherit;opacity:.76}
+@media(max-width:640px){.admin-nav-group>summary{padding:12px}.admin-nav-group>.admin-nav-items{padding:0 10px 10px}.admin-nav-items button{flex:1 1 100%;text-align:right}}
