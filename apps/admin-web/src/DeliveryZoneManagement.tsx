@@ -29,6 +29,7 @@ function polygonFromCoordinateLines(value: string) {
     throw new Error('احذف النقاط المكررة من حدود المنطقة.');
   }
   if (openPoints.length < 3) throw new Error('تحتاج حدود المنطقة إلى ثلاث نقاط مختلفة على الأقل.');
+  if (openPoints.length > 300) throw new Error('حدود المنطقة تتجاوز الحد المسموح وهو 300 نقطة.');
   const area = openPoints.reduce((sum, point, index) => {
     const next = openPoints[(index + 1) % openPoints.length]!;
     return sum + point[0] * next[1] - next[0] * point[1];
