@@ -133,3 +133,12 @@ test('admin cannot enable SMS phone verification before Auth provider readiness 
   assert.match(app, /تفعيل التحقق عبر SMS محجوب حتى يتم إعداد مزود الرسائل واختباره في Supabase Auth/);
   assert.match(workflow, /VITE_AUTH_SMS_CONFIGURED: \$\{\{ vars\.VITE_AUTH_SMS_CONFIGURED \}\}/);
 });
+
+test('restaurant phone OTP login stays disabled until Supabase Auth SMS readiness is confirmed', () => {
+  const app = read('apps/restaurant-web/src/App.tsx');
+  const workflow = read('.github/workflows/deploy-customer-pages.yml');
+  assert.match(app, /VITE_AUTH_SMS_CONFIGURED === 'true'/);
+  assert.match(app, /disabled=\{busy \|\| !authSmsConfigured\} onClick=\{sent \? verifyCode : sendCode\}/);
+  assert.match(app, /تسجيل الدخول برمز SMS غير متاح حتى تأكيد إعداد مزود الرسائل/);
+  assert.match(workflow, /VITE_AUTH_SMS_CONFIGURED: \$\{\{ vars\.VITE_AUTH_SMS_CONFIGURED \}\}/);
+});
