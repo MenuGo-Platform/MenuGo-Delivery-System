@@ -28,7 +28,8 @@
       [
         "expo-notifications",
         {
-          "color": "#0d1f3a"
+          "color": "#0d1f3a",
+          "defaultChannel": "driver-tasks"
         }
       ],
       [
@@ -59,7 +60,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0d1f3a"
       },
-      "versionCode": 2
+      "versionCode": 3
     },
     "ios": {
       "bundleIdentifier": "com.delivery.driver",
