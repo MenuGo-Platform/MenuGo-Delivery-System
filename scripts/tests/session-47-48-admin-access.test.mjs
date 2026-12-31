@@ -204,6 +204,7 @@ test('admin can create inactive delivery zones and activate them after pricing i
   assert.match(app, /select\('id,name,is_active'\)\.order\('name'\)/);
   assert.match(app, /z\.is_active \? '' : ' \(غير فعالة\)'/);
   assert.match(component, /function polygonFromCoordinateLines/);
+  assert.match(component, /parts\.some\(part => part === ''\)/);
   assert.match(component, /حدود المنطقة تتقاطع مع نفسها/);
   assert.match(component, /حدود المنطقة لا تشكل مساحة صالحة/);
   assert.match(component, /return \{ type: 'Polygon' as const, coordinates: \[ring\] \}/);
