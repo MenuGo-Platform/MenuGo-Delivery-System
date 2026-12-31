@@ -162,7 +162,7 @@ export default function NotificationCenter() {
 
     <DriverAnnouncements />
 
-    <section className="notification-center-section">
+    <details className="notification-center-disclosure"><summary className="notification-disclosure-summary"><strong>قنوات الإشعارات الخارجية</strong><small>{payload.channels.filter(row => row.is_enabled).length} مفعّلة من {payload.channels.length}</small></summary><section className="notification-center-section">
       <div className="section-heading"><div><h3>قنوات الإشعارات الخارجية</h3><p className="muted">لا يمكن تفعيل أي قناة قبل تغيير حالتها إلى «تم التحقق» بعد إرسال فعلي ناجح من مزود الخدمة.</p></div></div>
       <div className="notification-channel-grid">
         {(['push','sms','email','whatsapp'] as Channel[]).map(channel => {
@@ -189,9 +189,9 @@ export default function NotificationCenter() {
         })}
       </div>
       <p className="notification-center-warning">أرسل اختباراً إلى حساب المدير أولاً. لا يسمح النظام باعتماد القناة «تم التحقق» إلا بعد تسجيل نجاح اختبار خلال آخر 24 ساعة. لا يرسل الاختبار إلى عميل أو سائق آخر.</p>
-    </section>
+    </section></details>
 
-    <section className="notification-center-section">
+    <details className="notification-center-disclosure"><summary className="notification-disclosure-summary"><strong>قوالب الرسائل</strong><small>{payload.templates.length} قالب</small></summary><section className="notification-center-section">
       <div className="section-heading"><div><h3>قوالب الرسائل</h3><p className="muted">يمكن استخدام المتغيرات: <code>{'{{title}}'}</code> و<code>{'{{body}}'}</code> و<code>{'{{order_number}}'}</code>.</p></div></div>
       <div className="notification-template-toolbar"><label>القناة<select value={templateFilter} onChange={event => setTemplateFilter(event.target.value as Channel | 'all')}><option value="all">كل القنوات</option><option value="push">Push</option><option value="sms">SMS</option><option value="email">البريد</option><option value="whatsapp">واتساب</option></select></label><label>بحث<input value={search} onChange={event => setSearch(event.target.value)} placeholder="ابحث باسم الحدث أو نص الرسالة" /></label></div>
       {!visibleTemplates.length ? <p className="empty">لا توجد قوالب مطابقة.</p> : <div className="notification-template-list">
@@ -206,14 +206,14 @@ export default function NotificationCenter() {
           </article>;
         })}
       </div>}
-    </section>
+    </section></details>
 
-    <section className="notification-center-section">
+    <details className="notification-center-disclosure"><summary className="notification-disclosure-summary"><strong>سجل الإرسال الأخير</strong><small>{payload.deliveries.length} سجل</small></summary><section className="notification-center-section">
       <div className="section-heading"><div><h3>سجل الإرسال الأخير</h3><p className="muted">يعرض آخر 100 إشعار خارجي وسجل كل محاولة دون عرض أرقام الهواتف أو عناوين البريد أو رموز الأجهزة. «قبله مزود الخدمة» لا يعني بالضرورة أن الجهاز عرض الرسالة للمستخدم.</p></div></div>
       {!payload.deliveries.length ? <p className="empty">لا توجد محاولات إرسال خارجية حتى الآن. ستظهر السجلات بعد تفعيل قناة والتحقق من مزودها وموافقة المستخدم على استقبالها.</p> : <div className="table-wrap"><table className="notification-delivery-table"><thead><tr><th>القناة</th><th>الرسالة</th><th>الحالة</th><th>المحاولات</th><th>المزود</th><th>الوقت</th><th>إجراء</th></tr></thead><tbody>
         {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY-u-nu-latn')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
       </tbody></table></div>}
-    </section>
+    </section></details>
     <AdvertisingCampaigns />
     <p className="muted notification-center-footnote">الإشعارات داخل المنصة تبقى مستقلة وتعمل حتى عند توقف مزود خارجي. رسائل واتساب الصادرة تستخدم قالب Meta معتمداً، ولا تُرسل كنص حر خارج نافذة الخدمة المسموح بها. رسائل SMS الخاصة بتسجيل الدخول تظل ضمن إعدادات Auth ولا تُدار من هذا الطابور.</p>
   </section>;
