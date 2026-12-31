@@ -195,6 +195,9 @@ export default function HomeScreen() {
   const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
   const [preferenceMessage, setPreferenceMessage] = useState('');
   const [notificationSettingsVisible, setNotificationSettingsVisible] = useState(false);
+  const [highlightedMessageEventKey, setHighlightedMessageEventKey] = useState<string | null>(null);
+  const [messagesSectionY, setMessagesSectionY] = useState<number | null>(null);
+  const [notificationScrollRequest, setNotificationScrollRequest] = useState(0);
   const [profileVisible, setProfileVisible] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
@@ -401,6 +404,31 @@ export default function HomeScreen() {
     return () => { active = false; void supabase!.removeChannel(notificationChannel); };
   }, [session?.user.id]);
 
+  useEffect(() => {
+    let active = true;
+    const openNotificationTarget = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const data = response.notification.request.content.data as Record<string, unknown> | undefined;
+      if (!data) return;
+      const eventKey = typeof data.event_key === 'string' ? data.event_key : null;
+      const isMessage = Boolean(eventKey?.startsWith('admin_message:') || eventKey?.startsWith('system_message:')
+        || data.audience === 'all_drivers' || data.audience === 'single_driver');
+      if (!isMessage) return;
+      setHighlightedMessageEventKey(eventKey);
+      setNotificationScrollRequest(request => request + 1);
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(openNotificationTarget);
+    void Notifications.getLastNotificationResponseAsync()
+      .then(response => { if (active) openNotificationTarget(response); })
+      .catch(() => undefined);
+    return () => { active = false; subscription.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (!notificationScrollRequest || messagesSectionY === null) return;
+    driverScrollRef.current?.scrollTo({ y: Math.max(0, messagesSectionY - 12), animated: true });
+  }, [notificationScrollRequest, messagesSectionY]);
+
   async function markDriverNotificationRead(notificationId: string) {
     if (!supabase || !session?.user.id) return;
     const readAt = new Date().toISOString();
@@ -457,6 +485,7 @@ export default function HomeScreen() {
   const [activeOrderContact, setActiveOrderContact] = useState<ActiveOrderContact | null>(null);
   const [driverMapPosition, setDriverMapPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const driverMapRef = useRef<MapView | null>(null);
+  const driverScrollRef = useRef<ScrollView | null>(null);
   const [failureReason, setFailureReason] = useState('تعذر الوصول إلى العميل');
   const [deliveryOtp, setDeliveryOtp] = useState('');
   const [deliveryProof, setDeliveryProof] = useState<{ uri: string; mimeType: string } | null>(null);
@@ -1350,7 +1379,7 @@ export default function HomeScreen() {
   const canToggle = !activeAssignment;
   return <SafeAreaView style={styles.page}>
     <StatusBar style="dark" />
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView ref={driverScrollRef} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View>
           <Text style={styles.kicker}>منصة شركة التوصيل</Text>
@@ -1380,7 +1409,7 @@ export default function HomeScreen() {
         )}
       </View>
 
-      <View style={styles.card}>
+      <View style={styles.card} onLayout={event => setMessagesSectionY(event.nativeEvent.layout.y)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text style={styles.sectionTitle}>رسائل النظام والمدير</Text>
           {!!systemAdminMessages.filter(item => !item.read_at).length && <Text style={styles.small}>{systemAdminMessages.filter(item => !item.read_at).length} غير مقروءة</Text>}
@@ -1388,7 +1417,7 @@ export default function HomeScreen() {
         <Text style={styles.body}>رسائل الإدارة والتنبيهات العامة هنا بشكل مستقل عن مهام وطلبات التوصيل.</Text>
         {systemAdminMessages.length === 0
           ? <Text style={styles.small}>لا توجد رسائل من النظام أو الإدارة حالياً.</Text>
-          : systemAdminMessages.slice(0, 20).map(item => <View key={item.id} style={styles.driverNotificationRow}>
+          : systemAdminMessages.slice(0, 20).map(item => <View key={item.id} style={[styles.driverNotificationRow, highlightedMessageEventKey === item.event_key && { backgroundColor: '#ecfdf5', borderColor: '#0f766e', borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 }]}>
               <View style={styles.driverNotificationContent}>
                 <Text style={styles.preferenceLabel}>{item.title}</Text>
                 <Text style={styles.body}>{item.body}</Text>
