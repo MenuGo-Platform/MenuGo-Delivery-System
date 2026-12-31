@@ -11,6 +11,8 @@ export interface Env {
   ROUTING_API_KEY?: string;
   /** Keep scheduled queue processing paused until production safety checks are approved. */
   SCHEDULED_JOBS_ENABLED?: string;
+  /** Enable notification delivery independently from dispatch and advertising jobs. */
+  SCHEDULED_NOTIFICATIONS_ENABLED?: string;
   DISPATCH_SECRET?: string;
   NOTIFICATION_WORKER_SECRET?: string;
   EXPO_ACCESS_TOKEN?: string;
@@ -391,7 +393,7 @@ async function sendExpoPush(env: Env, job: NotificationJob): Promise<ProviderRes
         "content-type": "application/json",
         ...(env.EXPO_ACCESS_TOKEN ? { authorization: `Bearer ${env.EXPO_ACCESS_TOKEN}` } : {}),
       },
-      body: JSON.stringify({ to: token, title: job.title, body: job.body, data: job.data, sound: "default", priority: "high" }),
+      body: JSON.stringify({ to: token, title: job.title, body: job.body, data: job.data, sound: "default", priority: "high", channelId: "driver-tasks", ttl: 86400 }),
       signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) {
@@ -784,17 +786,20 @@ export default {
   },
 
   async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
-    if (env.SCHEDULED_JOBS_ENABLED !== "true") {
+    const tasks: Array<[string, Promise<unknown>]> = [];
+    // Preserve the v24 dispatch/advertising gate. Notification delivery has its own switch.
+    if (env.SCHEDULED_JOBS_ENABLED === "true") {
+      tasks.push(['restaurant_dispatch', processDispatch(env)]);
+      tasks.push(['advertising_campaigns', processAdvertisingCampaigns(env)]);
+      tasks.push(['advertising_push_queue', processAdvertisingPushQueue(env)]);
+    }
+    if (env.SCHEDULED_NOTIFICATIONS_ENABLED === "true") {
+      tasks.push(['notification_queue', processNotificationQueue(env)]);
+    }
+    if (tasks.length === 0) {
       console.log("scheduled_jobs_paused");
       return;
     }
-    // Run independently so a routing/dispatch failure does not suppress notifications.
-    const tasks = [
-      ['restaurant_dispatch', processDispatch(env)],
-      ['notification_queue', processNotificationQueue(env)],
-      ['advertising_campaigns', processAdvertisingCampaigns(env)],
-      ['advertising_push_queue', processAdvertisingPushQueue(env)],
-    ] as const;
     const results = await Promise.allSettled(tasks.map(([, task]) => task));
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
