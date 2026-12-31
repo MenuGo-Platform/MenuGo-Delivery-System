@@ -121,8 +121,9 @@ test('driver messaging is separated from external notification integrations and 
 test('admin cannot enable direct delivery before its dedicated Worker URL is configured', () => {
   const app = read('apps/admin-web/src/App.tsx');
   const workflow = read('.github/workflows/deploy-customer-pages.yml');
-  assert.match(app, /key === 'direct_delivery' && !setting\.enabled && \(!directDeliveryApiUrl \|\| !zones\.some\(zone => pricingRules\.some\(rule => rule\.zone_id === zone\.id && rule\.is_active\)\)\)/);
+  assert.match(app, /key === 'direct_delivery' && !setting\.enabled && \(!directDeliveryApiUrl \|\| !zones\.some\(zone => zone\.is_active && pricingRules\.some\(rule => rule\.zone_id === zone\.id && rule\.is_active\)\)\)/);
   assert.match(app, /لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وإضافة منطقة خدمة فعالة وقاعدة تسعير فعالة مرتبطة بها/);
+  assert.match(app, /لا يمكن إيقاف آخر قاعدة تسعير فعالة لمنطقة نشطة/);
   assert.match(workflow, /VITE_DIRECT_DELIVERY_API_URL: \$\{\{ vars\.VITE_DIRECT_DELIVERY_API_URL \}\}/);
 });
 
