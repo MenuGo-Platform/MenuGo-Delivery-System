@@ -206,6 +206,8 @@ test('admin can create inactive delivery zones and activate them after pricing i
   assert.match(component, /boundary,/);
   assert.match(component, /is_active: false/);
   assert.match(component, /update\(\{ is_active: !zone\.is_active \}\)/);
+  assert.match(component, /أضف قاعدة تسعير فعالة لهذه المنطقة قبل تفعيلها/);
+  assert.match(component, /!zone\.is_active && !activePricingZoneIds\.has\(zone\.id\)/);
 });
 
 test('restaurant delivery stays available with manual assignment notice while direct delivery remains blocked', () => {
