@@ -1134,7 +1134,8 @@ export default function App() {
           <label className="fulfillment-choice"><input type="checkbox" checked={directPurchaseRequired} onChange={e=>{setDirectPurchaseRequired(e.target.checked);setDirectDeliveryQuote(null);}}/> السائق سيشتري الغرض نيابةً عني</label>
           {directPurchaseRequired && <p className="hint">سيطلب السائق موافقتك على قيمة الشراء قبل الدفع، ولن يشتري قبل موافقتك.</p>}
           <label>ملاحظات للسائق<textarea value={directDriverNotes} onChange={e=>setDirectDriverNotes(e.target.value)} placeholder="تعليمات تساعد السائق (اختياري)"/></label>
-          <label>ملاحظة عامة للطلب<textarea value={directCustomerNotes} onChange={e=>setDirectCustomerNotes(e.target.value)} maxLength={1500} placeholder="أي تفاصيل إضافية (اختياري)"/></label>
+          <details className="checkout-address-details"><summary>ملاحظات إضافية (اختيارية)</summary><div className="checkout-note-fields">
+      <label>ملاحظة عامة للطلب<textarea value={directCustomerNotes} onChange={e=>setDirectCustomerNotes(e.target.value)} maxLength={1500} placeholder="أي تفاصيل إضافية (اختياري)"/></label>
         </details>
         <button className="secondary" disabled={busy} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
         {directDeliveryQuote && <div className="quote-details">
@@ -1448,6 +1449,7 @@ export default function App() {
       <label>ملاحظة عامة للطلب<textarea value={generalOrderNotes} onChange={e=>setGeneralOrderNotes(e.target.value)} maxLength={1500} placeholder="ملاحظة عامة تظهر ضمن تفاصيل الطلب"/></label>
        <label>ملاحظة للمطعم<textarea value={restaurantNotes} onChange={e=>setRestaurantNotes(e.target.value)} placeholder="مثلاً: بدون بصل، أو تقليل الملح"/></label>
       {fulfillmentType === 'delivery' && <label>ملاحظة للسائق<textarea value={driverOrderNotes} onChange={e=>setDriverOrderNotes(e.target.value)} placeholder="مثلاً: الاتصال عند الوصول، أو علامة مميزة للمنزل"/></label>}
+      </div></details>
       <div className="quote-details checkout-total-review">
         <h3>مراجعة المبالغ قبل التأكيد</h3>
         <p>مجموع المنتجات والإضافات: <strong>{formatSyp(cartTotal)}</strong></p>
