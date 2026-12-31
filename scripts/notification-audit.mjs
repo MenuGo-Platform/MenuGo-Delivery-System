@@ -44,11 +44,16 @@ assert('Worker implements all four channel adapters', worker.includes('sendExpoP
   && worker.includes('sendSendGridEmail') && worker.includes('sendMetaWhatsApp'));
 assert('Provider error logs avoid raw response payloads and use permanent/transient classifications', worker.includes('Keep provider response bodies out of admin-visible logs')
   && worker.includes('isPermanentProviderError'));
-assert('Worker schedule retains dispatch and notification queues while production processing is paused by default',
-  worker.includes('processNotificationQueue(env)')
-  && worker.includes('if (env.SCHEDULED_JOBS_ENABLED !== "true")')
+assert('Notification queue runs independently while dispatch and advertising remain paused',
+  worker.includes('SCHEDULED_NOTIFICATIONS_ENABLED')
+  && worker.includes('if (env.SCHEDULED_NOTIFICATIONS_ENABLED === "true")')
+  && worker.includes("tasks.push(['notification_queue', processNotificationQueue(env)])")
+  && !worker.includes('if (env.SCHEDULED_JOBS_ENABLED !== "true")')
   && read('services/api/wrangler.toml').includes('crons = ["* * * * *"]')
-  && /SCHEDULED_JOBS_ENABLED\s*=\s*"false"/.test(read('services/api/wrangler.toml')));
+  && /SCHEDULED_JOBS_ENABLED\\s*=\\s*"false"/.test(read('services/api/wrangler.toml'))
+  && /SCHEDULED_NOTIFICATIONS_ENABLED\\s*=\\s*"true"/.test(read('services/api/wrangler.toml')));
+assert('Expo Android push payload targets the same high-priority native notification channel',
+  worker.includes('channelId: "driver-tasks"') && worker.includes('priority: "high"') && worker.includes('sound: "default"'));
 assert('Admin UI can test, manage templates and retry', admin.includes('admin_queue_notification_test')
   && admin.includes('admin_save_notification_template') && admin.includes('admin_retry_notification'));
 assert('Customer and restaurant can manage notification preferences', customer.includes('set_my_notification_preference')
@@ -59,6 +64,13 @@ assert('Driver app registers Expo push and provides a separate admin-only compan
   && driver.includes('register_my_push_token')
   && driver.includes("'push','إشعارات Push'") && driver.includes('push: Boolean(data.push)')
   && driver.includes('admin_register_notification_test_push_token') && driver.includes('registerAdminPushTestDevice'));
+assert('Driver separates manager/system messages from delivery tasks and puts channel controls in settings',
+  driver.includes('رسائل النظام والمدير') && driver.includes('إعدادات الإشعارات')
+  && driver.includes('event_key,data') && driver.includes('admin_message:'));
+assert('Driver Android channel matches Expo plugin and Worker payload',
+  driver.includes("setNotificationChannelAsync('driver-tasks'")
+  && read('apps/driver-app/app.json').includes('"defaultChannel": "driver-tasks"')
+  && worker.includes('channelId: "driver-tasks"'));
 assert('Provider credentials are documented as Worker secrets, not frontend public keys', env.includes('# TWILIO_AUTH_TOKEN=')
   && env.includes('# SENDGRID_API_KEY=') && env.includes('# META_WHATSAPP_ACCESS_TOKEN=')
   && env.includes('# NOTIFICATION_WORKER_SECRET='));
