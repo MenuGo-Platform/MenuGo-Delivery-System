@@ -197,6 +197,8 @@ test('admin can create inactive delivery zones and activate them after pricing i
   const app = read('apps/admin-web/src/App.tsx');
   const component = read('apps/admin-web/src/DeliveryZoneManagement.tsx');
   assert.match(app, /restaurantAccess && <DeliveryZoneManagement onChanged=\{\(\) => void loadZones\(\)\} \/>/);
+  assert.match(app, /refreshToken=\{pricingRules\.map\(rule => `\$\{rule\.id\}:\$\{rule\.is_active\}`\)\.join\('\|'\)\}/);
+  assert.match(component, /\[loadZones, refreshToken\]/);
   assert.match(component, /onChanged\?\.\(\)/);
   assert.match(app, /select\('id,name,is_active'\)\.order\('name'\)/);
   assert.match(app, /z\.is_active \? '' : ' \(غير فعالة\)'/);
