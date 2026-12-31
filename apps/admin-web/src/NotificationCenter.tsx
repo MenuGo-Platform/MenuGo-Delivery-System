@@ -46,7 +46,7 @@ const statusLabels: Record<string, string> = { not_configured: 'غير مضبو�
 const deliveryLabels: Record<string, string> = { queued: 'بانتظار الإرسال', sent: 'قبله مزود الخدمة', failed: 'فشل نهائياً', skipped: 'تم التجاوز' };
 
 export default function NotificationCenter() {
-  const notificationWorkerEnabled = import.meta.env.VITE_NOTIFICATION_WORKER_ENABLED === 'true';
+  const backgroundJobsEnabled = import.meta.env.VITE_BACKGROUND_JOBS_ENABLED === 'true';
   const [payload, setPayload] = useState<CenterPayload>({ channels: [], templates: [], deliveries: [] });
   const [drafts, setDrafts] = useState<Record<Channel, { is_enabled: boolean; integration_status: ChannelSetting['integration_status'] }>>({
     push: { is_enabled: false, integration_status: 'not_configured' },
@@ -113,7 +113,7 @@ export default function NotificationCenter() {
   }
 
   async function testChannel(channel: Channel) {
-    if (!notificationWorkerEnabled) { setMessage('اختبار الإرسال متوقف حالياً لأن العامل المجدول لمعالجة الإشعارات متوقف.'); return; }
+    if (!backgroundJobsEnabled) { setMessage('اختبار الإرسال متوقف حالياً لأن العامل المجدول لمعالجة الإشعارات متوقف.'); return; }
     if (!supabase) return;
     setTesting(channel); setMessage('');
     const { error } = await supabase.rpc('admin_queue_notification_test', { p_channel: channel });
@@ -140,6 +140,7 @@ export default function NotificationCenter() {
   }
 
   async function retry(delivery: Delivery) {
+    if (!backgroundJobsEnabled) { setMessage('إعادة الإرسال متوقفة لأن العامل المجدول لمعالجة الطوابير متوقف.'); return; }
     if (!supabase) return;
     setSaving(true);
     const { error } = await supabase.rpc('admin_retry_notification', { p_notification_id: delivery.id });
@@ -184,13 +185,13 @@ export default function NotificationCenter() {
               <small>لا تستخدم رمز جهاز عميل أو سائق. سيُرسل الاختبار إلى الجهاز المرتبط بحساب المدير فقط.</small>
             </div>}
             <div className="notification-channel-actions">
-              <button className="secondary" disabled={saving || testing !== null || !notificationWorkerEnabled || setting?.integration_status === 'disabled' || setting?.integration_status === 'not_configured'} onClick={() => void testChannel(channel)}>{testing === channel ? 'جارٍ تجهيز الاختبار...' : 'إرسال اختبار إلى حسابي'}</button>
+              <button className="secondary" disabled={saving || testing !== null || !backgroundJobsEnabled || setting?.integration_status === 'disabled' || setting?.integration_status === 'not_configured'} onClick={() => void testChannel(channel)}>{testing === channel ? 'جارٍ تجهيز الاختبار...' : 'إرسال اختبار إلى حسابي'}</button>
               <button disabled={saving || testing !== null || (draft.is_enabled && draft.integration_status !== 'verified')} onClick={() => void saveChannel(channel)}>حفظ إعداد القناة</button>
             </div>
           </article>;
         })}
       </div>
-      {!notificationWorkerEnabled && <p className="notification-center-warning">اختبار الإرسال متوقف مؤقتاً: العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل في بيئة النشر.</p>}
+      {!backgroundJobsEnabled && <p className="notification-center-warning">اختبار الإرسال متوقف مؤقتاً: العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل في بيئة النشر.</p>}
       <p className="notification-center-warning">أرسل اختباراً إلى حساب المدير أولاً. لا يسمح النظام باعتماد القناة «تم التحقق» إلا بعد تسجيل نجاح اختبار خلال آخر 24 ساعة. لا يرسل الاختبار إلى عميل أو سائق آخر.</p>
     </section></details>
 
@@ -214,7 +215,7 @@ export default function NotificationCenter() {
     <details className="notification-center-disclosure"><summary className="notification-disclosure-summary"><strong>سجل الإرسال الأخير</strong><small>{payload.deliveries.length} سجل</small></summary><section className="notification-center-section">
       <div className="section-heading"><div><h3>سجل الإرسال الأخير</h3><p className="muted">يعرض آخر 100 إشعار خارجي وسجل كل محاولة دون عرض أرقام الهواتف أو عناوين البريد أو رموز الأجهزة. «قبله مزود الخدمة» لا يعني بالضرورة أن الجهاز عرض الرسالة للمستخدم.</p></div></div>
       {!payload.deliveries.length ? <p className="empty">لا توجد محاولات إرسال خارجية حتى الآن. ستظهر السجلات بعد تفعيل قناة والتحقق من مزودها وموافقة المستخدم على استقبالها.</p> : <div className="table-wrap"><table className="notification-delivery-table"><thead><tr><th>القناة</th><th>الرسالة</th><th>الحالة</th><th>المحاولات</th><th>المزود</th><th>الوقت</th><th>إجراء</th></tr></thead><tbody>
-        {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY-u-nu-latn')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
+        {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY-u-nu-latn')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving || !backgroundJobsEnabled} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
       </tbody></table></div>}
     </section></details>
     <AdvertisingCampaigns />
