@@ -19,7 +19,7 @@ test('admin portal checks Supabase roles before enabling protected portal conten
 
 test('admin login does not expose a hard-coded administrator email or development session labels', () => {
   const app = read('apps/admin-web/src/App.tsx');
-  assert.equal(app.includes('imis13syou@gmail.com'), false);
+  assert.doesNotMatch(app, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
   assert.equal(app.includes('الجلسة 37'), false);
   assert.equal(app.includes('الجلسة 38'), false);
   for (const file of ['PlatformAnalytics.tsx', 'NotificationCenter.tsx', 'ReportsCenter.tsx', 'CustomerManagement.tsx', 'AdvertisingCampaigns.tsx']) {
@@ -71,4 +71,14 @@ test('admin navigation and data loading follow the actual Supabase role boundari
   assert.match(app, /if \(!restaurantAccess\).*تغيير إعدادات النظام متاح للمالك والمدير فقط/);
   assert.match(app, /if \(!restaurantAccess\).*تعديل أسعار التوصيل متاح للمالك والمدير فقط/);
   assert.match(app, /disabled=\{!restaurantAccess \|\| !zones\.length\}/);
+});
+
+
+test('direct delivery worker cron is paused by default and cannot dispatch before explicit enablement', () => {
+  const worker = read('workers/delivery-api/src/index.ts');
+  const config = read('workers/delivery-api/wrangler.toml');
+  assert.match(worker, /SCHEDULED_JOBS_ENABLED\\?: string/);
+  assert.match(worker, /if \\(env\\.SCHEDULED_JOBS_ENABLED !== 'true'\\) \\{\\s*console\\.log\\('scheduled_jobs_paused'\\);\\s*return;/);
+  assert.match(config, /SCHEDULED_JOBS_ENABLED = "false"/);
+  assert.match(config, /CORS_ORIGIN = "https:\\/\\/menugo-platform\\.github\\.io"/);
 });
