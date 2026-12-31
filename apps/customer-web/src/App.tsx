@@ -815,6 +815,7 @@ export default function App() {
   }
 
   async function calculateDirectDeliveryQuote() {
+    if (!backgroundJobsEnabled) return setMessage('الدليفري المباشر متوقف حتى تشغيل عامل المعالجة الخلفية.');
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     const values = [directPickupLatitude,directPickupLongitude,directDropoffLatitude,directDropoffLongitude].map(Number);
     if ([directPickupAddress,directDropoffAddress,directItemDescription,directPickupContactName,directPickupContactPhone,directDropoffContactName,directDropoffContactPhone].some(value => !value.trim()) ||
@@ -1153,14 +1154,14 @@ export default function App() {
           <label>ملاحظة عامة للطلب<textarea value={directCustomerNotes} onChange={e=>setDirectCustomerNotes(e.target.value)} maxLength={1500} placeholder="أي تفاصيل إضافية (اختياري)"/></label>
         </details>
         {!directDeliveryApiUrl && <p className="notice">خدمة الدليفري المباشر غير متاحة حالياً؛ لم يتم نشر عامل الخدمة أو ضبط عنوانه. لن يمكن حساب السعر أو تأكيد الطلب حتى اكتمال إعداد الخدمة.</p>}
-        <button className="secondary" disabled={busy || !directDeliveryApiUrl} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
+        <button className="secondary" disabled={busy || !directDeliveryApiUrl || !backgroundJobsEnabled} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
         {directDeliveryQuote && <div className="quote-details">
           <p>مسافة الطريق: <strong>{(directDeliveryQuote.distance_meters/1000).toFixed(2)} كم</strong> · الزمن التقديري: <strong>{Math.ceil(directDeliveryQuote.duration_seconds/60)} دقيقة</strong></p>
           <p>أجرة التوصيل: <strong>{formatSyp(directDeliveryQuote.delivery_fee_syp)}</strong></p>
           <p>رسوم الخدمة: <strong>{formatSyp(directDeliveryQuote.service_fee_syp)}</strong></p>
           <small>المزود: {directDeliveryQuote.provider} · صالح حتى {new Date(directDeliveryQuote.expires_at).toLocaleTimeString('ar-SY-u-nu-latn')}</small>
         </div>}
-        <button className="place-order" disabled={busy || !directDeliveryQuote} onClick={()=>void createDirectDeliveryOrder()}>تأكيد طلب الدليفري المباشر</button>
+        <button className="place-order" disabled={busy || !backgroundJobsEnabled || !directDeliveryQuote} onClick={()=>void createDirectDeliveryOrder()}>تأكيد طلب الدليفري المباشر</button>
       </div>}
       </> : <div className="direct-delivery-unavailable"><h2>الدليفري المباشر</h2><p className="notice">الخدمة غير متاحة حالياً لأن عامل حساب أجرة الدليفري المباشر لم يُنشر بعد. يمكنك استخدام توصيل طلبات المطاعم حالياً.</p></div>}
     </section>}
