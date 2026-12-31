@@ -118,6 +118,7 @@ function isManagerPortalReturnVisible() {
 }
 
 export default function App() {
+  const directDeliveryApiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
   const [notifications, setNotifications] = useState<AppNotification[]>([]); const [notificationUnread, setNotificationUnread] = useState(0);
   const [siteAdvertisingCampaigns, setSiteAdvertisingCampaigns] = useState<SiteAdvertisingCampaign[]>([]);
   const [dismissedSiteCampaigns, setDismissedSiteCampaigns] = useState<string[]>([]);
@@ -812,7 +813,7 @@ export default function App() {
         values.some(value => !Number.isFinite(value)) || !directPickupLatitude || !directDropoffLatitude) {
       return setMessage('حدد موقعي الاستلام والتسليم وأدخل العنوان ووصف الغرض واسم ورقم هاتف الطرفين.');
     }
-    const apiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
+    const apiUrl = directDeliveryApiUrl;
     if (!apiUrl) return setMessage('خدمة الدليفري المباشر غير مضبوطة؛ يرجى إعداد عنوان Worker الخاص بالدليفري المباشر.');
     const session = await requireCustomerSession();
     if (!session) return;
@@ -832,6 +833,7 @@ export default function App() {
   }
 
   async function createDirectDeliveryOrder() {
+    if (!directDeliveryApiUrl) return setMessage('خدمة الدليفري المباشر غير متاحة حالياً؛ لم يتم نشر عامل الخدمة أو ضبط عنوانه.');
     if (!enabledServices.direct_delivery) return setMessage('خدمة الدليفري المباشر متوقفة حالياً.');
 
     if (!supabase || !directDeliveryQuote) return setMessage('احسب أجرة الطريق أولاً.');
@@ -1137,7 +1139,8 @@ export default function App() {
           <label>ملاحظات للسائق<textarea value={directDriverNotes} onChange={e=>setDirectDriverNotes(e.target.value)} placeholder="تعليمات تساعد السائق (اختياري)"/></label>
           <label>ملاحظة عامة للطلب<textarea value={directCustomerNotes} onChange={e=>setDirectCustomerNotes(e.target.value)} maxLength={1500} placeholder="أي تفاصيل إضافية (اختياري)"/></label>
         </details>
-        <button className="secondary" disabled={busy} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
+        {!directDeliveryApiUrl && <p className="notice">خدمة الدليفري المباشر غير متاحة حالياً؛ لم يتم نشر عامل الخدمة أو ضبط عنوانه. لن يمكن حساب السعر أو تأكيد الطلب حتى اكتمال إعداد الخدمة.</p>}
+        <button className="secondary" disabled={busy || !directDeliveryApiUrl} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
         {directDeliveryQuote && <div className="quote-details">
           <p>مسافة الطريق: <strong>{(directDeliveryQuote.distance_meters/1000).toFixed(2)} كم</strong> · الزمن التقديري: <strong>{Math.ceil(directDeliveryQuote.duration_seconds/60)} دقيقة</strong></p>
           <p>أجرة التوصيل: <strong>{formatSyp(directDeliveryQuote.delivery_fee_syp)}</strong></p>
