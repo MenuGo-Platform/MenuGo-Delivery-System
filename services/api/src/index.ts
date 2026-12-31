@@ -13,6 +13,8 @@ export interface Env {
   SCHEDULED_JOBS_ENABLED?: string;
   /** Independently enables notification delivery without enabling order dispatch. */
   SCHEDULED_NOTIFICATIONS_ENABLED?: string;
+  /** Independently enables marketing campaign processing and advertising pushes. */
+  SCHEDULED_ADVERTISING_ENABLED?: string;
   DISPATCH_SECRET?: string;
   NOTIFICATION_WORKER_SECRET?: string;
   EXPO_ACCESS_TOKEN?: string;
@@ -793,6 +795,8 @@ export default {
     }
     if (env.SCHEDULED_NOTIFICATIONS_ENABLED === "true") {
       tasks.push(['notification_queue', processNotificationQueue(env)]);
+    }
+    if (env.SCHEDULED_ADVERTISING_ENABLED === "true") {
       tasks.push(['advertising_campaigns', processAdvertisingCampaigns(env)]);
       tasks.push(['advertising_push_queue', processAdvertisingPushQueue(env)]);
     }
