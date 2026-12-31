@@ -687,9 +687,9 @@ export default function App() {
     setLoading(true);
     const tasks: Promise<unknown>[] = [];
     if (operationsAccess) {
-      tasks.push(loadDrivers(), loadApplications(), loadOrders(), loadWhatsAppOrders(), loadPhoneOrders(), loadDirectOrders(), loadZones());
+      tasks.push(loadDrivers(), loadApplications(), loadOrders(), loadWhatsAppOrders(), loadPhoneOrders(), loadDirectOrders());
     }
-    if (financeAccess || operationsAccess) tasks.push(loadPricingRules());
+    if (financeAccess || operationsAccess) tasks.push(loadZones(), loadPricingRules());
     await Promise.all(tasks);
     setLoading(false);
   }, [operationsAccess, financeAccess, loadDrivers, loadApplications, loadOrders, loadWhatsAppOrders, loadPhoneOrders, loadDirectOrders, loadZones, loadPricingRules]);
@@ -1311,7 +1311,7 @@ export default function App() {
         </>}
       </div>}
 
-      {tab === 'drivers' && <div className="content-grid">
+      {tab === 'drivers' && operationsAccess && <div className="content-grid">
         <div className="panel">
           <div className="list-tools"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث بالاسم أو الهاتف..." />
             <select value={filter} onChange={e => setFilter(e.target.value)}>
@@ -1374,7 +1374,7 @@ export default function App() {
         </div>
       </div>}
 
-      {tab === 'applications' && <div className="panel">
+      {tab === 'applications' && operationsAccess && <div className="panel">
         <h2>طلبات انضمام السائقين</h2>
         {applications.length === 0 ? <div className="empty">لا توجد طلبات جديدة بانتظار المراجعة.</div> : applications.map(item =>
           <article className="application-card" key={item.id}>
