@@ -1157,7 +1157,7 @@ export default function App() {
             <div className="admin-nav-items">
               {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}><span>إعدادات الإشعارات (متقدم)</span><small>لتهيئة Push وSMS والبريد وواتساب والقوالب وسجل الإرسال؛ الرسائل اليومية للسائقين في قسم مستقل.</small></button>}
               {supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>}
-              <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}><span>أسعار التوصيل</span><small>تحديد مناطق الخدمة وقواعد حساب أجرة التوصيل.</small></button>
+              {restaurantAccess && <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}><span>أسعار التوصيل</span><small>تحديد مناطق الخدمة وقواعد حساب أجرة التوصيل.</small></button>}
               {restaurantAccess && <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}><span>إعدادات خدمات الطلبات</span><small>تشغيل أو إيقاف طرق الطلب المتاحة للعملاء.</small></button>}
             </div>
           </details>
@@ -1738,7 +1738,7 @@ export default function App() {
         <p className="muted finance-hint">يُسجّل تحصيل طلب التوصيل في سجل دفعات العميل ودفتر النقد بعهدة السائق في عملية واحدة. أما طلب الاستلام الذاتي فيُسجل تحصيله لدى المطعم ولا ينشئ رصيد نقد على سائق.</p>
       </div>}
 
-      {tab === 'pricing' && <div className="panel">
+      {tab === 'pricing' && restaurantAccess && <div className="panel">
         <h2>إدارة قواعد أجور التوصيل</h2>
         {!restaurantAccess && <p className="notice">يمكنك عرض قواعد التسعير، لكن تعديلها متاح للمالك والمدير فقط.</p>}
         {!zones.length && <p className="notice">لا توجد مناطق توصيل بعد. افتح إدارة المناطق لإضافة حدود الخدمة، ثم أضف قاعدة تسعير.</p>}
