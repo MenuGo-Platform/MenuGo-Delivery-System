@@ -21,6 +21,7 @@ export default function NotificationPreferences() {
   const [saving, setSaving] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const publicVapidKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
+  const webPushReady = import.meta.env.VITE_WEB_PUSH_ENABLED === 'true' && Boolean(publicVapidKey);
   const webPushSupported = useMemo(() => typeof window !== 'undefined'
     && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, []);
 
@@ -50,7 +51,7 @@ export default function NotificationPreferences() {
 
   async function toggleWebPush(enabled: boolean) {
     if (!supabase) return;
-    if (!publicVapidKey) { setMessage('خدمة إشعارات المتصفح غير مهيأة في هذه النسخة حالياً.'); return; }
+    if (enabled && !webPushReady) { setMessage('خدمة إشعارات المتصفح غير مهيأة بالكامل في هذه النسخة حالياً.'); return; }
     if (!webPushSupported) { setMessage('هذا المتصفح لا يدعم إشعارات Push. استخدم متصفحاً يدعم تثبيت تطبيقات الويب.'); return; }
     setSaving('push'); setMessage('');
     try {
@@ -118,10 +119,10 @@ export default function NotificationPreferences() {
       </label>)}
       <div className="notification-preference-option notification-web-push-option">
         <span><strong>إشعارات التطبيق والعروض Push</strong><small>تصل إلى هذا الجهاز حتى عندما لا يكون الموقع مفتوحاً، إذا كان المتصفح يدعم ذلك ووافق المستخدم على الإذن.</small></span>
-        <button type="button" className={preferences.push ? 'secondary' : ''} disabled={saving !== null || !webPushSupported || !publicVapidKey}
+        <button type="button" className={preferences.push ? 'secondary' : ''} disabled={saving !== null || !webPushSupported || (!preferences.push && !webPushReady)}
           onClick={() => void toggleWebPush(!preferences.push)}>{saving === 'push' ? 'جارٍ التحديث...' : preferences.push ? 'إيقاف الإشعارات' : 'تفعيل الإشعارات'}</button>
       </div>
-      {!publicVapidKey && <small className="notification-web-push-note">إشعارات متصفح PWA مجهزة برمجياً، لكنها غير مفعّلة في إعدادات بيئة هذا الإصدار.</small>}
+      {!webPushReady && <small className="notification-web-push-note">إشعارات متصفح PWA مجهزة برمجياً، لكنها غير مفعّلة حتى ضبط مفتاح VAPID العام والخاص وتفعيل عامل الإرسال.</small>}
       {webPushSupported && publicVapidKey && Notification.permission === 'denied' && <small className="notification-web-push-note">إذن الإشعارات مرفوض في المتصفح. يمكن تغييره من إعدادات الموقع في المتصفح.</small>}
       {!webPushSupported && <small className="notification-web-push-note">هذا الجهاز أو المتصفح لا يوفر واجهة Web Push المطلوبة.</small>}
     </div>}
