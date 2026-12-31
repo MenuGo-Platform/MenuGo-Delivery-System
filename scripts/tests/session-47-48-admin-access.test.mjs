@@ -107,3 +107,13 @@ test('advertising campaign send, schedule and resume actions stay disabled while
   assert.match(component, /disabled=\{saving \|\| !backgroundJobsEnabled\} onClick=\{\(\) => void save\('schedule'\)\}/);
   assert.match(component, /استئناف الحملة متوقف حتى تفعيل العامل المجدول/);
 });
+
+test('driver messaging is separated from external notification integrations and restricted to operations staff', () => {
+  const app = read('apps/admin-web/src/App.tsx');
+  const notifications = read('apps/admin-web/src/NotificationCenter.tsx');
+  const component = read('apps/admin-web/src/DriverAnnouncements.tsx');
+  assert.match(app, /operationsAccess && <button className=\{tab === 'driver_announcements'/);
+  assert.match(app, /tab === 'driver_announcements' && operationsAccess && <DriverAnnouncements \/>/);
+  assert.doesNotMatch(notifications, /DriverAnnouncements/);
+  assert.match(component, /supabase\.rpc\('admin_send_driver_notification'/);
+});
