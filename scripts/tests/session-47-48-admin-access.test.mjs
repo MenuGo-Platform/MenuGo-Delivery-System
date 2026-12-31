@@ -142,3 +142,12 @@ test('restaurant phone OTP login stays disabled until Supabase Auth SMS readines
   assert.match(app, /تسجيل الدخول برمز SMS غير متاح حتى تأكيد إعداد مزود الرسائل/);
   assert.match(workflow, /VITE_AUTH_SMS_CONFIGURED: \$\{\{ vars\.VITE_AUTH_SMS_CONFIGURED \}\}/);
 });
+
+test('admin QR generation receives the deployed customer website URL in Pages builds', () => {
+  const workflow = read('.github/workflows/deploy-customer-pages.yml');
+  const restaurants = read('apps/admin-web/src/RestaurantManagement.tsx');
+  const analytics = read('apps/admin-web/src/PlatformAnalytics.tsx');
+  assert.match(workflow, /VITE_CUSTOMER_APP_URL: https:\/\/menugo-platform\.github\.io\/MenuGo-Delivery-System/);
+  assert.match(restaurants, /VITE_CUSTOMER_APP_URL/);
+  assert.match(analytics, /VITE_CUSTOMER_APP_URL/);
+});
