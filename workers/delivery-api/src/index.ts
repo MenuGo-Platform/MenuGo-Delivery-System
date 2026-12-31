@@ -7,6 +7,8 @@ export interface Env {
   /** Comma-separated exact customer web origins. Wildcards are not supported. */
   CORS_ORIGIN: string;
   APP_ENV?: string;
+  /** Keep dispatch paused until this Worker is explicitly enabled in production. */
+  SCHEDULED_JOBS_ENABLED?: string;
 }
 
 type QuoteInputs = {
@@ -354,6 +356,10 @@ export default {
   },
 
   scheduled(_controller: unknown, env: Env, context: { waitUntil: (promise: Promise<unknown>) => void }) {
+    if (env.SCHEDULED_JOBS_ENABLED !== 'true') {
+      console.log('scheduled_jobs_paused');
+      return;
+    }
     context.waitUntil((async () => {
       const expiredOffers = await supabaseRpc<number>(env, 'dispatch_expire_offers', {}, env.SUPABASE_SERVICE_ROLE_KEY, true);
       const [restaurant, direct] = await Promise.all([runRestaurantDispatch(env), runDirectDispatch(env)]);

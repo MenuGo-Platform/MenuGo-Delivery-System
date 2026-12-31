@@ -13,7 +13,8 @@ import NotificationCenter from './NotificationCenter';
 import DriverProfileChangeRequests from './DriverProfileChangeRequests';
 import DeliveryProofReview from './DeliveryProofReview';
 import DriverStatistics from './DriverStatistics';
-import DriverPayoutRequests from './DriverPayoutRequests';
+import DriverAnnouncements from './DriverAnnouncements';
+import DeliveryZoneManagement from './DeliveryZoneManagement';
 import { useAppFeedback } from '@delivery/ui';
 
 type StaffNotification = { id: string; title: string; body: string; data?: Record<string, unknown> | null; read_at: string | null; created_at: string };
@@ -179,6 +180,8 @@ function operationAddressText(address: Record<string, unknown> | null) {
 
 
 export default function App() {
+  const directDeliveryApiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
+  const googleOAuthConfigured = import.meta.env.VITE_GOOGLE_OAUTH_CONFIGURED === 'true';
   const { prompt: requestText, confirm: requestConfirm, notify } = useAppFeedback();
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -200,7 +203,7 @@ export default function App() {
   const [notificationAccess, setNotificationAccess] = useState(false);
   const [supportOnly, setSupportOnly] = useState(false);
   const [staffNotifications, setStaffNotifications] = useState<StaffNotification[]>([]); const [staffNotificationsOpen, setStaffNotificationsOpen] = useState(false);
-  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'driver_statistics' | 'driver_payouts' | 'delivery_proofs'>('drivers');
+  const [tab, setTab] = useState<'support' | 'restaurants' | 'customers' | 'operations' | 'dashboard' | 'drivers' | 'applications' | 'driver_profile_requests' | 'assignment' | 'pricing' | 'tracking' | 'whatsapp' | 'phone' | 'direct' | 'settings' | 'revenue' | 'finance' | 'payments' | 'reports' | 'analytics' | 'notifications' | 'driver_statistics' | 'driver_announcements' | 'delivery_proofs'>('drivers');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [liveDrivers, setLiveDrivers] = useState<AdminLiveDriver[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -345,18 +348,38 @@ export default function App() {
   }, []);
 
   const changeSystemSetting = useCallback(async (key: SystemSettingKey, enabled: boolean) => {
+    if (!restaurantAccess) { setMessage('تغيير إعدادات النظام متاح للمالك والمدير فقط.'); return; }
     if (!supabase) return;
+    const labels: Record<SystemSettingKey, string> = {
+      restaurant_online_order: 'الطلب الإلكتروني من المطاعم',
+      whatsapp_order: 'الطلب عبر واتساب',
+      phone_order: 'الطلب عبر الهاتف',
+      direct_delivery: 'الدليفري المباشر',
+      self_pickup: 'الاستلام الذاتي',
+      driver_order_restaurant: 'طلب السائق للطعام من المطعم',
+      sms_phone_verification: 'التحقق من الهاتف عبر SMS لجميع الحسابات',
+    };
+    const impact = key === 'sms_phone_verification'
+      ? 'هذا الإعداد يغيّر سياسة التحقق من رقم الهاتف لجميع الحسابات وقد يؤثر على تسجيل الدخول والتسجيل. لا تفعّله قبل إعداد مزود SMS واختباره.'
+      : 'سيؤثر التغيير على إنشاء الطلبات الجديدة فقط؛ الطلبات السابقة والنشطة لن تتغير.';
+    const confirmed = await requestConfirm({
+      title: enabled ? 'تأكيد تفعيل الخدمة' : 'تأكيد إيقاف الخدمة',
+      message: `${enabled ? 'هل تريد تفعيل' : 'هل تريد إيقاف'} «${labels[key]}»؟ ${impact}`,
+      confirmLabel: enabled ? 'تفعيل الخدمة' : 'إيقاف الخدمة',
+      danger: key === 'sms_phone_verification' || !enabled,
+    });
+    if (!confirmed) return;
     setBusy(true); setMessage('');
     const { error } = await supabase.rpc('admin_set_system_setting', { p_setting_key: key, p_enabled: enabled });
     setBusy(false);
     if (error) { setMessage(`تعذر حفظ الإعداد: ${error.message}`); return; }
     setMessage('تم حفظ الإعداد وتسجيل التغيير.');
     await loadSystemSettings();
-  }, [loadSystemSettings]);
+  }, [loadSystemSettings, requestConfirm, restaurantAccess]);
 
   useEffect(() => {
-    if (hasPortalAccess && tab === 'settings') void loadSystemSettings();
-  }, [hasPortalAccess, tab, loadSystemSettings]);
+    if (hasPortalAccess && restaurantAccess && tab === 'settings') void loadSystemSettings();
+  }, [hasPortalAccess, restaurantAccess, tab, loadSystemSettings]);
 
   const loadRevenueData = useCallback(async () => {
     if (!supabase) return;
@@ -385,8 +408,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (hasPortalAccess && tab === 'revenue') void loadRevenueData();
-  }, [hasPortalAccess, tab, loadRevenueData]);
+    if (hasPortalAccess && financeAccess && tab === 'revenue') void loadRevenueData();
+  }, [hasPortalAccess, financeAccess, tab, loadRevenueData]);
 
   const loadFinancialData = useCallback(async () => {
     if (!supabase) return;
@@ -471,6 +494,8 @@ export default function App() {
     if (amount > Number(order.remaining_due_syp)) {
       setMessage(`المبلغ أكبر من المتبقي على العميل (${formatSyp(Number(order.remaining_due_syp))}).`); return;
     }
+    const confirmed = await requestConfirm({ title: 'تأكيد تسجيل التحصيل', message: `هل استلمت فعلياً ${formatSyp(amount)} من العميل للطلب #${order.order_number}؟ سيُسجّل المبلغ في سجل التحصيل.`, confirmLabel: 'تأكيد التحصيل' });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_record_order_cash_collection', {
       p_order_id: order.order_id, p_amount_syp: amount,
@@ -492,6 +517,8 @@ export default function App() {
     if (order.fulfillment_type === 'pickup' && (earning !== 0 || collected !== 0)) {
       setMessage('طلب الاستلام الذاتي لا يحتوي على مستحق أو تحصيل سائق.'); return;
     }
+    const confirmed = await requestConfirm({ title: 'تأكيد ترحيل الحساب المالي', message: `سيتم ترحيل الطلب #${order.order_number} مرة واحدة، وتسجيل مستحق السائق ${formatSyp(earning)} والنقد الذي قبضه فعلياً ${formatSyp(collected)}. راجع المبالغ قبل المتابعة.`, confirmLabel: 'ترحيل الحساب' });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_post_delivered_order_financials', {
       p_order_id: order.order_id, p_driver_earning_syp: earning, p_cash_collected_syp: collected,
@@ -521,6 +548,9 @@ export default function App() {
     if (financialMovementType === 'driver_paid_restaurant' && !financialMovementOrderId) {
       setMessage('اختر الطلب المرتبط بهذه الحركة المالية.'); return;
     }
+    const movementLabels: Record<FinancialMovementType, string> = { cash_handover: 'تسليم السائق نقداً للشركة', driver_paid_restaurant: 'دفع السائق للمطعم', driver_payment: 'دفع الشركة مستحقات السائق', restaurant_payment: 'دفع الشركة مستحق المطعم', restaurant_remittance: 'تحويل المطعم عمولته للشركة' };
+    const confirmed = await requestConfirm({ title: 'تأكيد الحركة المالية', message: `تسجيل «${movementLabels[financialMovementType]}» بمبلغ ${formatSyp(amount)} لحساب ${selectedFinancialAccount.entity_name}. سيُضاف قيد جديد إلى السجل المالي.`, confirmLabel: 'تسجيل الحركة' });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_record_financial_movement', {
       p_entity_type: selectedFinancialAccount.entity_type,
@@ -545,6 +575,9 @@ export default function App() {
     if (delta === null || delta === 0 || !financialAdjustmentReason.trim()) {
       setMessage('قيد التصحيح يتطلب مبلغاً موجباً أو سالباً صحيحاً وسبباً واضحاً.'); return;
     }
+    const adjustmentLabels: Record<string, string> = { driver_cash_due: 'النقد بعهدة السائق', driver_earnings_due: 'مستحقات السائق', restaurant_payable: 'مستحق المطعم', restaurant_commission_due: 'عمولة المطعم المستحقة للشركة' };
+    const confirmed = await requestConfirm({ title: 'تأكيد قيد التصحيح', message: `سيُضاف قيد جديد بقيمة ${delta > 0 ? '+' : ''}${formatSyp(delta)} إلى «${adjustmentLabels[financialAdjustmentAccount] ?? financialAdjustmentAccount}» لحساب ${selectedFinancialAccount.entity_name}. لن تُحذف القيود السابقة. السبب: ${financialAdjustmentReason.trim()}`, confirmLabel: 'إضافة قيد التصحيح', danger: true });
+    if (!confirmed) return;
     setBusy(true);
     const { error } = await supabase.rpc('admin_add_financial_adjustment', {
       p_entity_type: selectedFinancialAccount.entity_type,
@@ -578,22 +611,6 @@ export default function App() {
     setBusy(false);
     if (error) { setMessage(`تعذر حفظ إعدادات الإيرادات: ${error.message}`); return; }
     setMessage('تم حفظ إعدادات مصادر الدخل وتسجيل التغيير.');
-    await loadRevenueData();
-  }
-
-  async function toggleRevenueFeature(key: 'restaurant_subscriptions_enabled' | 'promotions_enabled') {
-    if (!revenueSettings) return;
-    const next = { ...revenueSettings, [key]: !revenueSettings[key] };
-    setRevenueSettings(next);
-    setBusy(true);
-    const { error } = await supabase!.rpc('admin_update_revenue_settings', {
-      p_default_commission_basis_points: next.default_restaurant_commission_basis_points,
-      p_restaurant_subscriptions_enabled: next.restaurant_subscriptions_enabled,
-      p_promotions_enabled: next.promotions_enabled,
-    });
-    setBusy(false);
-    if (error) { setMessage(`تعذر تحديث إعداد مصدر الدخل: ${error.message}`); await loadRevenueData(); return; }
-    setMessage('تم تحديث الإعداد وتسجيل التغيير.');
     await loadRevenueData();
   }
 
@@ -646,7 +663,7 @@ export default function App() {
 
   const loadZones = useCallback(async () => {
     if (!supabase) return;
-    const { data, error } = await supabase.from('delivery_zones').select('id,name,is_active').eq('is_active', true).order('name');
+    const { data, error } = await supabase.from('delivery_zones').select('id,name,is_active').order('name');
     if (error) { setMessage(`تعذر تحميل مناطق الخدمة: ${error.message}`); return; }
     setZones((data ?? []) as ServiceZone[]);
   }, []);
@@ -700,9 +717,14 @@ export default function App() {
   const loadAll = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
-    await Promise.all([loadDrivers(), loadApplications(), loadOrders(), loadWhatsAppOrders(), loadPhoneOrders(), loadDirectOrders(), loadZones(), loadPricingRules()]);
+    const tasks: Promise<unknown>[] = [];
+    if (operationsAccess) {
+      tasks.push(loadDrivers(), loadApplications(), loadOrders(), loadWhatsAppOrders(), loadPhoneOrders(), loadDirectOrders());
+    }
+    if (financeAccess || operationsAccess) tasks.push(loadZones(), loadPricingRules());
+    await Promise.all(tasks);
     setLoading(false);
-  }, [loadDrivers, loadApplications, loadOrders, loadWhatsAppOrders, loadPhoneOrders, loadDirectOrders, loadZones, loadPricingRules]);
+  }, [operationsAccess, financeAccess, loadDrivers, loadApplications, loadOrders, loadWhatsAppOrders, loadPhoneOrders, loadDirectOrders, loadZones, loadPricingRules]);
 
   const loadDriverDetail = useCallback(async (driver: Driver) => {
     if (!supabase) return;
@@ -881,6 +903,7 @@ export default function App() {
   }
 
   async function signInAdminWithGoogle() {
+    if (!googleOAuthConfigured) return setMessage('تسجيل الدخول باستخدام Google غير متاح حتى تهيئة مزود Google في Supabase Auth.');
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     setBusy(true);
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString() } });
@@ -911,7 +934,7 @@ export default function App() {
   }
 
   async function reviewApplication(item: Application, decision: 'approved' | 'rejected' | 'under_review') {
-    const reason = decision === 'rejected' ? await requestText({ title: 'رفض طلب الانضمام', message: 'اكتب سبب الرفض ليُحفظ في سجل المراجعة.', placeholder: 'سبب الرفض', multiline: true, danger: true, confirmLabel: 'تأكيد الرفض' }) : null;
+    const reason = decision === 'rejected' ? await requestText({ title: 'رفض طلب الانضمام', message: 'اكتب سبب الرفض ليُحفظ في سجل المراجعة.', placeholder: 'اكتب سبب الرفض بوضوح', fieldLabel: 'سبب الرفض', multiline: true, danger: true, confirmLabel: 'تأكيد الرفض' }) : null;
     if (decision === 'rejected' && !reason?.trim()) return;
     await rpc('driver_admin_review_application', {
       p_application_id: item.id, p_decision: decision, p_rejection_reason: reason,
@@ -927,7 +950,7 @@ export default function App() {
   }
 
   async function driverAction(driver: Driver, action: string) {
-    const reason = await requestText({ title: 'سبب الإجراء الإداري', message: 'يرجى إدخال السبب. سيُحفظ مع الإجراء في سجل التدقيق.', placeholder: 'اكتب السبب هنا', multiline: true, confirmLabel: 'متابعة' });
+    const reason = await requestText({ title: 'سبب الإجراء الإداري', message: 'يرجى إدخال السبب. سيُحفظ مع الإجراء في سجل التدقيق.', placeholder: 'اكتب السبب الذي يوضح الإجراء الإداري', fieldLabel: 'سبب الإجراء', multiline: true, confirmLabel: 'متابعة' });
     if (!reason?.trim()) return;
     const map: Record<string, { rpc: keyof Database['public']['Functions']; args: Record<string, unknown>; done: string }> = {
       suspend: { rpc: 'driver_admin_suspend', args: { p_driver_id: driver.id, p_reason: reason }, done: 'تم إيقاف السائق مؤقتاً.' },
@@ -982,6 +1005,8 @@ export default function App() {
 
 
   async function createPricingRule() {
+    if (!restaurantAccess) { setMessage('تعديل أسعار التوصيل متاح للمالك والمدير فقط.'); return; }
+    if (!zones.length) { setMessage('أضف منطقة خدمة فعالة أولاً قبل إنشاء قاعدة تسعير.'); return; }
     if (!supabase) return;
     const values = [ruleBase, rulePerKm, ruleMinimum, ruleService, ruleAreaFee].map(value => parseSypAmount(value));
     if (!ruleName.trim() || !ruleZone || values.some(value => value === null)) {
@@ -1000,6 +1025,10 @@ export default function App() {
   }
 
   async function togglePricingRule(rule: PricingRule) {
+    if (rule.is_active && rule.zone_id && zones.some(zone => zone.id === rule.zone_id && zone.is_active) && !pricingRules.some(other => other.id !== rule.id && other.zone_id === rule.zone_id && other.is_active)) {
+      setMessage('لا يمكن إيقاف آخر قاعدة تسعير فعالة لمنطقة نشطة. أوقف المنطقة أولاً أو فعّل قاعدة بديلة.'); return;
+    }
+    if (!restaurantAccess) { setMessage('تعديل أسعار التوصيل متاح للمالك والمدير فقط.'); return; }
     if (!supabase) return;
     setBusy(true);
     const { error } = await supabase.from('pricing_rules').update({ is_active: !rule.is_active }).eq('id', rule.id);
@@ -1069,7 +1098,7 @@ export default function App() {
           <label>كلمة المرور</label><input dir="ltr" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
           <button disabled={busy} onClick={() => void signInAdminWithPassword('email')}>الدخول بالبريد وكلمة المرور</button>
           <button className="secondary" disabled={busy} onClick={() => void signInAdminWithPassword('phone')}>الدخول بالهاتف وكلمة المرور</button>
-          <button className="secondary" disabled={busy} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
+          {!googleOAuthConfigured && <small className="auth-provider-note">تسجيل الدخول باستخدام Google غير مفعّل حتى تأكيد إعداد مزود Google في Supabase Auth.</small>}<button className="secondary" disabled={busy || !googleOAuthConfigured} onClick={() => void signInAdminWithGoogle()}>المتابعة باستخدام Google</button>
           <button className="secondary" disabled={busy} onClick={() => void requestPasswordReset()}>نسيت كلمة المرور؟ أرسل رابط الاستعادة</button>
         </>}
         {message && <p role="status">{message}</p>}
@@ -1081,41 +1110,67 @@ export default function App() {
         <div className="toolbar">{!supportOnly && <button onClick={() => void loadAll()} disabled={loading}>{loading ? 'جارٍ التحديث...' : 'تحديث البيانات'}</button>}<button className="secondary" onClick={signOut}>تسجيل الخروج</button></div>
       </div>
       {message && <p className="notice" role="status">{message}</p>}
-      <nav className="tabs">
-        {supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>}
-        {!supportOnly && <>
-        {restaurantAccess && <button className={tab === 'restaurants' ? 'active' : ''} onClick={() => setTab('restaurants')}>إدارة المطاعم وQR</button>}
-        {restaurantAccess && <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setTab('analytics')}>تحليلات المنصة والمواقع وQR</button>}
-        {customerAccess && <button className={tab === 'customers' ? 'active' : ''} onClick={() => setTab('customers')}>العملاء والعناوين</button>}
-        {operationsAccess && <button className={tab === 'operations' ? 'active' : ''} onClick={() => setTab('operations')}>مركز العمليات ({operationsSnapshot?.orders.length ?? 0})</button>}
-        {financeAccess && <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>لوحة الإدارة الرئيسية</button>}
-        {financeAccess && <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>التقارير والإحصائيات</button>}
-        {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}>الإشعارات والتكاملات</button>}
-        <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}>السائقون ({drivers.length})</button>
-        {operationsAccess && <button className={tab === 'driver_statistics' ? 'active' : ''} onClick={() => setTab('driver_statistics')}>إحصائيات السائقين</button>}
-        <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>
-        {operationsAccess && <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}>طلبات تعديل ملفات السائقين</button>}
-        <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}>إثباتات التسليم</button>
-        <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}>تعيين ونقل الطلبات ({orders.length})</button>
-        <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}>قواعد أجور التوصيل</button>
-        {notificationAccess && <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>}
-        <button className={tab === 'whatsapp' ? 'active' : ''} onClick={() => setTab('whatsapp')}>طلبات واتساب ({whatsappOrders.length})</button>
-        <button className={tab === 'phone' ? 'active' : ''} onClick={() => setTab('phone')}>الطلبات الهاتفية ({phoneOrders.length})</button>
-        <button className={tab === 'direct' ? 'active' : ''} onClick={() => setTab('direct')}>الدليفري المباشر ({directOrders.length})</button>
-        <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>إعدادات خدمات الطلبات</button>
-        <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}>العمولات ومصادر الدخل</button>
-        {financeAccess && <button className={tab === 'finance' ? 'active' : ''} onClick={() => setTab('finance')}>الحسابات والتسويات</button>}
-        {financeAccess && <button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>التحصيل النقدي ({paymentOrders.filter(row => row.remaining_due_syp > 0).length})</button>}
-        {financeAccess && <button className={tab === 'driver_payouts' ? 'active' : ''} onClick={() => setTab('driver_payouts')}>طلبات سحب أرباح السائقين</button>}
+      <nav className="admin-nav-groups" aria-label="أقسام لوحة الإدارة">
+        {supportOnly ? <section className="admin-nav-group"><h2>المساعدة</h2><div className="admin-nav-items">{supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}><span>الدعم والشكاوى</span><small>متابعة مشكلات المستخدمين والرد على طلبات المساعدة.</small></button>}</div></section> : <>
+          <details className="admin-nav-group" open={["dashboard","operations","assignment","delivery_proofs","whatsapp","phone","direct"].includes(tab)}>
+            <summary><h2>الرئيسية والطلبات</h2></summary>
+            <div className="admin-nav-items">
+              {financeAccess && <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}><span>الرئيسية</span><small>ملخص سريع لحالة المنصة وأهم الأرقام.</small></button>}
+              {operationsAccess && <button className={tab === 'operations' ? 'active' : ''} onClick={() => setTab('operations')}><span>مركز الطلبات والعمليات ({operationsSnapshot?.orders.length ?? 0})</span><small>متابعة الطلبات الحالية وحل المشكلات التشغيلية.</small></button>}
+              {operationsAccess && <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}><span>تعيين ونقل الطلبات ({orders.length})</span><small>اختيار السائق المناسب أو نقل الطلب إلى سائق آخر.</small></button>}
+              {operationsAccess && <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}><span>إثباتات التسليم</span><small>مراجعة صور أو أدلة إتمام توصيل الطلب.</small></button>}
+              {operationsAccess && <button className={tab === 'whatsapp' ? 'active' : ''} onClick={() => setTab('whatsapp')}><span>طلبات واتساب ({whatsappOrders.length})</span><small>مراجعة الطلبات التي وصلت من واتساب.</small></button>}
+              {operationsAccess && <button className={tab === 'phone' ? 'active' : ''} onClick={() => setTab('phone')}><span>الطلبات الهاتفية ({phoneOrders.length})</span><small>متابعة الطلبات التي سجّلها الفريق عبر الهاتف.</small></button>}
+              {operationsAccess && <button className={tab === 'direct' ? 'active' : ''} onClick={() => setTab('direct')}><span>الدليفري المباشر ({directOrders.length})</span><small>متابعة طلبات التوصيل غير المرتبطة بمطعم.</small></button>}
+            </div>
+          </details>
+          <details className="admin-nav-group" open={["drivers","applications","driver_profile_requests","driver_statistics","driver_announcements","tracking"].includes(tab)}>
+            <summary><h2>السائقون</h2></summary>
+            <div className="admin-nav-items">
+              {operationsAccess && <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}><span>ملفات السائقين ({drivers.length})</span><small>عرض بيانات السائقين وحالة اعتمادهم.</small></button>}
+              {operationsAccess && <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}><span>طلبات الانضمام ({applications.length})</span><small>مراجعة طلبات السائقين الجدد وقبولها أو رفضها.</small></button>}
+              {operationsAccess && <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}><span>طلبات تعديل الملفات</span><small>مراجعة تغييرات بيانات السائق قبل اعتمادها.</small></button>}
+              {operationsAccess && <button className={tab === 'driver_statistics' ? 'active' : ''} onClick={() => setTab('driver_statistics')}><span>إحصائيات السائقين</span><small>متابعة الأداء والنشاط والأرقام الخاصة بالسائقين.</small></button>}
+              {operationsAccess && <button className={tab === 'driver_announcements' ? 'active' : ''} onClick={() => setTab('driver_announcements')}><span>رسائل السائقين</span><small>إرسال تنبيهات ومعلومات مهمة للسائقين.</small></button>}
+              {notificationAccess && <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}><span>تتبع السائقين ({liveDrivers.length})</span><small>عرض مواقع السائقين المتاحة على الخريطة.</small></button>}
+            </div>
+          </details>
+          <details className="admin-nav-group" open={["restaurants","customers","analytics"].includes(tab)}>
+            <summary><h2>المطاعم والعملاء</h2></summary>
+            <div className="admin-nav-items">
+              {restaurantAccess && <button className={tab === 'restaurants' ? 'active' : ''} onClick={() => setTab('restaurants')}><span>المطاعم وQR</span><small>إدارة المطاعم وروابط قوائمها ورموز QR.</small></button>}
+              {customerAccess && <button className={tab === 'customers' ? 'active' : ''} onClick={() => setTab('customers')}><span>العملاء والعناوين</span><small>البحث عن العملاء ومراجعة عناوينهم.</small></button>}
+              {restaurantAccess && <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setTab('analytics')}><span>تحليلات المنصة والمواقع</span><small>فهم الزيارات والنشاط وأداء المنصة.</small></button>}
+            </div>
+          </details>
+          <details className="admin-nav-group" open={["revenue","finance","payments","reports"].includes(tab)}>
+            <summary><h2>المالية والتقارير</h2></summary>
+            <div className="admin-nav-items">
+              {financeAccess && <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}><span>العمولات ومصادر الدخل</span><small>ضبط ومراجعة عمولات المنصة ومصادر الإيراد.</small></button>}
+              {financeAccess && <button className={tab === 'finance' ? 'active' : ''} onClick={() => setTab('finance')}><span>الحسابات والتسويات</span><small>مراجعة الحركات المالية وتسوية المستحقات.</small></button>}
+              {financeAccess && <button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}><span>التحصيل النقدي ({paymentOrders.filter(row => row.remaining_due_syp > 0).length})</span><small>متابعة المبالغ النقدية المتبقية على الطلبات.</small></button>}
+              {financeAccess && <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}><span>التقارير</span><small>استخراج ملخصات وتقارير عن نشاط المنصة.</small></button>}
+            </div>
+          </details>
+          <details className="admin-nav-group" open={["notifications","support","pricing","settings"].includes(tab)}>
+            <summary><h2>التواصل والإعدادات</h2></summary>
+            <div className="admin-nav-items">
+              {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}><span>إعدادات الإشعارات (متقدم)</span><small>لتهيئة Push وSMS والبريد وواتساب والقوالب وسجل الإرسال؛ الرسائل اليومية للسائقين في قسم مستقل.</small></button>}
+              {supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>}
+              {restaurantAccess && <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}><span>أسعار التوصيل</span><small>تحديد مناطق الخدمة وقواعد حساب أجرة التوصيل.</small></button>}
+              {restaurantAccess && <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}><span>إعدادات خدمات الطلبات</span><small>تشغيل أو إيقاف طرق الطلب المتاحة للعملاء.</small></button>}
+            </div>
+          </details>
         </>}
       </nav>
       {tab === 'support' && supportAccess && <SupportDesk />}
       {tab === 'reports' && financeAccess && <ReportsCenter />}
       {tab === 'analytics' && restaurantAccess && <PlatformAnalytics />}
       {tab === 'notifications' && notificationAccess && <NotificationCenter />}
-      {tab === 'delivery_proofs' && <DeliveryProofReview />}
+      {tab === 'delivery_proofs' && operationsAccess && <DeliveryProofReview />}
       {tab === 'driver_profile_requests' && operationsAccess && <DriverProfileChangeRequests />}
       {tab === 'driver_statistics' && operationsAccess && <DriverStatistics />}
+      {tab === 'driver_announcements' && operationsAccess && <DriverAnnouncements />}
 
 
       {tab === 'restaurants' && restaurantAccess && <RestaurantManagement />}
@@ -1294,7 +1349,7 @@ export default function App() {
         </>}
       </div>}
 
-      {tab === 'drivers' && <div className="content-grid">
+      {tab === 'drivers' && operationsAccess && <div className="content-grid">
         <div className="panel">
           <div className="list-tools"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث بالاسم أو الهاتف..." />
             <select value={filter} onChange={e => setFilter(e.target.value)}>
@@ -1357,7 +1412,7 @@ export default function App() {
         </div>
       </div>}
 
-      {tab === 'applications' && <div className="panel">
+      {tab === 'applications' && operationsAccess && <div className="panel">
         <h2>طلبات انضمام السائقين</h2>
         {applications.length === 0 ? <div className="empty">لا توجد طلبات جديدة بانتظار المراجعة.</div> : applications.map(item =>
           <article className="application-card" key={item.id}>
@@ -1367,7 +1422,7 @@ export default function App() {
           </article>)}
       </div>}
 
-      {tab === 'assignment' && <div className="panel">
+      {tab === 'assignment' && operationsAccess && <div className="panel">
         <h2>تعيين السائق يدوياً ونقل الطلبات</h2>
         <p className="muted">تعرض الطلبات الجاهزة أو المسندة حالياً. يتحقق الخادم من اعتماد السائق ونشاط حسابه وعدم انشغاله، ويسجل السائق السابق والجديد وسبب النقل.</p>
         {orders.length === 0 ? <div className="empty">لا توجد طلبات جاهزة أو مسندة حالياً.</div> : orders.map(order =>
@@ -1401,7 +1456,7 @@ export default function App() {
         </div>}
       </section>}
 
-      {tab === 'whatsapp' && <div className="panel">
+      {tab === 'whatsapp' && operationsAccess && <div className="panel">
         <h2>متابعة الطلبات المسجلة عبر واتساب</h2>
         <p className="muted">هذه الطلبات مسجلة داخل المنصة. فتح واتساب لا يثبت إرسال الرسالة، وإرسال الرسالة لا يعني قبول المطعم.</p>
         {whatsappOrders.length === 0 ? <div className="empty">لا توجد طلبات واتساب حالياً.</div> : whatsappOrders.map(order =>
@@ -1418,7 +1473,7 @@ export default function App() {
         <button className="secondary" onClick={() => void loadWhatsAppOrders()}>تحديث طلبات واتساب</button>
       </div>}
 
-      {tab === 'phone' && <div className="panel">
+      {tab === 'phone' && operationsAccess && <div className="panel">
         <h2>متابعة الطلبات عبر الهاتف</h2>
         <p className="muted">تظهر طريقة التواصل والسعر المتوقع والسعر الذي أكده المطعم وحالة موافقة العميل وحالة التوصيل.</p>
         {phoneOrders.length === 0 ? <div className="empty">لا توجد طلبات هاتفية حالياً.</div> : phoneOrders.map(order => {
@@ -1439,7 +1494,7 @@ export default function App() {
         <button className="secondary" onClick={() => void loadPhoneOrders()}>تحديث الطلبات الهاتفية</button>
       </div>}
 
-      {tab === 'direct' && <div className="panel">
+      {tab === 'direct' && operationsAccess && <div className="panel">
         <h2>متابعة طلبات الدليفري المباشر</h2>
         <p className="muted">طلبات استلام وتسليم بين أي عنوانين، مع إظهار حالة الإسناد والشراء وموافقة العميل.</p>
         {directOrders.length === 0 ? <div className="empty">لا توجد طلبات دليفري مباشر حالياً.</div> : directOrders.map(order => {
@@ -1459,12 +1514,14 @@ export default function App() {
         <button className="secondary" onClick={() => void loadDirectOrders()}>تحديث الطلبات المباشرة</button>
       </div>}
 
-      {tab === 'settings' && <div className="panel">
+      {tab === 'settings' && restaurantAccess && <div className="panel">
         <div className="section-heading">
           <div><h2>إعدادات خدمات الطلبات</h2><p className="muted">تُطبّق هذه المفاتيح في قاعدة البيانات أيضاً. إيقاف الخدمة يمنع إنشاء طلبات جديدة فقط ولا يغيّر الطلبات السابقة أو النشطة.</p></div>
           <button className="secondary" disabled={settingsLoading || busy} onClick={() => void loadSystemSettings()}>{settingsLoading ? 'جارٍ التحديث...' : 'تحديث الإعدادات'}</button>
         </div>
         {!systemSettings ? <p className="empty-state">{settingsLoading ? 'جارٍ تحميل الإعدادات...' : 'تعذر تحميل الإعدادات أو لا توجد صلاحية إدارة. يلزم حساب مالك أو مدير.'}</p> : <>
+          {(!directDeliveryApiUrl || !zones.some(zone => zone.is_active && pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active))) && <p className="notice">لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وإضافة منطقة خدمة فعالة وقاعدة تسعير فعالة مرتبطة بها. يمكنك إيقاف الخدمة الحالية، وسيظل التفعيل محجوباً حتى اكتمال الإعداد.</p>}
+          {import.meta.env.VITE_AUTH_SMS_CONFIGURED !== 'true' && <p className="notice">تفعيل التحقق عبر SMS محجوب حتى يتم إعداد مزود الرسائل واختباره في Supabase Auth، ثم ضبط متغير الجاهزية في إعدادات النشر.</p>}
           <div className="settings-list">
             {(['restaurant_online_order','whatsapp_order','phone_order','direct_delivery','self_pickup','driver_order_restaurant','sms_phone_verification'] as SystemSettingKey[]).map(key => {
               const setting = systemSettings.settings[key];
@@ -1474,7 +1531,7 @@ export default function App() {
                   <small>آخر تحديث: {new Date(setting.updated_at).toLocaleString('ar-SY-u-nu-latn')}</small>
                 </div>
                 <div className="compact-actions"><span className={`pill ${setting.enabled ? 'active' : ''}`}>{setting.enabled ? 'مفعّلة' : 'متوقفة'}</span>
-                  <button disabled={busy} className={setting.enabled ? 'secondary' : ''} onClick={() => void changeSystemSetting(key, !setting.enabled)}>{setting.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>
+                  <button disabled={busy || (key === 'direct_delivery' && !setting.enabled && (!directDeliveryApiUrl || !zones.some(zone => zone.is_active && pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active)))) || (key === 'sms_phone_verification' && !setting.enabled && import.meta.env.VITE_AUTH_SMS_CONFIGURED !== 'true')} className={setting.enabled ? 'secondary' : ''} onClick={() => void changeSystemSetting(key, !setting.enabled)}>{setting.enabled ? 'إيقاف الخدمة' : 'تفعيل الخدمة'}</button>
                 </div>
               </article>;
             })}
@@ -1491,27 +1548,27 @@ export default function App() {
         </>}
       </div>}
 
-      {tab === 'revenue' && <div className="panel">
+      {tab === 'revenue' && financeAccess && <div className="panel">
         <div className="section-heading">
           <div><h2>العمولات ومصادر دخل الشركة</h2><p className="muted">كل المبالغ بالليرة السورية. تغيير النسبة الافتراضية يؤثر على المطاعم غير المحددة بعمولة مخصصة، ولا يعيد احتساب الطلبات السابقة.</p></div>
           <button className="secondary" disabled={revenueLoading || busy} onClick={() => void loadRevenueData()}>{revenueLoading ? 'جارٍ التحديث...' : 'تحديث البيانات'}</button>
         </div>
         {!revenueSettings ? <p className="empty">{revenueLoading ? 'جارٍ تحميل إعدادات الإيرادات...' : 'تعذر تحميل الإعدادات. يلزم حساب مخول.'}</p> : <>
           <div className="pricing-form revenue-settings-form">
-            <label>عمولة المطاعم الافتراضية (%)<input type="number" min="0" max="100" step="0.01" value={commissionPercent} onChange={e=>setCommissionPercent(e.target.value)} /></label>
+            <label>عمولة المطاعم الافتراضية (%)<input type="number" min="0" max="100" step="0.01" disabled={!restaurantAccess} value={commissionPercent} onChange={e=>setCommissionPercent(e.target.value)} /></label>
             <p className="muted revenue-help">تُطبّق على المطاعم غير المعلّمة بعمولة مخصصة. يمكن تخصيص عمولة مطعم بصورة مستقلة في إدارة المطاعم.</p>
-            <button disabled={busy} onClick={()=>void saveRevenueSettings()}>حفظ نسبة العمولة</button>
+            {!restaurantAccess && <p className="notice">صلاحيتك تسمح بعرض الإيرادات فقط. تعديل العمولات متاح للمالك والمدير.</p>}
+            <button disabled={busy || !restaurantAccess} onClick={()=>void saveRevenueSettings()}>حفظ نسبة العمولة</button>
           </div>
-          <h3>مصادر الدخل والخدمات المستقبلية</h3><p className="muted">رسوم الخدمة ورسوم المنطقة حقول مستقلة في قاعدة تسعير كل منطقة. رسم المنطقة يضاف مرة واحدة إلى أجرة التوصيل ويحفظ منفصلاً على الطلب والتقرير.</p>
-          <div className="settings-list">
-
-            <article className="settings-row"><div className="settings-copy"><strong>اشتراكات المطاعم</strong><p>تهيئة مستقبلية فقط؛ لا يوجد تحصيل اشتراكات أو فواتير ضمن هذه الجلسة.</p></div><div className="compact-actions"><span className={`pill ${revenueSettings.restaurant_subscriptions_enabled ? 'active' : ''}`}>{revenueSettings.restaurant_subscriptions_enabled ? 'مفعّلة' : 'متوقفة'}</span><button className="secondary" disabled={busy} onClick={()=>void toggleRevenueFeature('restaurant_subscriptions_enabled')}>{revenueSettings.restaurant_subscriptions_enabled ? 'إيقاف' : 'تفعيل'}</button></div></article>
-            <article className="settings-row"><div className="settings-copy"><strong>الترويج والإعلانات</strong><p>تهيئة مستقبلية فقط؛ لا توجد حملات مدفوعة أو فوترة إعلانية في هذه الجلسة.</p></div><div className="compact-actions"><span className={`pill ${revenueSettings.promotions_enabled ? 'active' : ''}`}>{revenueSettings.promotions_enabled ? 'مفعّلة' : 'متوقفة'}</span><button className="secondary" disabled={busy} onClick={()=>void toggleRevenueFeature('promotions_enabled')}>{revenueSettings.promotions_enabled ? 'إيقاف' : 'تفعيل'}</button></div></article>
-          </div>
+          <h3>مصادر الدخل</h3><p className="muted">رسوم الخدمة ورسوم المنطقة جزء من تسعير التوصيل. أما الاشتراكات والإعلانات المدفوعة فليستا جاهزتين للتحصيل أو الفوترة حالياً.</p>
+          <details className="revenue-future-options"><summary>ميزات مستقبلية — غير متاحة حالياً</summary><div className="settings-list">
+            <article className="settings-row"><div className="settings-copy"><strong>اشتراكات المطاعم</strong><p>لا توجد حالياً باقات أو فواتير أو تحصيل اشتراكات.</p></div><span className="pill">{revenueSettings.restaurant_subscriptions_enabled ? 'مخزّنة كمفعّلة — التنفيذ غير متاح' : 'غير مفعّلة'}</span></article>
+            <article className="settings-row"><div className="settings-copy"><strong>الإعلانات المدفوعة</strong><p>إدارة الحملات الإعلانية داخل المنصة منفصلة؛ لا توجد فوترة أو تحصيل للحملات المدفوعة.</p></div><span className="pill">{revenueSettings.promotions_enabled ? 'مخزّنة كمفعّلة — التنفيذ غير متاح' : 'غير مفعّلة'}</span></article>
+          </div></details>
           <h3>عمولات المطاعم</h3>
           {!restaurantCommissions.length ? <p className="empty">لا توجد مطاعم مسجلة بعد.</p> : <div className="settings-list">{restaurantCommissions.map(restaurant=><article className="settings-row" key={restaurant.restaurant_id}>
             <div className="settings-copy"><strong>{restaurant.restaurant_name}</strong><p>{commissionCustomDrafts[restaurant.restaurant_id] ? 'عمولة مخصصة لهذا المطعم' : 'يستخدم النسبة الافتراضية للشركة'}</p></div>
-            <div className="commission-editor"><label><input type="checkbox" checked={commissionCustomDrafts[restaurant.restaurant_id] ?? false} onChange={e=>setCommissionCustomDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.checked}))}/> عمولة مخصصة</label><input aria-label={`عمولة ${restaurant.restaurant_name}`} type="number" min="0" max="100" step="0.01" disabled={!commissionCustomDrafts[restaurant.restaurant_id]} value={commissionDrafts[restaurant.restaurant_id] ?? '0'} onChange={e=>setCommissionDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.value}))}/><button className="secondary" disabled={busy} onClick={()=>void saveRestaurantCommission(restaurant)}>حفظ</button></div>
+            <div className="commission-editor"><label><input type="checkbox" checked={commissionCustomDrafts[restaurant.restaurant_id] ?? false} disabled={!restaurantAccess} onChange={e=>setCommissionCustomDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.checked}))}/> عمولة مخصصة</label><input aria-label={`عمولة ${restaurant.restaurant_name}`} type="number" min="0" max="100" step="0.01" disabled={!restaurantAccess || !commissionCustomDrafts[restaurant.restaurant_id]} value={commissionDrafts[restaurant.restaurant_id] ?? '0'} onChange={e=>setCommissionDrafts(current=>({...current,[restaurant.restaurant_id]:e.target.value}))}/><button className="secondary" disabled={busy || !restaurantAccess} onClick={()=>void saveRestaurantCommission(restaurant)}>حفظ</button></div>
           </article>)}</div>}
           <h3>ملخص الإيرادات المحققة — الطلبات المسلّمة فقط</h3>
           <p className="muted">الإيراد المعروض إجمالي قبل خصم مستحقات السائقين والمصروفات والتسويات، وهو مجموع عمولة المطعم وأجرة التوصيل والرسم الإضافي للمنطقة ورسوم الخدمة. لا تُحتسب الطلبات الملغاة أو غير المسلّمة، ولا أجرة توصيل للاستلام الذاتي.</p>
@@ -1632,7 +1689,6 @@ export default function App() {
         </div>
       </div>}
 
-      {tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests />}
 
       {tab === 'payments' && financeAccess && <div className="panel payment-collection-panel">
         <div className="section-heading">
@@ -1682,25 +1738,29 @@ export default function App() {
         <p className="muted finance-hint">يُسجّل تحصيل طلب التوصيل في سجل دفعات العميل ودفتر النقد بعهدة السائق في عملية واحدة. أما طلب الاستلام الذاتي فيُسجل تحصيله لدى المطعم ولا ينشئ رصيد نقد على سائق.</p>
       </div>}
 
-      {tab === 'pricing' && <div className="panel">
+      {tab === 'pricing' && restaurantAccess && <div className="panel">
         <h2>إدارة قواعد أجور التوصيل</h2>
+        {!restaurantAccess && <p className="notice">يمكنك عرض قواعد التسعير، لكن تعديلها متاح للمالك والمدير فقط.</p>}
+        {!zones.length && <p className="notice">لا توجد مناطق توصيل بعد. افتح إدارة المناطق لإضافة حدود الخدمة، ثم أضف قاعدة تسعير.</p>}
+        {zones.length > 0 && !zones.some(zone => zone.is_active) && <p className="notice">المناطق المسجلة غير فعالة حالياً. يمكنك إضافة قواعد التسعير أولاً ثم تفعيل المنطقة.</p>}
+        {restaurantAccess && <DeliveryZoneManagement onChanged={() => void loadZones()} refreshToken={pricingRules.map(rule => `${rule.id}:${rule.is_active}`).join('|')} />}
         <p className="muted">جميع القيم بالليرة السورية. أجرة الطريق = الأكبر بين الحد الأدنى وأجرة البداية + (مسافة الطريق بالكيلومتر × سعر الكيلومتر)، ثم يضاف رسم المنطقة مرة واحدة ورسوم الخدمة بصورة مستقلة. القواعد الجديدة لا تغيّر أجور الطلبات السابقة.</p>
         <div className="pricing-form">
-          <label>اسم القاعدة<input value={ruleName} onChange={e=>setRuleName(e.target.value)} placeholder="مثلاً: تسعير مركز المدينة"/></label>
-          <label>منطقة الخدمة<select value={ruleZone} onChange={e=>setRuleZone(e.target.value)}><option value="">اختر المنطقة</option>{zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
-          <label>أجرة البداية (ل.س)<input type="number" min="0" step="1" value={ruleBase} onChange={e=>setRuleBase(e.target.value)}/></label>
-          <label>سعر الكيلومتر (ل.س)<input type="number" min="0" step="1" value={rulePerKm} onChange={e=>setRulePerKm(e.target.value)}/></label>
-          <label>الحد الأدنى (ل.س)<input type="number" min="0" step="1" value={ruleMinimum} onChange={e=>setRuleMinimum(e.target.value)}/></label>
-          <label>رسوم الخدمة (ل.س)<input type="number" min="0" step="1" value={ruleService} onChange={e=>setRuleService(e.target.value)}/></label>
-          <label>الرسم الإضافي للمنطقة (ل.س)<input type="number" min="0" step="1" value={ruleAreaFee} onChange={e=>setRuleAreaFee(e.target.value)}/></label>
-          <button disabled={busy} onClick={()=>void createPricingRule()}>إضافة قاعدة تسعير</button>
+          <label>اسم القاعدة<input disabled={!restaurantAccess || !zones.length} value={ruleName} onChange={e=>setRuleName(e.target.value)} placeholder="مثلاً: تسعير مركز المدينة"/></label>
+          <label>منطقة الخدمة<select disabled={!restaurantAccess || !zones.length} value={ruleZone} onChange={e=>setRuleZone(e.target.value)}><option value="">اختر المنطقة</option>{zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.is_active ? '' : ' (غير فعالة)'}</option>)}</select></label>
+          <label>أجرة البداية (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleBase} onChange={e=>setRuleBase(e.target.value)}/></label>
+          <label>سعر الكيلومتر (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={rulePerKm} onChange={e=>setRulePerKm(e.target.value)}/></label>
+          <label>الحد الأدنى (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleMinimum} onChange={e=>setRuleMinimum(e.target.value)}/></label>
+          <label>رسوم الخدمة (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleService} onChange={e=>setRuleService(e.target.value)}/></label>
+          <label>الرسم الإضافي للمنطقة (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleAreaFee} onChange={e=>setRuleAreaFee(e.target.value)}/></label>
+          <button disabled={busy || !restaurantAccess || !zones.length} onClick={()=>void createPricingRule()}>إضافة قاعدة تسعير</button>
         </div>
         <h3>القواعد الحالية</h3>
         {pricingRules.length === 0 ? <div className="empty">لا توجد قواعد تسعير.</div> : pricingRules.map(rule=>
           <article className="pricing-row" key={rule.id}>
             <div><strong>{rule.name}</strong><small>{zones.find(z=>z.id===rule.zone_id)?.name ?? 'منطقة غير ظاهرة / غير محددة'}</small>
               <small>بداية: {rule.base_fee_minor} · لكل كم: {rule.per_km_fee_minor} · حد أدنى: {rule.minimum_fee_minor} · خدمة: {rule.service_fee_minor} · رسم المنطقة: {rule.area_fee_minor ?? 0} ل.س</small></div>
-            <div className="compact-actions"><span className={`pill ${rule.is_active ? 'active' : ''}`}>{rule.is_active ? 'فعالة' : 'متوقفة'}</span><button className="secondary" disabled={busy} onClick={()=>void togglePricingRule(rule)}>{rule.is_active ? 'إيقاف' : 'تفعيل'}</button></div>
+            <div className="compact-actions"><span className={`pill ${rule.is_active ? 'active' : ''}`}>{rule.is_active ? 'فعالة' : 'متوقفة'}</span><button className="secondary" disabled={busy || !restaurantAccess} onClick={()=>void togglePricingRule(rule)}>{rule.is_active ? 'إيقاف' : 'تفعيل'}</button></div>
           </article>)}
       </div>}
     </section>}

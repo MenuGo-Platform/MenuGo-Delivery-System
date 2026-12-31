@@ -118,6 +118,8 @@ function isManagerPortalReturnVisible() {
 }
 
 export default function App() {
+  const backgroundJobsEnabled = import.meta.env.VITE_BACKGROUND_JOBS_ENABLED === 'true';
+  const directDeliveryApiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
   const [notifications, setNotifications] = useState<AppNotification[]>([]); const [notificationUnread, setNotificationUnread] = useState(0);
   const [siteAdvertisingCampaigns, setSiteAdvertisingCampaigns] = useState<SiteAdvertisingCampaign[]>([]);
   const [dismissedSiteCampaigns, setDismissedSiteCampaigns] = useState<string[]>([]);
@@ -148,7 +150,7 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState('all'); const [cart, setCart] = useState<CartLine[]>([]);
   const [optionSelections, setOptionSelections] = useState<Record<string, Record<string, string[]>>>({});
   const [loadingMenu, setLoadingMenu] = useState(false);
-  const [enabledServices, setEnabledServices] = useState({ restaurant_online_order: true, whatsapp_order: true, phone_order: true, direct_delivery: true, self_pickup: true, driver_order_restaurant: true });
+  const [enabledServices, setEnabledServices] = useState({ restaurant_online_order: false, whatsapp_order: false, phone_order: false, direct_delivery: false, self_pickup: false, driver_order_restaurant: false });
   const [addresses, setAddresses] = useState<Address[]>([]); const [selectedAddressId, setSelectedAddressId] = useState('');
   const [addressLabel, setAddressLabel] = useState('المنزل'); const [addressLine, setAddressLine] = useState(''); const [recipientName, setRecipientName] = useState(''); const [recipientPhone, setRecipientPhone] = useState('');
   const [building, setBuilding] = useState(''); const [floor, setFloor] = useState(''); const [apartment, setApartment] = useState(''); const [deliveryNotes, setDeliveryNotes] = useState('');
@@ -267,12 +269,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) { setMessage('إعدادات Supabase غير مكتملة؛ خدمات الطلب متوقفة حتى استعادة الاتصال.'); return; }
     let active = true;
     const loadServices = async () => {
       const { data, error } = await supabase!.rpc('get_enabled_order_services');
-      if (!active || error || !data) return;
+      if (!active) return;
+      if (error || !data) {
+        setEnabledServices({ restaurant_online_order: false, whatsapp_order: false, phone_order: false, direct_delivery: false, self_pickup: false, driver_order_restaurant: false });
+        setMessage('تعذر تحميل إعدادات خدمات الطلب؛ أوقفنا خيارات الطلب مؤقتاً لحماية العميل من بدء طلب غير متاح.');
+        return;
+      }
       setEnabledServices(current => ({ ...current, ...(data as Partial<typeof current>) }));
+      setMessage(current => current === 'تعذر تحميل إعدادات خدمات الطلب؛ أوقفنا خيارات الطلب مؤقتاً لحماية العميل من بدء طلب غير متاح.' ? '' : current);
       if (!(data as { self_pickup?: boolean }).self_pickup) setFulfillmentType('delivery');
       if (!(data as { driver_order_restaurant?: boolean }).driver_order_restaurant) setPhoneOrderMode('customer_called');
       if (!(data as { restaurant_online_order?: boolean }).restaurant_online_order && !(data as { whatsapp_order?: boolean }).whatsapp_order) setCart([]);
@@ -806,13 +814,14 @@ export default function App() {
   }
 
   async function calculateDirectDeliveryQuote() {
+    if (!backgroundJobsEnabled) return setMessage('الدليفري المباشر متوقف حتى تشغيل عامل المعالجة الخلفية.');
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     const values = [directPickupLatitude,directPickupLongitude,directDropoffLatitude,directDropoffLongitude].map(Number);
     if ([directPickupAddress,directDropoffAddress,directItemDescription,directPickupContactName,directPickupContactPhone,directDropoffContactName,directDropoffContactPhone].some(value => !value.trim()) ||
         values.some(value => !Number.isFinite(value)) || !directPickupLatitude || !directDropoffLatitude) {
       return setMessage('حدد موقعي الاستلام والتسليم وأدخل العنوان ووصف الغرض واسم ورقم هاتف الطرفين.');
     }
-    const apiUrl = import.meta.env.VITE_DIRECT_DELIVERY_API_URL as string | undefined;
+    const apiUrl = directDeliveryApiUrl;
     if (!apiUrl) return setMessage('خدمة الدليفري المباشر غير مضبوطة؛ يرجى إعداد عنوان Worker الخاص بالدليفري المباشر.');
     const session = await requireCustomerSession();
     if (!session) return;
@@ -832,6 +841,8 @@ export default function App() {
   }
 
   async function createDirectDeliveryOrder() {
+    if (!backgroundJobsEnabled) return setMessage('الدليفري المباشر متوقف حتى تشغيل عامل المعالجة الخلفية.');
+    if (!directDeliveryApiUrl) return setMessage('خدمة الدليفري المباشر غير متاحة حالياً؛ لم يتم نشر عامل الخدمة أو ضبط عنوانه.');
     if (!enabledServices.direct_delivery) return setMessage('خدمة الدليفري المباشر متوقفة حالياً.');
 
     if (!supabase || !directDeliveryQuote) return setMessage('احسب أجرة الطريق أولاً.');
@@ -1089,9 +1100,9 @@ export default function App() {
   return <main className="shell" dir="rtl">
     <header className="menugo-glass-header"><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME}</strong><span className="header-spacer"/>
       {isManagerPortalReturnVisible() && <a className="manager-return-link" href={`${import.meta.env.BASE_URL}admin-login/`}>لوحة التحكم</a>}
-      <button type="button" className="header-auth-trigger" onClick={() => { setMessage(''); setAuthOpen(true); }}>{customerSignedIn ? 'حسابي' : 'تسجيل الدخول'}</button>
+      <button type="button" className="header-auth-trigger" title="افتح حسابك لتسجيل الدخول أو متابعة طلباتك" onClick={() => { setMessage(''); setAuthOpen(true); }}>{customerSignedIn ? 'حسابي' : 'تسجيل الدخول'}</button>
       <PwaInstallButton />
-      <button type="button" className="notification-bell" aria-label={`الإشعارات، ${notificationUnread} غير مقروء`} aria-expanded={showNotificationPanel} onClick={() => setShowNotificationPanel(value => !value)}>🔔 {notificationUnread > 0 && <span className="notification-count">{notificationUnread}</span>}</button>
+      <button type="button" className="notification-bell" title="افتح إشعاراتك لمعرفة تحديثات الطلبات" aria-label={`الإشعارات، ${notificationUnread} غير مقروء`} aria-expanded={showNotificationPanel} onClick={() => setShowNotificationPanel(value => !value)}>🔔 {notificationUnread > 0 && <span className="notification-count">{notificationUnread}</span>}</button>
       <span className="cart-pill">السلة: {cartCount} · {formatSyp(cartTotal)}</span></header>
     {!customerSignedIn && siteAdvertisingCampaigns.filter(campaign => !dismissedSiteCampaigns.includes(campaign.id)).slice(0, 1).map(campaign => {
       const imageUrl = campaign.image_url?.startsWith('https://') ? campaign.image_url : null;
@@ -1105,8 +1116,9 @@ export default function App() {
       </aside>;
     })}
     {enabledServices.direct_delivery && <section className="cart-section direct-delivery-section">
+      {import.meta.env.VITE_DIRECT_DELIVERY_API_URL ? <>
       <div className="catalog-heading"><h2>الدليفري المباشر</h2>
-        <button className="secondary" onClick={() => setDirectDeliveryOpen(value => !value)}>{directDeliveryOpen ? 'إخفاء الخدمة' : 'طلب سائق مباشرةً'}</button>
+        <button className="secondary" title="افتح أو أغلق نموذج طلب سائق مباشرةً دون اختيار مطعم" onClick={() => setDirectDeliveryOpen(value => !value)}>{directDeliveryOpen ? 'إخفاء الخدمة' : 'طلب سائق مباشرةً'}</button>
       </div>
       <p className="hint">اطلب استلام غرض من أي عنوان وتسليمه إلى عنوان آخر، دون الحاجة إلى اختيار مطعم مسجل.</p>
       {directDeliveryOpen && <div className="checkout-panel">
@@ -1136,15 +1148,17 @@ export default function App() {
           <label>ملاحظات للسائق<textarea value={directDriverNotes} onChange={e=>setDirectDriverNotes(e.target.value)} placeholder="تعليمات تساعد السائق (اختياري)"/></label>
           <label>ملاحظة عامة للطلب<textarea value={directCustomerNotes} onChange={e=>setDirectCustomerNotes(e.target.value)} maxLength={1500} placeholder="أي تفاصيل إضافية (اختياري)"/></label>
         </details>
-        <button className="secondary" disabled={busy} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
+        {!directDeliveryApiUrl && <p className="notice">خدمة الدليفري المباشر غير متاحة حالياً؛ لم يتم نشر عامل الخدمة أو ضبط عنوانه. لن يمكن حساب السعر أو تأكيد الطلب حتى اكتمال إعداد الخدمة.</p>}
+        <button className="secondary" title="احسب أجرة التوصيل والوقت المتوقع قبل تأكيد الطلب" disabled={busy || !directDeliveryApiUrl || !backgroundJobsEnabled} onClick={()=>void calculateDirectDeliveryQuote()}>{busy ? 'جارٍ الحساب...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
         {directDeliveryQuote && <div className="quote-details">
           <p>مسافة الطريق: <strong>{(directDeliveryQuote.distance_meters/1000).toFixed(2)} كم</strong> · الزمن التقديري: <strong>{Math.ceil(directDeliveryQuote.duration_seconds/60)} دقيقة</strong></p>
           <p>أجرة التوصيل: <strong>{formatSyp(directDeliveryQuote.delivery_fee_syp)}</strong></p>
           <p>رسوم الخدمة: <strong>{formatSyp(directDeliveryQuote.service_fee_syp)}</strong></p>
           <small>المزود: {directDeliveryQuote.provider} · صالح حتى {new Date(directDeliveryQuote.expires_at).toLocaleTimeString('ar-SY-u-nu-latn')}</small>
         </div>}
-        <button className="place-order" disabled={busy || !directDeliveryQuote} onClick={()=>void createDirectDeliveryOrder()}>تأكيد طلب الدليفري المباشر</button>
+        <button className="place-order" title="أرسل طلب السائق بعد ظهور عرض السعر" disabled={busy || !backgroundJobsEnabled || !directDeliveryQuote} onClick={()=>void createDirectDeliveryOrder()}>تأكيد طلب الدليفري المباشر</button>
       </div>}
+      </> : <div className="direct-delivery-unavailable"><h2>الدليفري المباشر</h2><p className="notice">الخدمة غير متاحة حالياً لأن عامل حساب أجرة الدليفري المباشر لم يُنشر بعد. يمكنك استخدام توصيل طلبات المطاعم حالياً.</p></div>}
     </section>}
 
     {showNotificationPanel && <section className="notification-panel" aria-label="الإشعارات">
@@ -1184,7 +1198,7 @@ export default function App() {
 
     {customerSignedIn && <section className="customer-order-history-panel">
       <div className="catalog-heading"><div><p className="eyebrow">حساب العميل</p><h2>طلباتي السابقة</h2><p className="hint">يمكنك مراجعة الطلبات وإعادة طلب المنتجات التي ما زالت متوفرة. ستُستخدم الأسعار والخيارات الحالية، ولن يُرسل طلب جديد قبل تأكيدك.</p></div>
-        <button className="secondary" disabled={customerHistoryLoading} onClick={() => void loadCustomerOrderHistory()}>{customerHistoryLoading ? 'جارٍ التحديث...' : 'تحديث السجل'}</button></div>
+        <button className="secondary" title="أعد تحميل طلباتك السابقة وحالاتها" disabled={customerHistoryLoading} onClick={() => void loadCustomerOrderHistory()}>{customerHistoryLoading ? 'جارٍ التحديث...' : 'تحديث السجل'}</button></div>
       {customerHistoryLoading && customerOrderHistory.length === 0 ? <p className="empty-state">جارٍ تحميل سجل الطلبات...</p>
         : customerOrderHistory.length === 0 ? <p className="empty-state">لا توجد طلبات سابقة في هذا الحساب.</p>
         : <div className="customer-history-grid">{customerOrderHistory.map(order => <article className="customer-history-card" key={order.id}>
@@ -1221,13 +1235,13 @@ export default function App() {
     {customerSignedIn && <details className="customer-support-panel customer-support-collapsible">
       <summary><span>الشكاوى والبلاغات</span><span className="support-summary-hint">اضغط لفتح القسم</span></summary>
       <div className="customer-support-content">
-      <div className="catalog-heading"><div><p className="eyebrow">المساعدة وخدمة العملاء</p><p className="hint">أرسل شكوى مرتبطة بطلب أو استفساراً عاماً، وتابع ردود فريق الدعم وحالة المعالجة.</p></div><button className="secondary" disabled={supportTicketLoading} onClick={() => void loadCustomerSupportTickets()}>{supportTicketLoading ? 'جارٍ التحديث...' : 'تحديث الشكاوى'}</button></div>
+      <div className="catalog-heading"><div><p className="eyebrow">المساعدة وخدمة العملاء</p><p className="hint">أرسل شكوى مرتبطة بطلب أو استفساراً عاماً، وتابع ردود فريق الدعم وحالة المعالجة.</p></div><button className="secondary" title="حدّث قائمة الشكاوى والردود من فريق الدعم" disabled={supportTicketLoading} onClick={() => void loadCustomerSupportTickets()}>{supportTicketLoading ? 'جارٍ التحديث...' : 'تحديث الشكاوى'}</button></div>
       <div className="customer-support-form">
         <label>الطلب المرتبط (اختياري)<select value={supportOrderId} onChange={event => setSupportOrderId(event.target.value)}><option value="">استفسار عام بدون طلب</option>{customerOrderHistory.map(order => <option key={order.id} value={order.id}>طلب #{order.order_number} · {order.restaurant_name || 'دليفري مباشر'}</option>)}</select></label>
         <label>نوع المشكلة<select value={supportCategory} onChange={event => setSupportCategory(event.target.value)}><option value="order_issue">مشكلة في الطلب</option><option value="restaurant">شكوى على المطعم</option><option value="driver">شكوى على السائق</option><option value="delivery">مشكلة في التوصيل</option><option value="payment">مشكلة في الدفع</option><option value="other">أخرى</option></select></label>
         <label>عنوان الشكوى<input value={supportSubject} onChange={event => setSupportSubject(event.target.value)} maxLength={150} placeholder="اكتب عنواناً مختصراً"/></label>
         <label>شرح المشكلة<textarea value={supportDescription} onChange={event => setSupportDescription(event.target.value)} rows={4} maxLength={5000} placeholder="اشرح المشكلة والتفاصيل المهمة..."/></label>
-        <button className="place-order" disabled={busy || supportSubject.trim().length < 4 || supportDescription.trim().length < 10} onClick={() => void createCustomerSupportTicket()}>إرسال الشكوى</button>
+        <button className="place-order" title="أرسل الشكوى إلى فريق الدعم لمراجعتها والرد عليها" disabled={busy || supportSubject.trim().length < 4 || supportDescription.trim().length < 10} onClick={() => void createCustomerSupportTicket()}>إرسال الشكوى</button>
       </div>
       <div className="customer-support-tickets">
         <h3>شكاواك السابقة</h3>
@@ -1242,12 +1256,12 @@ export default function App() {
       </div>
     </details>}
 
-    <section className="catalog"><div className="catalog-heading"><div><p className="eyebrow">اكتشف المطاعم</p><h2>المطاعم المتاحة</h2></div><div className="nearby-tools"><span>{restaurants.length} مطعم</span><button className="secondary" disabled={nearbyLoading} onClick={findNearbyRestaurants}>{nearbyLoading ? 'جارٍ تحديد الموقع...' : nearbyMode ? 'تحديث المطاعم الأقرب' : 'اعثر على الأقرب إلى موقعي'}</button>{nearbyMode && <button className="text-button" onClick={() => { setNearbyMode(false); setNearbyRestaurants({}); setNearbyMessage(''); }}>إلغاء ترتيب المسافة</button>}</div></div>
+    <section className="catalog"><div className="catalog-heading"><div><p className="eyebrow">اكتشف المطاعم</p><h2>المطاعم المتاحة</h2></div><div className="nearby-tools"><span>{restaurants.length} مطعم</span><button className="secondary" title="رتّب المطاعم حسب قربها من موقعك وتحقق من نطاق التوصيل" disabled={nearbyLoading} onClick={findNearbyRestaurants}>{nearbyLoading ? 'جارٍ تحديد الموقع...' : nearbyMode ? 'تحديث المطاعم الأقرب' : 'اعثر على الأقرب إلى موقعي'}</button>{nearbyMode && <button className="text-button" onClick={() => { setNearbyMode(false); setNearbyRestaurants({}); setNearbyMessage(''); }}>إلغاء ترتيب المسافة</button>}</div></div>
       {nearbyMessage && <p className="nearby-message" role="status">{nearbyMessage}</p>}
       {!restaurants.length ? <p className="empty-state">لا توجد مطاعم نشطة للعرض حالياً، أو لم يتم ربط قاعدة البيانات بعد.</p> : <div className="restaurant-grid">{displayedRestaurants.map(r => { const near = nearbyRestaurants[r.id]; return <button className={`restaurant-tile ${selectedRestaurant?.id === r.id ? 'selected' : ''}`} key={r.id} onClick={() => void openRestaurant(r)}><div className="restaurant-image">{publicImage(r.cover_path) ? <img src={publicImage(r.cover_path)!} alt=""/> : <span>🍽️</span>}</div><div className="restaurant-tile-brand">{publicImage(r.logo_path) ? <img src={publicImage(r.logo_path)!} alt={`شعار ${r.name}`}/> : <span aria-hidden="true">{r.name.slice(0,1)}</span>}<div><strong>{r.name}</strong><small>{r.city} · {r.estimated_prep_minutes} دقيقة تحضير</small></div></div>{near && <small className="nearby-distance">{near.distance_meters < 1000 ? `${Math.round(near.distance_meters)} متر` : `${(near.distance_meters / 1000).toFixed(1)} كم`} · {near.is_open_now === null ? 'ساعات العمل غير محددة' : near.is_open_now ? 'مفتوح الآن' : 'مغلق حالياً'}</small>}{near && <small className={near.is_deliverable ? 'nearby-eligible' : 'nearby-ineligible'}>{near.is_deliverable ? `التوصيل متاح${near.delivery_zone_name ? ` · ${near.delivery_zone_name}` : ''}` : near.delivery_zone_name ? 'لا توجد أجرة توصيل مفعّلة لهذه المنطقة' : 'خارج نطاق التوصيل إلى موقعك'}</small>}<span className="tile-link">عرض القائمة</span></button>; })}</div>}
     </section>
 
-    {selectedRestaurant && <section className="menu-section"><div className="menu-title"><div><p className="eyebrow">قائمة المطعم</p><h2>{selectedRestaurant.name}</h2><p>{selectedRestaurant.description || selectedRestaurant.address_line}</p></div><button className="secondary" onClick={() => { setSelectedRestaurant(null); setProducts([]); setCategories([]); }}>العودة للمطاعم</button></div>
+    {selectedRestaurant && <section className="menu-section"><div className="menu-title"><div><p className="eyebrow">قائمة المطعم</p><h2>{selectedRestaurant.name}</h2><p>{selectedRestaurant.description || selectedRestaurant.address_line}</p></div><button className="secondary" title="ارجع إلى قائمة المطاعم لاختيار مطعم آخر" onClick={() => { setSelectedRestaurant(null); setProducts([]); setCategories([]); }}>العودة للمطاعم</button></div>
       <div className="category-tabs"><button className={activeCategory === 'all' ? 'active' : ''} onClick={() => setActiveCategory('all')}>الكل</button>{categories.map(c => <button className={activeCategory === c.id ? 'active' : ''} key={c.id} onClick={() => setActiveCategory(c.id)}>{c.name}</button>)}</div>
       {loadingMenu ? <p className="empty-state">جارٍ تحميل القائمة...</p> : !visibleProducts.length ? <p className="empty-state">لا توجد منتجات متاحة ضمن هذا التصنيف حالياً.</p> : <div className="menu-grid">{visibleProducts.map(p => <article className="menu-product" key={p.id}><div className="menu-product-image">{publicImage(p.image_path) ? <img src={publicImage(p.image_path)!} alt={p.name}/> : <span>🍴</span>}</div><div className="menu-product-body"><h3>{p.name}</h3>{p.description && <p>{p.description}</p>}<strong>{formatSyp(p.price_minor)}</strong>
         {options.filter(o => o.product_id === p.id).map(o => <fieldset className="option-preview" key={o.id}><legend><b>{o.name}</b>{o.is_required ? ' · مطلوب' : ' · اختياري'}{o.option_type === 'multiple' ? ` · اختر حتى ${o.max_selections}` : ' · اختر واحداً'}</legend>{optionValues.filter(v => v.option_id === o.id).map(v => <label className="option-choice" key={v.id}><input type={o.option_type === 'single' ? 'radio' : 'checkbox'} name={`${p.id}-${o.id}`} checked={(optionSelections[p.id]?.[o.id] ?? []).includes(v.id)} onChange={e => setOptionChoice(p.id, o.id, v.id, o.option_type === 'multiple', e.target.checked)} /> <span>{v.name}</span>{v.price_delta_minor > 0 && <small>+{formatSyp(v.price_delta_minor)}</small>}</label>)}</fieldset>)}
@@ -1376,8 +1390,7 @@ export default function App() {
       </> : <p className="hint">تعذر الحصول على موقع حديث للسائق حالياً. لن نعرض موقعاً قديماً على أنه مباشر.</p>) : null}
     </section>}
 
-    {selectedRestaurant && enabledServices.phone_order && selectedRestaurant.phone_orders_enabled && <section className="cart-section phone-order-section">
-      <div className="catalog-heading"><h2>طلب عبر الهاتف</h2><span className="hint">{selectedRestaurant.name}</span></div>
+    {selectedRestaurant && enabledServices.phone_order && selectedRestaurant.phone_orders_enabled && <details className="cart-section phone-order-section"><summary className="phone-order-summary"><strong>طلب عبر الهاتف</strong><span className="hint">خيار إضافي — {selectedRestaurant.name}</span></summary><div className="phone-order-content">
       <p className="hint">استخدم هذه الخدمة إذا اتفقت مع المطعم هاتفياً، أو إذا أردت أن يتصل السائق بالمطعم نيابةً عنك.</p>
       {selectedRestaurant.phone && <p><a className="button-link" href={`tel:${selectedRestaurant.phone}`}>اتصل بالمطعم · {selectedRestaurant.phone}</a></p>}
       <div className="checkout-panel">
@@ -1386,7 +1399,7 @@ export default function App() {
         <label>تفاصيل الطعام أو الطلب<textarea value={phoneRequestDescription} onChange={e=>setPhoneRequestDescription(e.target.value)} placeholder="اكتب الأصناف والكميات والإضافات وأي تفاصيل اتفقت عليها..." /></label>
         {phoneOrderMode === 'customer_called' ? <label>السعر المتفق عليه مع المطعم (ل.س)<input type="number" min="1" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(normalizeDigits(e.target.value))} placeholder="مثال: 75000" step="1" inputMode="numeric" /></label> :
           <label>السعر المتوقع إن وجد (ل.س)<input type="number" min="0" value={phoneExpectedAmount} onChange={e=>setPhoneExpectedAmount(normalizeDigits(e.target.value))} placeholder="اتركه 0 إذا لم تعرف السعر" step="1" inputMode="numeric" /></label>}
-        <h4>إضافة عنوان جديد عند الحاجة</h4>
+        <details className="checkout-address-details"><summary>إضافة عنوان جديد (اختياري)</summary>
         <div className="address-grid">
           <label>اسم العنوان<input value={addressLabel} onChange={e=>setAddressLabel(e.target.value)} placeholder="المنزل"/></label>
           <label>اسم المستلم<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} placeholder="الاسم"/></label>
@@ -1396,24 +1409,25 @@ export default function App() {
           <label>خط العرض<input dir="ltr" value={latitude} onChange={e=>setLatitude(e.target.value)} placeholder="33.5138"/></label>
           <label>خط الطول<input dir="ltr" value={longitude} onChange={e=>setLongitude(e.target.value)} placeholder="36.2765"/></label>
         </div>
-        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ عنوان التسليم</button>
+        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ عنوان التسليم</button></details>
+        {!backgroundJobsEnabled && <p className="notice">الإسناد التلقائي متوقف حالياً؛ ستحتاج الإدارة إلى إسناد السائق يدوياً بعد تسجيل الطلب.</p>}
         <label>عنوان التسليم المحفوظ</label>
         <select value={selectedAddressId} onChange={e=>{setSelectedAddressId(e.target.value);setDeliveryQuote(null);}}>
           <option value="">اختر عنوان التسليم</option>
           {addresses.map(a=><option key={a.id} value={a.id}>{a.label} — {a.address_line}</option>)}
         </select>
-        <button className="secondary" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>حساب أجرة التوصيل حسب الطريق</button>
+        <button className="secondary" title="احسب أجرة التوصيل إلى العنوان المختار قبل تأكيد الطلب" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>حساب أجرة التوصيل حسب الطريق</button>
         {deliveryQuote && <p className="hint">أجرة التوصيل: {formatSyp(deliveryQuote.delivery_fee_syp)} · رسوم الخدمة: {formatSyp(deliveryQuote.service_fee_syp)} · الإجمالي المتوقع: {formatSyp((parseSypAmount(phoneExpectedAmount) ?? 0)+deliveryQuote.total_delivery_charges_syp)} · صالح حتى {new Date(deliveryQuote.expires_at).toLocaleTimeString('ar-SY-u-nu-latn')}</p>}
         <label>ملاحظة عامة للطلب<textarea value={generalOrderNotes} onChange={e=>setGeneralOrderNotes(e.target.value)} maxLength={1500} placeholder="ملاحظة عامة للطلب"/></label>
          <label>ملاحظة للمطعم<textarea value={restaurantNotes} onChange={e=>setRestaurantNotes(e.target.value)} maxLength={1500} placeholder="مثلاً: بدون بصل أو تقليل الملح"/></label>
          <label>ملاحظات للسائق<textarea value={driverOrderNotes} onChange={e=>setDriverOrderNotes(e.target.value)} placeholder="تعليمات إضافية للسائق" /></label>
         <button className="place-order" disabled={busy || !selectedAddressId || !deliveryQuote} onClick={()=>void createPhoneOrder()}>{busy ? 'جارٍ تسجيل الطلب...' : 'تسجيل الطلب الهاتفي وطلب سائق'}</button>
-      </div>
-    </section>}
+      </div></div></details>}
 
     {cart.length > 0 && <section className="cart-section"><div className="catalog-heading"><h2>سلتك</h2><strong>{formatSyp(cartTotal)}</strong><button className="secondary" type="button" onClick={clearCart}>إفراغ السلة</button></div>{cart.map(line => <div className="cart-line" key={line.key}><span>{line.product.name}{line.selectedOptions.length > 0 && <small className="cart-options">الإضافات: {line.selectedOptions.map(x => x.name).join('، ')}</small>}</span><div><button type="button" onClick={() => changeQuantity(line.key, -1)} aria-label="إنقاص">−</button><b>{line.quantity}</b><button type="button" onClick={() => changeQuantity(line.key, 1)} aria-label="زيادة">+</button><button className="secondary" type="button" onClick={() => removeCartLine(line.key)} aria-label={`حذف ${line.product.name}`}>حذف</button></div><strong>{formatSyp((line.product.price_minor + line.selectedOptions.reduce((v, option) => v + option.price_delta_minor, 0)) * line.quantity)}</strong></div>)}
       <div className="checkout-panel">
       <h3>طريقة الاستلام</h3>
+      {!backgroundJobsEnabled && <p className="notice">الإسناد التلقائي متوقف حالياً. يمكن تسجيل طلب التوصيل، لكن ستتولى الإدارة إسناد السائق يدوياً وقد يتأخر التنفيذ.</p>}
       <div className="fulfillment-choice">
         <label><input type="radio" name="fulfillment-type" checked={fulfillmentType === 'delivery'} onChange={() => { setFulfillmentType('delivery'); setDeliveryQuote(null); }} /> مع التوصيل إلى عنواني</label>
         {enabledServices.self_pickup && <label><input type="radio" name="fulfillment-type" checked={fulfillmentType === 'pickup'} onChange={() => { setFulfillmentType('pickup'); setDeliveryQuote(null); }} /> استلام ذاتي من المطعم</label>}
@@ -1421,7 +1435,7 @@ export default function App() {
       {fulfillmentType === 'delivery' ? <>
         <h3>عنوان التسليم</h3>
         {addresses.length > 0 && <><label>اختر عنواناً محفوظاً</label><select value={selectedAddressId} onChange={e=>{setSelectedAddressId(e.target.value);setDeliveryQuote(null);}}><option value="">اختر العنوان</option>{addresses.map(a=><option key={a.id} value={a.id}>{a.label} — {a.address_line}{a.is_default ? ' (افتراضي)' : ''}</option>)}</select></>}
-        <h4>إضافة عنوان جديد</h4>
+        <details className="checkout-address-details"><summary>إضافة عنوان جديد (اختياري)</summary>
         <div className="address-grid">
           <label>اسم العنوان<input value={addressLabel} onChange={e=>setAddressLabel(e.target.value)} placeholder="المنزل"/></label>
           <label>اسم المستلم<input value={recipientName} onChange={e=>setRecipientName(e.target.value)} placeholder="الاسم"/></label>
@@ -1435,7 +1449,7 @@ export default function App() {
           <label>خط الطول (Longitude)<input dir="ltr" value={longitude} onChange={e=>setLongitude(e.target.value)} placeholder="مثال: 36.2765"/></label>
           <label className="wide">ملاحظات الوصول<input value={deliveryNotes} onChange={e=>setDeliveryNotes(e.target.value)} placeholder="علامة مميزة أو تعليمات الوصول"/></label>
         </div>
-        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ العنوان</button>
+        <button className="secondary" disabled={busy} onClick={()=>void saveAddress()}>حفظ العنوان</button></details>
         <div className="delivery-quote-panel">
           <button className="secondary" disabled={busy || !selectedAddressId} onClick={()=>void calculateDeliveryQuote()}>{busy ? 'يرجى الانتظار...' : 'حساب أجرة التوصيل حسب الطريق'}</button>
           {deliveryQuote && <div className="quote-details">
@@ -1447,9 +1461,11 @@ export default function App() {
           </div>}
         </div>
       </> : <p className="hint pickup-note">ستستلم الطلب بنفسك من المطعم. لا يلزم إدخال عنوان توصيل، ولا تُضاف أجرة توصيل أو رسوم خدمة، ولن تُنشأ مهمة سائق.</p>}
+      <details className="checkout-address-details"><summary>ملاحظات إضافية (اختيارية)</summary><div className="checkout-note-fields">
       <label>ملاحظة عامة للطلب<textarea value={generalOrderNotes} onChange={e=>setGeneralOrderNotes(e.target.value)} maxLength={1500} placeholder="ملاحظة عامة تظهر ضمن تفاصيل الطلب"/></label>
        <label>ملاحظة للمطعم<textarea value={restaurantNotes} onChange={e=>setRestaurantNotes(e.target.value)} placeholder="مثلاً: بدون بصل، أو تقليل الملح"/></label>
       {fulfillmentType === 'delivery' && <label>ملاحظة للسائق<textarea value={driverOrderNotes} onChange={e=>setDriverOrderNotes(e.target.value)} placeholder="مثلاً: الاتصال عند الوصول، أو علامة مميزة للمنزل"/></label>}
+      </div></details>
       <div className="quote-details checkout-total-review">
         <h3>مراجعة المبالغ قبل التأكيد</h3>
         <p>مجموع المنتجات والإضافات: <strong>{formatSyp(cartTotal)}</strong></p>
@@ -1466,8 +1482,8 @@ export default function App() {
         <small>هذه مبالغ تقديرية للعرض؛ قاعدة البيانات تعيد التحقق من الأسعار والتوفر وأجرة الطريق عند إنشاء الطلب.</small>
       </div>
       <p className="hint">طريقة الدفع المتاحة حالياً: نقداً. يتم اعتماد الأسعار والتحقق منها مجدداً داخل قاعدة البيانات عند تأكيد الطلب.</p>
-      {enabledServices.restaurant_online_order && selectedRestaurant && selectedRestaurant.online_orders_enabled && <button className="place-order" disabled={busy || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void placeOrder()}>{busy ? 'جارٍ تأكيد الطلب...' : fulfillmentType === 'pickup' ? 'تأكيد طلب الاستلام الذاتي' : 'تأكيد طلب التوصيل'}</button>}
-      {enabledServices.whatsapp_order && selectedRestaurant && selectedRestaurant.whatsapp_orders_enabled && <button className="secondary" disabled={busy || !selectedRestaurant || !selectedRestaurant.phone || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void sendWhatsAppOrder()}>{busy ? 'جارٍ تجهيز الطلب...' : 'تسجيل الطلب وفتحه عبر واتساب'}</button>}
+      {enabledServices.restaurant_online_order && selectedRestaurant && selectedRestaurant.online_orders_enabled && <button className="place-order" title="أكد طلبك للمطعم؛ يلزم عنوان وسعر توصيل عند اختيار التوصيل" disabled={busy || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void placeOrder()}>{busy ? 'جارٍ تأكيد الطلب...' : fulfillmentType === 'pickup' ? 'تأكيد طلب الاستلام الذاتي' : 'تأكيد طلب التوصيل'}</button>}
+      {enabledServices.whatsapp_order && selectedRestaurant && selectedRestaurant.whatsapp_orders_enabled && <button className="secondary" title="سجّل تفاصيل السلة ثم افتح واتساب لإرسالها إلى المطعم" disabled={busy || !selectedRestaurant || !selectedRestaurant.phone || (fulfillmentType === 'delivery' && (!selectedAddressId || !deliveryQuote))} onClick={()=>void sendWhatsAppOrder()}>{busy ? 'جارٍ تجهيز الطلب...' : 'تسجيل الطلب وفتحه عبر واتساب'}</button>}
       <p className="hint">سيُسجّل الطلب في المنصة أولاً، ثم يفتح واتساب برسالة جاهزة. يجب عليك الضغط على إرسال داخل واتساب؛ لا نعتبر فتح التطبيق دليلاً على إرسال الرسالة أو موافقة المطعم.</p>
     </div></section>}
     {analyticsConsent === null && <aside className="analytics-consent" role="dialog" aria-label="موافقة التحليلات الاختيارية"><div><strong>تحسين المنصة</strong><p>نستخدم تحليلات اختيارية ومجمعة لفهم الزيارات وتحسين تجربة الموقع. يسجل QR الرئيسي إجمالي المسحات ومصدر الرمز أو الحملة بصورة مجمعة دون عنوان IP أو هوية زائر؛ أما معرفات الجلسات وفئات الجهاز والمتصفح وتحليلات التصفح فتُسجل فقط بعد الموافقة. لا نخزن الاسم أو رقم الهاتف ضمن سجل التحليلات، ويمكنك الرفض ومتابعة استخدام المنصة.</p></div><div><button className="secondary" onClick={() => { saveAnalyticsConsent('rejected'); setAnalyticsConsent('rejected'); }}>رفض التحليلات</button><button className="place-order" onClick={() => { saveAnalyticsConsent('accepted'); setAnalyticsConsent('accepted'); }}>موافقة</button></div></aside>}

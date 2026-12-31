@@ -47,6 +47,9 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_RESTAURANT_DELIVERY_API_URL: https://delivery-management-api.menugo-platform.workers.dev
+          VITE_DIRECT_DELIVERY_API_URL: ${{ vars.VITE_DIRECT_DELIVERY_API_URL }}
+          VITE_CUSTOMER_APP_URL: https://menugo-platform.github.io/MenuGo-Delivery-System
         run: |
           set -euo pipefail
 
@@ -60,25 +63,49 @@ jobs:
             exit 1
           fi
 
-          echo "Supabase variables verified."
+          if [ -z "$VITE_RESTAURANT_DELIVERY_API_URL" ]; then
+            echo "ERROR: VITE_RESTAURANT_DELIVERY_API_URL is missing"
+            exit 1
+          fi
+
+          if [ -z "$VITE_CUSTOMER_APP_URL" ]; then
+            echo "ERROR: VITE_CUSTOMER_APP_URL is missing"
+            exit 1
+          fi
+
+          echo "Supabase, delivery API and customer QR URL variables verified."
 
       - name: Build customer website
         run: pnpm --filter @delivery/customer-web build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_RESTAURANT_DELIVERY_API_URL: https://delivery-management-api.menugo-platform.workers.dev
+          VITE_DIRECT_DELIVERY_API_URL: ${{ vars.VITE_DIRECT_DELIVERY_API_URL }}
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ vars.VITE_WEB_PUSH_PUBLIC_KEY }}
+          VITE_WEB_PUSH_ENABLED: ${{ vars.VITE_WEB_PUSH_ENABLED }}
+          VITE_BACKGROUND_JOBS_ENABLED: ${{ vars.VITE_BACKGROUND_JOBS_ENABLED }}
+          VITE_SMS_NOTIFICATIONS_READY: ${{ vars.VITE_SMS_NOTIFICATIONS_READY }}
+          VITE_EMAIL_NOTIFICATIONS_READY: ${{ vars.VITE_EMAIL_NOTIFICATIONS_READY }}
+          VITE_WHATSAPP_NOTIFICATIONS_READY: ${{ vars.VITE_WHATSAPP_NOTIFICATIONS_READY }}
 
       - name: Build admin portal
         run: pnpm --filter @delivery/admin-web build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_BACKGROUND_JOBS_ENABLED: ${{ vars.VITE_BACKGROUND_JOBS_ENABLED }}
+          VITE_AUTH_SMS_CONFIGURED: ${{ vars.VITE_AUTH_SMS_CONFIGURED }}
+          VITE_GOOGLE_OAUTH_CONFIGURED: ${{ vars.VITE_GOOGLE_OAUTH_CONFIGURED }}
+          VITE_DIRECT_DELIVERY_API_URL: ${{ vars.VITE_DIRECT_DELIVERY_API_URL }}
+          VITE_CUSTOMER_APP_URL: https://menugo-platform.github.io/MenuGo-Delivery-System
 
       - name: Build restaurant portal
         run: pnpm --filter @delivery/restaurant-web build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_AUTH_SMS_CONFIGURED: ${{ vars.VITE_AUTH_SMS_CONFIGURED }}
 
       - name: Verify build outputs
         shell: bash

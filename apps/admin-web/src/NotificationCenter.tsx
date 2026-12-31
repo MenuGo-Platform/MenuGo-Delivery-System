@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabase';
 import AdvertisingCampaigns from './AdvertisingCampaigns';
-import DriverAnnouncements from './DriverAnnouncements';
 
 type Channel = 'push' | 'sms' | 'email' | 'whatsapp';
 type ChannelSetting = {
@@ -46,6 +45,7 @@ const statusLabels: Record<string, string> = { not_configured: 'غير مضبو�
 const deliveryLabels: Record<string, string> = { queued: 'بانتظار الإرسال', sent: 'قبله مزود الخدمة', failed: 'فشل نهائياً', skipped: 'تم التجاوز' };
 
 export default function NotificationCenter() {
+  const backgroundJobsEnabled = import.meta.env.VITE_BACKGROUND_JOBS_ENABLED === 'true';
   const [payload, setPayload] = useState<CenterPayload>({ channels: [], templates: [], deliveries: [] });
   const [drafts, setDrafts] = useState<Record<Channel, { is_enabled: boolean; integration_status: ChannelSetting['integration_status'] }>>({
     push: { is_enabled: false, integration_status: 'not_configured' },
@@ -112,6 +112,7 @@ export default function NotificationCenter() {
   }
 
   async function testChannel(channel: Channel) {
+    if (!backgroundJobsEnabled) { setMessage('اختبار الإرسال متوقف حالياً لأن العامل المجدول لمعالجة الإشعارات متوقف.'); return; }
     if (!supabase) return;
     setTesting(channel); setMessage('');
     const { error } = await supabase.rpc('admin_queue_notification_test', { p_channel: channel });
@@ -138,6 +139,7 @@ export default function NotificationCenter() {
   }
 
   async function retry(delivery: Delivery) {
+    if (!backgroundJobsEnabled) { setMessage('إعادة الإرسال متوقفة لأن العامل المجدول لمعالجة الطوابير متوقف.'); return; }
     if (!supabase) return;
     setSaving(true);
     const { error } = await supabase.rpc('admin_retry_notification', { p_notification_id: delivery.id });
@@ -154,15 +156,15 @@ export default function NotificationCenter() {
 
   return <section className="notification-center panel">
     <div className="notification-center-heading">
-      <div><h2>مركز الإشعارات والتكاملات</h2>
-        <p className="muted">إدارة قنوات الإرسال والقوالب وسجل المحاولات. تظهر الأسرار في إعدادات Cloudflare فقط ولا تُعرض هنا.</p></div>
+      <div><h2>إعدادات الإشعارات الخارجية</h2>
+        <p className="muted">هذه صفحة إعداد متقدم، وليست المكان المعتاد لإرسال تنبيه يومي للسائقين. لإرسال رسالة داخل التطبيق استخدم قسم «رسائل السائقين» من القائمة الرئيسية.</p>
+        <p className="muted">هنا تدير قنوات Push وSMS والبريد وواتساب، وقوالبها وسجل محاولات الإرسال. لا تغيّر حالة قناة إلى «تم التحقق» إلا بعد نجاح اختبار حقيقي. مفاتيح الربط السرية تبقى في إعدادات Cloudflare ولا تظهر هنا.</p></div>
       <button className="secondary" disabled={loading || saving} onClick={() => void load()}>{loading ? 'جارٍ التحديث...' : 'تحديث المركز'}</button>
     </div>
     {message && <p className="notice" role="status">{message}</p>}
 
-    <DriverAnnouncements />
 
-    <section className="notification-center-section">
+    <details className="notification-center-disclosure"><summary className="notification-disclosure-summary"><strong>قنوات الإشعارات الخارجية</strong><small>{payload.channels.filter(row => row.is_enabled).length} مفعّلة من {payload.channels.length}</small></summary><section className="notification-center-section">
       <div className="section-heading"><div><h3>قنوات الإشعارات الخارجية</h3><p className="muted">لا يمكن تفعيل أي قناة قبل تغيير حالتها إلى «تم التحقق» بعد إرسال فعلي ناجح من مزود الخدمة.</p></div></div>
       <div className="notification-channel-grid">
         {(['push','sms','email','whatsapp'] as Channel[]).map(channel => {
@@ -182,16 +184,17 @@ export default function NotificationCenter() {
               <small>لا تستخدم رمز جهاز عميل أو سائق. سيُرسل الاختبار إلى الجهاز المرتبط بحساب المدير فقط.</small>
             </div>}
             <div className="notification-channel-actions">
-              <button className="secondary" disabled={saving || testing !== null || setting?.integration_status === 'disabled'} onClick={() => void testChannel(channel)}>{testing === channel ? 'جارٍ تجهيز الاختبار...' : 'إرسال اختبار إلى حسابي'}</button>
+              <button className="secondary" disabled={saving || testing !== null || !backgroundJobsEnabled || setting?.integration_status === 'disabled' || setting?.integration_status === 'not_configured'} onClick={() => void testChannel(channel)}>{testing === channel ? 'جارٍ تجهيز الاختبار...' : 'إرسال اختبار إلى حسابي'}</button>
               <button disabled={saving || testing !== null || (draft.is_enabled && draft.integration_status !== 'verified')} onClick={() => void saveChannel(channel)}>حفظ إعداد القناة</button>
             </div>
           </article>;
         })}
       </div>
+      {!backgroundJobsEnabled && <p className="notification-center-warning">اختبار الإرسال متوقف مؤقتاً: العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل في بيئة النشر.</p>}
       <p className="notification-center-warning">أرسل اختباراً إلى حساب المدير أولاً. لا يسمح النظام باعتماد القناة «تم التحقق» إلا بعد تسجيل نجاح اختبار خلال آخر 24 ساعة. لا يرسل الاختبار إلى عميل أو سائق آخر.</p>
-    </section>
+    </section></details>
 
-    <section className="notification-center-section">
+    <details className="notification-center-disclosure"><summary className="notification-disclosure-summary"><strong>قوالب الرسائل</strong><small>{payload.templates.length} قالب</small></summary><section className="notification-center-section">
       <div className="section-heading"><div><h3>قوالب الرسائل</h3><p className="muted">يمكن استخدام المتغيرات: <code>{'{{title}}'}</code> و<code>{'{{body}}'}</code> و<code>{'{{order_number}}'}</code>.</p></div></div>
       <div className="notification-template-toolbar"><label>القناة<select value={templateFilter} onChange={event => setTemplateFilter(event.target.value as Channel | 'all')}><option value="all">كل القنوات</option><option value="push">Push</option><option value="sms">SMS</option><option value="email">البريد</option><option value="whatsapp">واتساب</option></select></label><label>بحث<input value={search} onChange={event => setSearch(event.target.value)} placeholder="ابحث باسم الحدث أو نص الرسالة" /></label></div>
       {!visibleTemplates.length ? <p className="empty">لا توجد قوالب مطابقة.</p> : <div className="notification-template-list">
@@ -206,15 +209,18 @@ export default function NotificationCenter() {
           </article>;
         })}
       </div>}
-    </section>
+    </section></details>
 
-    <section className="notification-center-section">
+    <details className="notification-center-disclosure"><summary className="notification-disclosure-summary"><strong>سجل الإرسال الأخير</strong><small>{payload.deliveries.length} سجل</small></summary><section className="notification-center-section">
       <div className="section-heading"><div><h3>سجل الإرسال الأخير</h3><p className="muted">يعرض آخر 100 إشعار خارجي وسجل كل محاولة دون عرض أرقام الهواتف أو عناوين البريد أو رموز الأجهزة. «قبله مزود الخدمة» لا يعني بالضرورة أن الجهاز عرض الرسالة للمستخدم.</p></div></div>
       {!payload.deliveries.length ? <p className="empty">لا توجد محاولات إرسال خارجية حتى الآن. ستظهر السجلات بعد تفعيل قناة والتحقق من مزودها وموافقة المستخدم على استقبالها.</p> : <div className="table-wrap"><table className="notification-delivery-table"><thead><tr><th>القناة</th><th>الرسالة</th><th>الحالة</th><th>المحاولات</th><th>المزود</th><th>الوقت</th><th>إجراء</th></tr></thead><tbody>
-        {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY-u-nu-latn')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
+        {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY-u-nu-latn')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving || !backgroundJobsEnabled} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
       </tbody></table></div>}
-    </section>
-    <AdvertisingCampaigns />
+    </section></details>
+    <details className="notification-center-disclosure">
+      <summary className="notification-disclosure-summary"><strong>الحملات الإعلانية (للمدير)</strong><small>إعلانات وتسويق للعملاء، وليست رسائل تشغيلية للسائقين</small></summary>
+      <AdvertisingCampaigns />
+    </details>
     <p className="muted notification-center-footnote">الإشعارات داخل المنصة تبقى مستقلة وتعمل حتى عند توقف مزود خارجي. رسائل واتساب الصادرة تستخدم قالب Meta معتمداً، ولا تُرسل كنص حر خارج نافذة الخدمة المسموح بها. رسائل SMS الخاصة بتسجيل الدخول تظل ضمن إعدادات Auth ولا تُدار من هذا الطابور.</p>
   </section>;
 }

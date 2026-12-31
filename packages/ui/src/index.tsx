@@ -10,6 +10,7 @@ type DialogRequest = {
   cancelLabel?: string;
   danger?: boolean;
   placeholder?: string;
+  fieldLabel?: string;
   initialValue?: string;
   required?: boolean;
   multiline?: boolean;
@@ -144,7 +145,11 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
     <div className="app-toast-region" aria-live="polite" aria-relevant="additions text">
       {toasts.map(item => <article className={`app-toast app-toast-${item.kind}`} key={item.id} role={item.kind === 'error' ? 'alert' : 'status'}>
-        <span className="app-toast-icon" aria-hidden="true">{item.kind === 'success' ? '✓' : item.kind === 'error' ? '!' : item.kind === 'warning' ? '⚠' : 'i'}</span>
+        <span className="app-toast-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            {item.kind === 'success' ? <path d="m5 12 4 4L19 6" /> : item.kind === 'error' ? <><path d="M12 8v5" /><path d="M12 17h.01" /></> : item.kind === 'warning' ? <><path d="M12 3 2.8 19h18.4L12 3Z" /><path d="M12 9v4" /><path d="M12 16h.01" /></> : <><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></>}
+          </svg>
+        </span>
         <div><strong>{item.title}</strong><p>{item.message}</p></div>
         <button type="button" className="app-toast-close" aria-label="إغلاق التنبيه" onClick={() => setToasts(current => current.filter(toast => toast.id !== item.id))}>×</button>
       </article>)}
@@ -152,12 +157,16 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
     {dialog && <div className="app-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeDialog(null); }}>
       <section className="app-dialog" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title">
-        <div className="app-dialog-symbol" aria-hidden="true">{dialog.danger ? '!' : dialog.kind === 'prompt' ? '✎' : '?'}</div>
+        <div className="app-dialog-symbol" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            {dialog.danger ? <><path d="M12 3 2.8 19h18.4L12 3Z" /><path d="M12 9v4" /><path d="M12 16h.01" /></> : dialog.kind === 'prompt' ? <><path d="m15 5 4 4" /><path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16v4Z" /></> : <><circle cx="12" cy="12" r="9" /><path d="M9.8 9a2.3 2.3 0 1 1 4.1 1.4c-1.1 1.1-1.9 1.3-1.9 3" /><path d="M12 17h.01" /></>}
+          </svg>
+        </div>
         <h2 id="app-dialog-title">{dialog.title}</h2>
         <p>{dialog.message}</p>
 
         {dialog.kind === 'prompt' && <label className="app-dialog-field">
-          <span>التفاصيل</span>
+          <span>{dialog.fieldLabel || 'التفاصيل'}</span>
           {dialog.multiline
             ? <textarea ref={node => { inputRef.current = node; }} rows={4} value={dialogValue} placeholder={dialog.placeholder} onChange={event => setDialogValue(event.target.value)} />
             : <input ref={node => { inputRef.current = node; }} value={dialogValue} placeholder={dialog.placeholder} onChange={event => setDialogValue(event.target.value)} />}
