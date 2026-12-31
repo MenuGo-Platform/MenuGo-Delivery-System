@@ -1082,55 +1082,57 @@ export default function App() {
       </div>
       {message && <p className="notice" role="status">{message}</p>}
       <nav className="admin-nav-groups" aria-label="أقسام لوحة الإدارة">
-        <section className="admin-nav-group">
-          <h2>الرئيسية والطلبات</h2>
-          <div className="admin-nav-items">
-            <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>الرئيسية</button>
-            <button className={tab === 'operations' ? 'active' : ''} onClick={() => setTab('operations')}>مركز الطلبات والعمليات ({operationsSnapshot?.orders.length ?? 0})</button>
-            <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}>تعيين ونقل الطلبات ({orders.length})</button>
-            <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}>إثباتات التسليم</button>
-            <button className={tab === 'whatsapp' ? 'active' : ''} onClick={() => setTab('whatsapp')}>طلبات واتساب ({whatsappOrders.length})</button>
-            <button className={tab === 'phone' ? 'active' : ''} onClick={() => setTab('phone')}>الطلبات الهاتفية ({phoneOrders.length})</button>
-            <button className={tab === 'direct' ? 'active' : ''} onClick={() => setTab('direct')}>الدليفري المباشر ({directOrders.length})</button>
-          </div>
-        </section>
-        <section className="admin-nav-group">
-          <h2>السائقون</h2>
-          <div className="admin-nav-items">
-            <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}>ملفات السائقين ({drivers.length})</button>
-            <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>
-            <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}>طلبات تعديل الملفات</button>
-            <button className={tab === 'driver_statistics' ? 'active' : ''} onClick={() => setTab('driver_statistics')}>إحصائيات السائقين</button>
-            <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>
-          </div>
-        </section>
-        <section className="admin-nav-group">
-          <h2>المطاعم والعملاء</h2>
-          <div className="admin-nav-items">
-            <button className={tab === 'restaurants' ? 'active' : ''} onClick={() => setTab('restaurants')}>المطاعم وQR</button>
-            <button className={tab === 'customers' ? 'active' : ''} onClick={() => setTab('customers')}>العملاء والعناوين</button>
-            <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setTab('analytics')}>تحليلات المنصة والمواقع</button>
-          </div>
-        </section>
-        <section className="admin-nav-group">
-          <h2>المالية والتقارير</h2>
-          <div className="admin-nav-items">
-            <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}>العمولات ومصادر الدخل</button>
-            <button className={tab === 'finance' ? 'active' : ''} onClick={() => setTab('finance')}>الحسابات والتسويات</button>
-            <button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>التحصيل النقدي ({paymentOrders.filter(row => row.remaining_due_syp > 0).length})</button>
-            <button className={tab === 'driver_payouts' ? 'active' : ''} onClick={() => setTab('driver_payouts')}>طلبات سحب أرباح السائقين</button>
-            <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>التقارير</button>
-          </div>
-        </section>
-        <section className="admin-nav-group">
-          <h2>التواصل والإعدادات</h2>
-          <div className="admin-nav-items">
-            <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}>الإشعارات والتكاملات</button>
-            <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>
-            <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}>أسعار التوصيل</button>
-            <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>إعدادات خدمات الطلبات</button>
-          </div>
-        </section>
+        {supportOnly ? <section className="admin-nav-group"><h2>المساعدة</h2><div className="admin-nav-items">{supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>}</div></section> : <>
+          <section className="admin-nav-group">
+            <h2>الرئيسية والطلبات</h2>
+            <div className="admin-nav-items">
+              {financeAccess && <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>الرئيسية</button>}
+              {operationsAccess && <button className={tab === 'operations' ? 'active' : ''} onClick={() => setTab('operations')}>مركز الطلبات والعمليات ({operationsSnapshot?.orders.length ?? 0})</button>}
+              <button className={tab === 'assignment' ? 'active' : ''} onClick={() => setTab('assignment')}>تعيين ونقل الطلبات ({orders.length})</button>
+              <button className={tab === 'delivery_proofs' ? 'active' : ''} onClick={() => setTab('delivery_proofs')}>إثباتات التسليم</button>
+              <button className={tab === 'whatsapp' ? 'active' : ''} onClick={() => setTab('whatsapp')}>طلبات واتساب ({whatsappOrders.length})</button>
+              <button className={tab === 'phone' ? 'active' : ''} onClick={() => setTab('phone')}>الطلبات الهاتفية ({phoneOrders.length})</button>
+              <button className={tab === 'direct' ? 'active' : ''} onClick={() => setTab('direct')}>الدليفري المباشر ({directOrders.length})</button>
+            </div>
+          </section>
+          <section className="admin-nav-group">
+            <h2>السائقون</h2>
+            <div className="admin-nav-items">
+              <button className={tab === 'drivers' ? 'active' : ''} onClick={() => setTab('drivers')}>ملفات السائقين ({drivers.length})</button>
+              <button className={tab === 'applications' ? 'active' : ''} onClick={() => setTab('applications')}>طلبات الانضمام ({applications.length})</button>
+              {operationsAccess && <button className={tab === 'driver_profile_requests' ? 'active' : ''} onClick={() => setTab('driver_profile_requests')}>طلبات تعديل الملفات</button>}
+              {operationsAccess && <button className={tab === 'driver_statistics' ? 'active' : ''} onClick={() => setTab('driver_statistics')}>إحصائيات السائقين</button>}
+              {notificationAccess && <button className={tab === 'tracking' ? 'active' : ''} onClick={() => setTab('tracking')}>تتبع السائقين ({liveDrivers.length})</button>}
+            </div>
+          </section>
+          <section className="admin-nav-group">
+            <h2>المطاعم والعملاء</h2>
+            <div className="admin-nav-items">
+              {restaurantAccess && <button className={tab === 'restaurants' ? 'active' : ''} onClick={() => setTab('restaurants')}>المطاعم وQR</button>}
+              {customerAccess && <button className={tab === 'customers' ? 'active' : ''} onClick={() => setTab('customers')}>العملاء والعناوين</button>}
+              {restaurantAccess && <button className={tab === 'analytics' ? 'active' : ''} onClick={() => setTab('analytics')}>تحليلات المنصة والمواقع</button>}
+            </div>
+          </section>
+          <section className="admin-nav-group">
+            <h2>المالية والتقارير</h2>
+            <div className="admin-nav-items">
+              <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}>العمولات ومصادر الدخل</button>
+              {financeAccess && <button className={tab === 'finance' ? 'active' : ''} onClick={() => setTab('finance')}>الحسابات والتسويات</button>}
+              {financeAccess && <button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>التحصيل النقدي ({paymentOrders.filter(row => row.remaining_due_syp > 0).length})</button>}
+              {financeAccess && <button className={tab === 'driver_payouts' ? 'active' : ''} onClick={() => setTab('driver_payouts')}>طلبات سحب أرباح السائقين</button>}
+              {financeAccess && <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>التقارير</button>}
+            </div>
+          </section>
+          <section className="admin-nav-group">
+            <h2>التواصل والإعدادات</h2>
+            <div className="admin-nav-items">
+              {notificationAccess && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}>الإشعارات والتكاملات</button>}
+              {supportAccess && <button className={tab === 'support' ? 'active' : ''} onClick={() => setTab('support')}>الدعم والشكاوى</button>}
+              <button className={tab === 'pricing' ? 'active' : ''} onClick={() => setTab('pricing')}>أسعار التوصيل</button>
+              <button className={tab === 'settings' ? 'active' : ''} onClick={() => setTab('settings')}>إعدادات خدمات الطلبات</button>
+            </div>
+          </section>
+        </>}
       </nav>
       {tab === 'support' && supportAccess && <SupportDesk />}
       {tab === 'reports' && financeAccess && <ReportsCenter />}
