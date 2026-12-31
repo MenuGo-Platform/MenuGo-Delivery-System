@@ -217,7 +217,10 @@ export default function NotificationCenter() {
         {payload.deliveries.map(row => <tr key={row.id}><td>{channelLabels[row.channel]}</td><td><strong>{row.title}</strong><small>{row.body}</small></td><td><span className={`pill ${row.delivery_status === 'sent' ? 'active' : row.delivery_status === 'failed' ? 'suspended' : ''}`}>{deliveryLabels[row.delivery_status]}</span>{row.last_error && <small className="notification-error">{row.last_error}</small>}{row.attempt_history?.map(attempt => <small key={attempt.attempt_number}>#{attempt.attempt_number} · {attempt.outcome} · {new Date(attempt.attempted_at).toLocaleString('ar-SY-u-nu-latn')}{attempt.error_code ? ` · ${attempt.error_code}` : ''}</small>)}</td><td>{row.attempts}/5</td><td>{providerLabels[row.provider ?? ''] ?? row.provider ?? '—'}</td><td>{new Date(row.created_at).toLocaleString('ar-SY-u-nu-latn')}</td><td>{['failed','skipped'].includes(row.delivery_status) && <button className="secondary" disabled={saving || !backgroundJobsEnabled} onClick={() => void retry(row)}>إعادة إرسال</button>}</td></tr>)}
       </tbody></table></div>}
     </section></details>
-    <AdvertisingCampaigns />
+    <details className="notification-center-disclosure">
+      <summary className="notification-disclosure-summary"><strong>الحملات الإعلانية (للمدير)</strong><small>إعلانات وتسويق للعملاء، وليست رسائل تشغيلية للسائقين</small></summary>
+      <AdvertisingCampaigns />
+    </details>
     <p className="muted notification-center-footnote">الإشعارات داخل المنصة تبقى مستقلة وتعمل حتى عند توقف مزود خارجي. رسائل واتساب الصادرة تستخدم قالب Meta معتمداً، ولا تُرسل كنص حر خارج نافذة الخدمة المسموح بها. رسائل SMS الخاصة بتسجيل الدخول تظل ضمن إعدادات Auth ولا تُدار من هذا الطابور.</p>
   </section>;
 }
