@@ -41,3 +41,13 @@ Browser/PWA Web Push uses these additional Worker secrets:
 The Worker accepts only known push service endpoint hosts (Google FCM, Mozilla Push, Apple Push, and Windows Push). Marketing campaigns create in-app notifications for their selected customer audience. Website banners are exposed publicly only for campaigns whose audience is `all_customers` and whose owner/admin has enabled the public website option. Marketing campaigns do not use the operational SMS/email/WhatsApp delivery queue. Advertising Push is capped at three campaigns per customer in a rolling 24-hour period and requires explicit Push preference plus an active subscription.
 
 A Push provider acceptance is not proof of display or read. The actual provider keys, database migration, scheduled Worker and device/browser delivery are not included as completed deployment tasks in the Session 39 source handoff.
+
+
+## Session 40 — Driver background Push delivery
+
+- Driver app uses the dedicated Android channel `driver-tasks` with high importance, default sound, and vibration.
+- Incoming notifications are explicitly presented while the app is foregrounded; remote notification payloads carry the matching Android `channelId`, high priority, and a 24-hour TTL.
+- Scheduled notification delivery is controlled independently by `SCHEDULED_NOTIFICATIONS_ENABLED`. It does not enable restaurant dispatch. Keep `SCHEDULED_JOBS_ENABLED=false` unless dispatch is separately approved.
+- Do not enable the Push channel until an administrator-owned test device receives a real notification. Provider ticket acceptance alone is not proof of device display.
+- The production Worker currently has no `EXPO_ACCESS_TOKEN` secret. Expo Push access tokens are optional for projects that do not enforce authenticated push sending; if the Expo project requires one, add it as a Worker secret, never as a client variable.
+- A physical-device release APK and valid Android FCM credentials are required for real background delivery; Expo Go is not a valid Android remote-push test.
