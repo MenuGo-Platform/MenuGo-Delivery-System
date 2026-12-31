@@ -174,3 +174,12 @@ test('customer SMS, email and WhatsApp preferences cannot be enabled before prov
   assert.match(workflow, /VITE_EMAIL_NOTIFICATIONS_READY: \$\{\{ vars\.VITE_EMAIL_NOTIFICATIONS_READY \}\}/);
   assert.match(workflow, /VITE_WHATSAPP_NOTIFICATIONS_READY: \$\{\{ vars\.VITE_WHATSAPP_NOTIFICATIONS_READY \}\}/);
 });
+
+test('owner setup Edge Function keeps personal contact data in environment variables only', () => {
+  const worker = read('supabase/functions/super-worker/index.ts');
+  assert.match(worker, /Deno\.env\.get\("OWNER_SETUP_SECRET"\)/);
+  assert.match(worker, /Deno\.env\.get\("OWNER_PHONE"\)/);
+  assert.match(worker, /Deno\.env\.get\("OWNER_EMAIL"\)/);
+  assert.doesNotMatch(worker, /\+?\d[\d\s()-]{8,}\d/);
+  assert.doesNotMatch(worker, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+});
