@@ -205,3 +205,13 @@ test('admin can create inactive delivery zones and activate them after pricing i
   assert.match(component, /is_active: false/);
   assert.match(component, /update\(\{ is_active: !zone\.is_active \}\)/);
 });
+
+test('customer delivery orders and driver quotes stay blocked while scheduled dispatch is paused, while pickup remains available', () => {
+  const app = read('apps/customer-web/src/App.tsx');
+  assert.match(app, /VITE_BACKGROUND_JOBS_ENABLED === 'true'/);
+  assert.match(app, /fulfillmentType === 'delivery' && !backgroundJobsEnabled/);
+  assert.match(app, /if \(!backgroundJobsEnabled\) return setMessage\('الطلب الهاتفي مع التوصيل متوقف مؤقتاً حتى تشغيل عامل الإسناد/);
+  assert.match(app, /disabled=\{!backgroundJobsEnabled\} onChange=\{\(\) => \{ setFulfillmentType\('delivery'\)/);
+  assert.match(app, /disabled=\{busy \|\| \(fulfillmentType === 'delivery' && \(!backgroundJobsEnabled/);
+  assert.match(app, /fulfillmentType === 'pickup' \? 'تأكيد طلب الاستلام الذاتي'/);
+});
