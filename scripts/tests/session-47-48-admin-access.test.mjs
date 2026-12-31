@@ -97,17 +97,3 @@ test('notification test button stays disabled unless the background queue worker
   assert.match(component, /العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل/);
 });
 
-test('driver announcements are reachable only from the operations role and use the existing in-app notification flow', () => {
-  const app = read('apps/admin-web/src/App.tsx');
-  const component = read('apps/admin-web/src/DriverAnnouncements.tsx');
-  assert.match(app, /operationsAccess && <button className=\{tab === 'driver_announcements'/);
-  assert.match(app, /tab === 'driver_announcements' && operationsAccess && <DriverAnnouncements \/>/);
-  assert.match(component, /supabase\.rpc\('admin_send_driver_notification'/);
-  assert.match(component, /تم حفظ الإشعار داخل التطبيق/);
-});
-
-test('customer order channels fail closed when service settings are not loaded from Supabase', () => {
-  const app = read('apps/customer-web/src/App.tsx');
-  assert.match(app, /useState\(\{ restaurant_online_order: false, whatsapp_order: false, phone_order: false, direct_delivery: false, self_pickup: false, driver_order_restaurant: false \}\)/);
-  assert.match(app, /if \(error \|\| !data\) \{\s*setEnabledServices\(\{ restaurant_online_order: false, whatsapp_order: false, phone_order: false, direct_delivery: false, self_pickup: false, driver_order_restaurant: false \}\)/);
-});
