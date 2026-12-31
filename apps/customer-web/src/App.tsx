@@ -1445,9 +1445,11 @@ export default function App() {
           </div>}
         </div>
       </> : <p className="hint pickup-note">ستستلم الطلب بنفسك من المطعم. لا يلزم إدخال عنوان توصيل، ولا تُضاف أجرة توصيل أو رسوم خدمة، ولن تُنشأ مهمة سائق.</p>}
+      <details className="checkout-address-details"><summary>ملاحظات إضافية (اختيارية)</summary><div className="checkout-note-fields">
       <label>ملاحظة عامة للطلب<textarea value={generalOrderNotes} onChange={e=>setGeneralOrderNotes(e.target.value)} maxLength={1500} placeholder="ملاحظة عامة تظهر ضمن تفاصيل الطلب"/></label>
        <label>ملاحظة للمطعم<textarea value={restaurantNotes} onChange={e=>setRestaurantNotes(e.target.value)} placeholder="مثلاً: بدون بصل، أو تقليل الملح"/></label>
       {fulfillmentType === 'delivery' && <label>ملاحظة للسائق<textarea value={driverOrderNotes} onChange={e=>setDriverOrderNotes(e.target.value)} placeholder="مثلاً: الاتصال عند الوصول، أو علامة مميزة للمنزل"/></label>}
+      </div></details>
       <div className="quote-details checkout-total-review">
         <h3>مراجعة المبالغ قبل التأكيد</h3>
         <p>مجموع المنتجات والإضافات: <strong>{formatSyp(cartTotal)}</strong></p>
