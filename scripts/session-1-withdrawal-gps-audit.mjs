@@ -15,7 +15,7 @@ const checks = [
   ['Driver app has no payout request RPC or withdrawal form', !/driver_request_payout|submitPayoutRequest|payoutMethod|payoutDetails|إرسال طلب السحب/.test(driver + wallet) && !types.includes('driver_request_payout:')],
   ['Driver wallet reads earnings and cash custody through the authenticated wallet RPC', wallet.includes("supabase.rpc('driver_get_wallet')") && wallet.includes('earnings_balance_syp') && wallet.includes('cash_due_syp')],
   ['Driver wallet displays ledger history without enabling withdrawals', wallet.includes('history') && wallet.includes('طلب السحب غير متاح من تطبيق السائق حالياً')],
-  ['Disabled admin payout queue stays out of navigation and its legacy component remains finance-guarded', !/<button className=\\{tab === 'driver_payouts'/.test(admin) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \\/>/.test(admin)],
+  ['Disabled admin payout queue stays out of navigation and its legacy component remains finance-guarded', !/<button className=\{tab === 'driver_payouts'/.test(admin) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(admin)],
   ['Admin payout queue uses protected list/review RPCs', adminPayout.includes('admin_list_driver_payout_requests') && adminPayout.includes('admin_review_driver_payout_request') && types.includes('admin_review_driver_payout_request:')],
   ['Driver Supabase client reads Expo public URL and publishable key from environment', /EXPO_PUBLIC_SUPABASE_URL/.test(supabase) && /EXPO_PUBLIC_SUPABASE_ANON_KEY/.test(supabase)],
   ['Driver env template targets the expected Supabase project without embedding a key', /https:\/\/megrugtuidopwbuckpoo\.supabase\.co/.test(envExample) && /^EXPO_PUBLIC_SUPABASE_ANON_KEY=$/m.test(envExample)],
