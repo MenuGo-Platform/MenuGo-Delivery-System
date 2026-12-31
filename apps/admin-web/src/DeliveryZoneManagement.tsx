@@ -15,12 +15,35 @@ function polygonFromCoordinateLines(value: string) {
     }
     return [longitude, latitude] as [number, number];
   });
-  const distinct = new Set(points.map(point => point.join(',')));
-  if (distinct.size < 3) throw new Error('تحتاج حدود المنطقة إلى ثلاث نقاط مختلفة على الأقل.');
-  const ring = points.map(point => [...point]);
-  const first = ring[0];
-  const last = ring[ring.length - 1];
-  if (first[0] !== last[0] || first[1] !== last[1]) ring.push([...first]);
+  const openPoints = points.length > 1 && points[0][0] === points[points.length - 1][0] && points[0][1] === points[points.length - 1][1]
+    ? points.slice(0, -1)
+    : points;
+  if (new Set(openPoints.map(point => point.join(','))).size !== openPoints.length) {
+    throw new Error('احذف النقاط المكررة من حدود المنطقة.');
+  }
+  if (openPoints.length < 3) throw new Error('تحتاج حدود المنطقة إلى ثلاث نقاط مختلفة على الأقل.');
+  const area = openPoints.reduce((sum, point, index) => {
+    const next = openPoints[(index + 1) % openPoints.length];
+    return sum + point[0] * next[1] - next[0] * point[1];
+  }, 0);
+  if (Math.abs(area) < 1e-10) throw new Error('حدود المنطقة لا تشكل مساحة صالحة.');
+
+  const cross = (a: number[], b: number[], p: number[]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  const intersects = (a: number[], b: number[], d: number[], e: number[]) => {
+    const o1 = cross(a, b, d), o2 = cross(a, b, e), o3 = cross(d, e, a), o4 = cross(d, e, b);
+    return o1 * o2 < 0 && o3 * o4 < 0;
+  };
+  for (let i = 0; i < openPoints.length; i++) {
+    const a = openPoints[i], b = openPoints[(i + 1) % openPoints.length];
+    for (let j = i + 1; j < openPoints.length; j++) {
+      if (j === i + 1 || (i === 0 && j === openPoints.length - 1)) continue;
+      const d = openPoints[j], e = openPoints[(j + 1) % openPoints.length];
+      if (intersects(a, b, d, e)) throw new Error('حدود المنطقة تتقاطع مع نفسها؛ أعد ترتيب النقاط.');
+    }
+  }
+
+  const ring = openPoints.map(point => [...point]);
+  ring.push([...ring[0]]);
   return { type: 'Polygon' as const, coordinates: [ring] };
 }
 
