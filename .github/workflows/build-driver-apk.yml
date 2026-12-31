@@ -3,7 +3,7 @@ name: Build MenuGo Driver APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/admin-driver-notification-event-key]
     paths:
       - 'apps/driver-app/**'
       - 'packages/shared/**'
