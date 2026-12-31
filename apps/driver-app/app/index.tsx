@@ -371,8 +371,9 @@ export default function HomeScreen() {
         supabase!.rpc('get_my_notification_preferences'),
       ]);
       if (!active) return;
-      const messages = (notificationResult.data ?? []).filter((item: any) => {
-        const metadata = item.data && typeof item.data === 'object' ? item.data as Record<string, unknown> : {};
+      const messages = (notificationResult.data ?? []).filter((item) => {
+        const metadata = item.data && typeof item.data === 'object' && !Array.isArray(item.data)
+          ? item.data as Record<string, unknown> : {};
         const eventKey = typeof item.event_key === 'string' ? item.event_key : '';
         return eventKey.startsWith('admin_message:') || eventKey.startsWith('system_message:')
           || metadata.audience === 'all_drivers' || metadata.audience === 'single_driver';
