@@ -56,6 +56,7 @@ export default function NotificationPreferences() {
     setSaving('push'); setMessage('');
     try {
       if (enabled) {
+        if (!publicVapidKey) { setSaving(null); setMessage('مفتاح VAPID العام غير مضبوط.'); return; }
         let permission = Notification.permission;
         if (permission === 'default') permission = await Notification.requestPermission();
         if (permission !== 'granted') {
