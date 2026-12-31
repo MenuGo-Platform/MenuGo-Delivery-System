@@ -30,6 +30,7 @@ function toLocalDateTime(value: string | null): string {
 }
 
 export default function AdvertisingCampaigns() {
+  const backgroundJobsEnabled = import.meta.env.VITE_BACKGROUND_JOBS_ENABLED === 'true';
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [campaignId, setCampaignId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -70,6 +71,7 @@ export default function AdvertisingCampaigns() {
   }
 
   async function save(action: FormAction) {
+    if (action !== 'draft' && !backgroundJobsEnabled) { setMessage('الإرسال والجدولة متوقفان لأن العامل المجدول لمعالجة الحملات غير مفعّل. يمكنك حفظ الإعلان كمسودة فقط.'); return; }
     if (!supabase) return;
     if (title.trim().length < 2 || body.trim().length < 2) { setMessage('أدخل عنوان الإعلان ونصه قبل الحفظ.'); return; }
     if (imageUrl.trim() && !/^https:\/\//i.test(imageUrl.trim())) { setMessage('رابط الصورة يجب أن يبدأ بـ HTTPS.'); return; }
@@ -111,6 +113,7 @@ export default function AdvertisingCampaigns() {
   }
 
   async function changeState(row: Campaign, action: 'pause' | 'resume') {
+    if (action === 'resume' && !backgroundJobsEnabled) { setMessage('استئناف الحملة متوقف حتى تفعيل العامل المجدول.'); return; }
     if (!supabase) return;
     setSaving(true); setMessage('');
     const { error } = await supabase.rpc(action === 'pause' ? 'admin_pause_advertising_campaign' : 'admin_resume_advertising_campaign', { p_campaign_id: row.id });
@@ -128,6 +131,7 @@ export default function AdvertisingCampaigns() {
     </div>
     {message && <p className="advertising-message" role="status">{message}</p>}
 
+    {!backgroundJobsEnabled && <p className="advertising-note" role="status">العامل المجدول متوقف حالياً؛ يمكنك حفظ المسودات وتعديلها، لكن الإرسال والجدولة والاستئناف غير متاحة حتى تفعيل المعالجة الخلفية.</p>}
     <div className="advertising-editor-grid">
       <form className="advertising-editor" onSubmit={event => { event.preventDefault(); void save('draft'); }}>
         <div className="advertising-editor-title"><h4>{campaignId ? 'تعديل مسودة' : 'إنشاء إعلان جديد'}</h4>{campaignId && <button className="text-button" type="button" onClick={clearForm}>إعلان جديد</button>}</div>
@@ -148,8 +152,8 @@ export default function AdvertisingCampaigns() {
         <label>موعد الإرسال (اتركه فارغاً للمسودة أو الإرسال الفوري)<input type="datetime-local" value={scheduledAt} onChange={event => setScheduledAt(event.target.value)} /></label>
         <div className="advertising-actions">
           <button type="submit" className="secondary" disabled={saving}>{saving ? 'جارٍ الحفظ...' : 'حفظ كمسودة'}</button>
-          <button type="button" disabled={saving} onClick={() => void save('send')}>إرسال الآن</button>
-          <button type="button" className="secondary" disabled={saving} onClick={() => void save('schedule')}>جدولة الإعلان</button>
+          <button type="button" disabled={saving || !backgroundJobsEnabled} onClick={() => void save('send')}>إرسال الآن</button>
+          <button type="button" className="secondary" disabled={saving || !backgroundJobsEnabled} onClick={() => void save('schedule')}>جدولة الإعلان</button>
         </div>
       </form>
 
@@ -181,7 +185,7 @@ export default function AdvertisingCampaigns() {
           <div className="advertising-campaign-actions">
             {['draft','scheduled'].includes(row.status) && <button className="secondary" disabled={saving} onClick={() => editCampaign(row)}>تعديل المسودة</button>}
             {['scheduled','queued','sending','sent'].includes(row.status) && <button className="secondary" disabled={saving} onClick={() => void changeState(row,'pause')}>إيقاف مؤقت</button>}
-            {row.status === 'paused' && <button disabled={saving} onClick={() => void changeState(row,'resume')}>استئناف الحملة</button>}
+            {row.status === 'paused' && <button disabled={saving || !backgroundJobsEnabled} onClick={() => void changeState(row,'resume')}>استئناف الحملة</button>}
           </div>
         </article>)}
       </div>}
