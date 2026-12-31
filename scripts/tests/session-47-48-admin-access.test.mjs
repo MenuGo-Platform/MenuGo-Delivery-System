@@ -82,3 +82,10 @@ test('direct delivery worker cron is paused by default and cannot dispatch befor
   assert.match(config, /SCHEDULED_JOBS_ENABLED = "false"/);
   assert.match(config, /CORS_ORIGIN = "https:\/\/menugo-platform\.github\.io"/);
 });
+
+test('direct delivery quote action stays disabled until its dedicated Worker URL is configured', () => {
+  const app = read('apps/customer-web/src/App.tsx');
+  assert.match(app, /const directDeliveryApiUrl = import\.meta\.env\.VITE_DIRECT_DELIVERY_API_URL as string \| undefined/);
+  assert.match(app, /disabled=\{busy \|\| !directDeliveryApiUrl\} onClick=\{\(\)=>void calculateDirectDeliveryQuote\(\)\}/);
+  assert.match(app, /لم يتم نشر عامل الخدمة أو ضبط عنوانه/);
+});
