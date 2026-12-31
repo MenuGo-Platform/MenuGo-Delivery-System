@@ -626,7 +626,7 @@ export default function App() {
     setActiveCategory('all');
     setCart(nextCart);
     setDeliveryQuote(null);
-    setFulfillmentType(order.fulfillment_type === 'pickup' && enabledServices.self_pickup ? 'pickup' : 'delivery');
+    setFulfillmentType((order.fulfillment_type === 'pickup' || !backgroundJobsEnabled) && enabledServices.self_pickup ? 'pickup' : 'delivery');
     if (order.fulfillment_type === 'delivery' && !addresses.length) setMessage('تم تحميل المنتجات الحالية. أضف عنوان تسليم قبل حساب أجرة الطريق.');
     else setMessage('تم تحميل الطلب السابق من القائمة والأسعار الحالية. راجع السلة وأجرة الطريق ثم أكد الطلب من جديد.');
     setBusy(false);
