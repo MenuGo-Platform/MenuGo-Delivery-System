@@ -82,6 +82,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_RESTAURANT_DELIVERY_API_URL: https://delivery-management-api.menugo-platform.workers.dev
           VITE_DIRECT_DELIVERY_API_URL: ${{ vars.VITE_DIRECT_DELIVERY_API_URL }}
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ vars.VITE_WEB_PUSH_PUBLIC_KEY }}
 
       - name: Build admin portal
         run: pnpm --filter @delivery/admin-web build
