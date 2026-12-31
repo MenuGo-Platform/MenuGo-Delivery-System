@@ -156,8 +156,9 @@ export default function NotificationCenter() {
 
   return <section className="notification-center panel">
     <div className="notification-center-heading">
-      <div><h2>مركز الإشعارات والتكاملات</h2>
-        <p className="muted">إدارة قنوات الإرسال والقوالب وسجل المحاولات. تظهر الأسرار في إعدادات Cloudflare فقط ولا تُعرض هنا.</p></div>
+      <div><h2>إعدادات الإشعارات الخارجية</h2>
+        <p className="muted">هذه صفحة إعداد متقدم، وليست المكان المعتاد لإرسال تنبيه يومي للسائقين. لإرسال رسالة داخل التطبيق استخدم قسم «رسائل السائقين» من القائمة الرئيسية.</p>
+        <p className="muted">هنا تدير قنوات Push وSMS والبريد وواتساب، وقوالبها وسجل محاولات الإرسال. لا تغيّر حالة قناة إلى «تم التحقق» إلا بعد نجاح اختبار حقيقي. مفاتيح الربط السرية تبقى في إعدادات Cloudflare ولا تظهر هنا.</p></div>
       <button className="secondary" disabled={loading || saving} onClick={() => void load()}>{loading ? 'جارٍ التحديث...' : 'تحديث المركز'}</button>
     </div>
     {message && <p className="notice" role="status">{message}</p>}
