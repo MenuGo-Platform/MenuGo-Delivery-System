@@ -192,3 +192,16 @@ test('admin Google OAuth button remains disabled until provider readiness is con
   assert.match(app, /تسجيل الدخول باستخدام Google غير متاح حتى تهيئة مزود Google في Supabase Auth/);
   assert.match(workflow, /VITE_GOOGLE_OAUTH_CONFIGURED: \$\{\{ vars\.VITE_GOOGLE_OAUTH_CONFIGURED \}\}/);
 });
+
+test('admin can create inactive delivery zones and activate them after pricing is configured', () => {
+  const app = read('apps/admin-web/src/App.tsx');
+  const component = read('apps/admin-web/src/DeliveryZoneManagement.tsx');
+  assert.match(app, /restaurantAccess && <DeliveryZoneManagement \/>/);
+  assert.match(app, /select\('id,name,is_active'\)\.order\('name'\)/);
+  assert.match(app, /zone\.is_active \? '' : ' \(غير فعالة\)'/);
+  assert.match(component, /function polygonFromCoordinateLines/);
+  assert.match(component, /return \{ type: 'Polygon' as const, coordinates: \[ring\] \}/);
+  assert.match(component, /boundary,/);
+  assert.match(component, /is_active: false/);
+  assert.match(component, /update\(\{ is_active: !zone\.is_active \}\)/);
+});
