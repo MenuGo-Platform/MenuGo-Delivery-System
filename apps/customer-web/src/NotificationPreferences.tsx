@@ -88,7 +88,7 @@ export default function NotificationPreferences() {
           throw new Error(error.message);
         }
         setPreferences(current => ({ ...current, push: true }));
-        setMessage('تم تفعيل إشعارات MenuGo على هذا الجهاز. ستصلك العروض والتنبيهات المهمة حسب إعداداتك.');
+        setMessage('تم تفعيل إشعارات العروض عبر المتصفح على هذا الجهاز.');
       } else {
         const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();
@@ -118,7 +118,7 @@ export default function NotificationPreferences() {
           onChange={event => void update(option.channel, event.target.checked)} />
       </label>)}
       <div className="notification-preference-option notification-web-push-option">
-        <span><strong>إشعارات التطبيق والعروض Push</strong><small>تصل إلى هذا الجهاز حتى عندما لا يكون الموقع مفتوحاً، إذا كان المتصفح يدعم ذلك ووافق المستخدم على الإذن.</small></span>
+        <span><strong>إشعارات العروض عبر المتصفح</strong><small>تصل إلى هذا الجهاز حتى عندما لا يكون الموقع مفتوحاً، إذا كان المتصفح يدعم ذلك ووافق المستخدم على الإذن.</small></span>
         <button type="button" className={preferences.push ? 'secondary' : ''} disabled={saving !== null || !webPushSupported || (!preferences.push && !webPushReady)}
           onClick={() => void toggleWebPush(!preferences.push)}>{saving === 'push' ? 'جارٍ التحديث...' : preferences.push ? 'إيقاف الإشعارات' : 'تفعيل الإشعارات'}</button>
       </div>
