@@ -14,6 +14,7 @@ import DriverProfileChangeRequests from './DriverProfileChangeRequests';
 import DeliveryProofReview from './DeliveryProofReview';
 import DriverStatistics from './DriverStatistics';
 import DriverAnnouncements from './DriverAnnouncements';
+import DeliveryZoneManagement from './DeliveryZoneManagement';
 import { useAppFeedback } from '@delivery/ui';
 
 type StaffNotification = { id: string; title: string; body: string; data?: Record<string, unknown> | null; read_at: string | null; created_at: string };
@@ -633,7 +634,7 @@ export default function App() {
 
   const loadZones = useCallback(async () => {
     if (!supabase) return;
-    const { data, error } = await supabase.from('delivery_zones').select('id,name,is_active').eq('is_active', true).order('name');
+    const { data, error } = await supabase.from('delivery_zones').select('id,name,is_active').order('name');
     if (error) { setMessage(`تعذر تحميل مناطق الخدمة: ${error.message}`); return; }
     setZones((data ?? []) as ServiceZone[]);
   }, []);
@@ -1487,7 +1488,7 @@ export default function App() {
           <button className="secondary" disabled={settingsLoading || busy} onClick={() => void loadSystemSettings()}>{settingsLoading ? 'جارٍ التحديث...' : 'تحديث الإعدادات'}</button>
         </div>
         {!systemSettings ? <p className="empty-state">{settingsLoading ? 'جارٍ تحميل الإعدادات...' : 'تعذر تحميل الإعدادات أو لا توجد صلاحية إدارة. يلزم حساب مالك أو مدير.'}</p> : <>
-          {(!directDeliveryApiUrl || !zones.some(zone => pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active))) && <p className="notice">لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وإضافة منطقة خدمة فعالة وقاعدة تسعير فعالة مرتبطة بها. يمكنك إيقاف الخدمة الحالية، وسيظل التفعيل محجوباً حتى اكتمال الإعداد.</p>}
+          {(!directDeliveryApiUrl || !zones.some(zone => zone.is_active && pricingRules.some(rule => rule.zone_id === zone.id && rule.is_active))) && <p className="notice">لا يمكن تفعيل الدليفري المباشر قبل نشر عامل الخدمة وإضافة منطقة خدمة فعالة وقاعدة تسعير فعالة مرتبطة بها. يمكنك إيقاف الخدمة الحالية، وسيظل التفعيل محجوباً حتى اكتمال الإعداد.</p>}
           {import.meta.env.VITE_AUTH_SMS_CONFIGURED !== 'true' && <p className="notice">تفعيل التحقق عبر SMS محجوب حتى يتم إعداد مزود الرسائل واختباره في Supabase Auth، ثم ضبط متغير الجاهزية في إعدادات النشر.</p>}
           <div className="settings-list">
             {(['restaurant_online_order','whatsapp_order','phone_order','direct_delivery','self_pickup','driver_order_restaurant','sms_phone_verification'] as SystemSettingKey[]).map(key => {
@@ -1708,11 +1709,13 @@ export default function App() {
       {tab === 'pricing' && <div className="panel">
         <h2>إدارة قواعد أجور التوصيل</h2>
         {!restaurantAccess && <p className="notice">يمكنك عرض قواعد التسعير، لكن تعديلها متاح للمالك والمدير فقط.</p>}
-        {!zones.length && <p className="notice">لا توجد مناطق خدمة فعالة حالياً؛ لذلك لن يمكن إنشاء قاعدة تسعير حتى إضافة منطقة. إدارة المناطق غير متاحة من هذه الصفحة حالياً.</p>}
+        {!zones.length && <p className="notice">لا توجد مناطق توصيل بعد. افتح إدارة المناطق لإضافة حدود الخدمة، ثم أضف قاعدة تسعير.</p>}
+        {zones.length > 0 && !zones.some(zone => zone.is_active) && <p className="notice">المناطق المسجلة غير فعالة حالياً. يمكنك إضافة قواعد التسعير أولاً ثم تفعيل المنطقة.</p>}
+        {restaurantAccess && <DeliveryZoneManagement />}
         <p className="muted">جميع القيم بالليرة السورية. أجرة الطريق = الأكبر بين الحد الأدنى وأجرة البداية + (مسافة الطريق بالكيلومتر × سعر الكيلومتر)، ثم يضاف رسم المنطقة مرة واحدة ورسوم الخدمة بصورة مستقلة. القواعد الجديدة لا تغيّر أجور الطلبات السابقة.</p>
         <div className="pricing-form">
           <label>اسم القاعدة<input disabled={!restaurantAccess || !zones.length} value={ruleName} onChange={e=>setRuleName(e.target.value)} placeholder="مثلاً: تسعير مركز المدينة"/></label>
-          <label>منطقة الخدمة<select disabled={!restaurantAccess || !zones.length} value={ruleZone} onChange={e=>setRuleZone(e.target.value)}><option value="">اختر المنطقة</option>{zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
+          <label>منطقة الخدمة<select disabled={!restaurantAccess || !zones.length} value={ruleZone} onChange={e=>setRuleZone(e.target.value)}><option value="">اختر المنطقة</option>{zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.is_active ? '' : ' (غير فعالة)'}</option>)}</select></label>
           <label>أجرة البداية (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleBase} onChange={e=>setRuleBase(e.target.value)}/></label>
           <label>سعر الكيلومتر (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={rulePerKm} onChange={e=>setRulePerKm(e.target.value)}/></label>
           <label>الحد الأدنى (ل.س)<input disabled={!restaurantAccess || !zones.length} type="number" min="0" step="1" value={ruleMinimum} onChange={e=>setRuleMinimum(e.target.value)}/></label>
