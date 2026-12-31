@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&family=Tajawal:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 :root{font-family:'IBM Plex Sans Arabic','Inter',system-ui,sans-serif;color:#172033;background:#f4f6fa;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}body{margin:0;min-width:320px}.shell{max-width:1500px;margin:auto;padding:24px 22px}
@@ -572,15 +572,15 @@ label{color:var(--menugo-ink-soft)}
   --menugo-danger:#b93832;
   --menugo-radius:16px;
   --menugo-shadow:0 10px 28px rgba(23,77,59,.07);
-  font-family:'Tajawal',system-ui,sans-serif;
+  font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;
 }
-html,body,button,input,textarea,select{font-family:'Tajawal',system-ui,sans-serif}
+html,body,button,input,textarea,select{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif}
 body{background:var(--menugo-bg);color:var(--menugo-ink)}
-h1,h2,h3,.operations-heading h1,.dashboard-heading h2{font-family:'Alexandria','Tajawal',sans-serif;letter-spacing:-.02em}
+h1,h2,h3,.operations-heading h1,.dashboard-heading h2{font-family:'IBM Plex Sans Arabic','IBM Plex Sans Arabic',sans-serif;letter-spacing:-.02em}
 button{font-weight:700}
 .operations{border:1px solid var(--menugo-border);border-radius:20px}
 .admin-nav-group{border-color:var(--menugo-border);border-radius:16px;box-shadow:0 5px 18px rgba(23,77,59,.035)}
-.admin-nav-group>summary h2{font-family:'Alexandria','Tajawal',sans-serif}
+.admin-nav-group>summary h2{font-family:'IBM Plex Sans Arabic','IBM Plex Sans Arabic',sans-serif}
 .admin-nav-items button{border-radius:13px;min-height:48px}
 .admin-nav-items button.active{background:var(--menugo-primary);border-color:var(--menugo-primary);box-shadow:0 5px 13px rgba(23,77,59,.16)}
 .tabs button.active,.category-tabs button.active{background:var(--menugo-primary);border-color:var(--menugo-primary)}
