@@ -149,7 +149,7 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState('all'); const [cart, setCart] = useState<CartLine[]>([]);
   const [optionSelections, setOptionSelections] = useState<Record<string, Record<string, string[]>>>({});
   const [loadingMenu, setLoadingMenu] = useState(false);
-  const [enabledServices, setEnabledServices] = useState({ restaurant_online_order: true, whatsapp_order: true, phone_order: true, direct_delivery: true, self_pickup: true, driver_order_restaurant: true });
+  const [enabledServices, setEnabledServices] = useState({ restaurant_online_order: false, whatsapp_order: false, phone_order: false, direct_delivery: false, self_pickup: false, driver_order_restaurant: false });
   const [addresses, setAddresses] = useState<Address[]>([]); const [selectedAddressId, setSelectedAddressId] = useState('');
   const [addressLabel, setAddressLabel] = useState('المنزل'); const [addressLine, setAddressLine] = useState(''); const [recipientName, setRecipientName] = useState(''); const [recipientPhone, setRecipientPhone] = useState('');
   const [building, setBuilding] = useState(''); const [floor, setFloor] = useState(''); const [apartment, setApartment] = useState(''); const [deliveryNotes, setDeliveryNotes] = useState('');
@@ -268,11 +268,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) { setMessage('إعدادات Supabase غير مكتملة؛ خدمات الطلب متوقفة حتى استعادة الاتصال.'); return; }
     let active = true;
     const loadServices = async () => {
-      const { data, error } = await supabase!.rpc('get_enabled_order_services');
-      if (!active || error || !data) return;
+      const { data, error } = await supabase.rpc('get_enabled_order_services');
+      if (!active) return;
+      if (error || !data) {
+        setEnabledServices({ restaurant_online_order: false, whatsapp_order: false, phone_order: false, direct_delivery: false, self_pickup: false, driver_order_restaurant: false });
+        setMessage('تعذر تحميل إعدادات خدمات الطلب؛ أوقفنا خيارات الطلب مؤقتاً لحماية العميل من بدء طلب غير متاح.');
+        return;
+      }
       setEnabledServices(current => ({ ...current, ...(data as Partial<typeof current>) }));
       if (!(data as { self_pickup?: boolean }).self_pickup) setFulfillmentType('delivery');
       if (!(data as { driver_order_restaurant?: boolean }).driver_order_restaurant) setPhoneOrderMode('customer_called');
