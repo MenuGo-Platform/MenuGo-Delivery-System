@@ -61,7 +61,12 @@ jobs:
             exit 1
           fi
 
-          echo "Supabase variables verified."
+          if [ -z "$VITE_RESTAURANT_DELIVERY_API_URL" ]; then
+            echo "ERROR: VITE_RESTAURANT_DELIVERY_API_URL is missing"
+            exit 1
+          fi
+
+          echo "Supabase and restaurant delivery API variables verified."
 
       - name: Build customer website
         run: pnpm --filter @delivery/customer-web build
