@@ -19,7 +19,7 @@ test('admin portal checks Supabase roles before enabling protected portal conten
 
 test('admin login does not expose a hard-coded administrator email or development session labels', () => {
   const app = read('apps/admin-web/src/App.tsx');
-  assert.doesNotMatch(app, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+  assert.doesNotMatch(app, /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
   assert.equal(app.includes('الجلسة 37'), false);
   assert.equal(app.includes('الجلسة 38'), false);
   for (const file of ['PlatformAnalytics.tsx', 'NotificationCenter.tsx', 'ReportsCenter.tsx', 'CustomerManagement.tsx', 'AdvertisingCampaigns.tsx']) {
