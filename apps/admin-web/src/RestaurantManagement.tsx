@@ -353,14 +353,14 @@ export default function RestaurantManagement() {
       <button disabled={busy}>{busy ? 'جارٍ التسجيل...' : 'تسجيل المطعم'}</button>
     </form>}
 
-    <section className="restaurant-admin-section">
-      <div className="restaurant-list-heading"><div><h3>طلبات انضمام المطاعم</h3><small>يجب مراجعة كل طلب قبل تفعيله.</small></div><span className="pill">{pending.length} بانتظار المراجعة</span></div>
+<details className="restaurant-admin-disclosure restaurant-pending-disclosure" open={pending.length > 0}><summary className="restaurant-admin-disclosure-summary"><strong>طلبات انضمام المطاعم</strong><span className="pill">{pending.length} بانتظار المراجعة</span></summary>    <section className="restaurant-admin-section">
+      <p className="muted">يجب مراجعة كل طلب قبل تفعيله.</p>
       {!pending.length ? <p className="empty">لا توجد طلبات مطاعم معلقة حالياً.</p> : <div className="restaurant-application-grid">{pending.map(row => <article className="restaurant-application-card" key={row.id}>
         <div className="card-top"><strong>{row.name}</strong><span className="pill warning">معلق</span></div>
         <p>{row.phone} · {row.city}</p><p>{row.address_line}</p><small>الرابط: /r/{row.slug} · مقدم الطلب: {row.members.find(member => member.access_level === 'owner')?.full_name ?? 'حساب غير متاح'}</small>
         <div className="product-actions"><button disabled={busy} onClick={() => void reviewApplication(row.id, 'approved')}>قبول وتفعيل</button><button className="secondary" disabled={busy} onClick={() => void reviewApplication(row.id, 'rejected')}>رفض الطلب</button></div>
       </article>)}</div>}
-    </section>
+    </section></details>
 
     <div className="restaurant-admin-layout">
       <aside className="restaurant-admin-sidebar">
@@ -402,7 +402,7 @@ export default function RestaurantManagement() {
           <button disabled={busy}>حفظ بيانات المطعم</button>
         </form>
 
-        <section className="application-card">
+<details className="restaurant-admin-disclosure"><summary className="restaurant-admin-disclosure-summary"><strong>حالة المطعم</strong><small>{statusNames[selected.status]}</small></summary>        <section className="application-card">
           <h4>حالة المطعم</h4>
           <p className="muted">المطاعم المعلقة والمرفوضة تُراجع عبر طلب الانضمام. لا يتم حذف المطعم أو سجلاته عند إيقافه.</p>
           <label className="restaurant-notes-label">سبب التفعيل أو الإيقاف أو التعليق<input value={statusReason} onChange={e => setStatusReason(e.target.value)} placeholder="سبب إلزامي يسجل في سجل الإدارة"/></label>
@@ -411,16 +411,16 @@ export default function RestaurantManagement() {
             {selected.status === 'active' && <button className="secondary" disabled={busy} onClick={() => void changeStatus('paused')}>إيقاف مؤقت</button>}
             {selected.status !== 'suspended' && selected.status !== 'pending' && selected.status !== 'rejected' && <button className="secondary" disabled={busy} onClick={() => void changeStatus('suspended')}>إيقاف المطعم</button>}
           </div>
-        </section>
+        </section></details>
 
-        <section className="application-card">
+<details className="restaurant-admin-disclosure"><summary className="restaurant-admin-disclosure-summary"><strong>عمولة المطعم</strong><small>{selected.commission_is_custom ? "مخصصة" : "افتراضية"}</small></summary>        <section className="application-card">
           <div className="card-top"><div><h4>عمولة المطعم</h4><small>العمولة الافتراضية للشركة: {(defaultCommission / 100).toFixed(2)}%</small></div><span className="pill">{selected.commission_is_custom ? 'مخصصة' : 'افتراضية'}</span></div>
           <label className="commission-editor">نسبة العمولة %<input type="number" min="0" max="100" step="0.01" value={commissionDraft} disabled={!useCustomCommission} onChange={e => setCommissionDraft(e.target.value)}/></label>
           <label className="restaurant-inline-check"><input type="checkbox" checked={useCustomCommission} onChange={e => { setUseCustomCommission(e.target.checked); if (!e.target.checked) setCommissionDraft((defaultCommission / 100).toString()); }}/> استخدام عمولة مخصصة لهذا المطعم</label>
           <button disabled={busy} onClick={() => void saveCommission()}>حفظ إعداد العمولة</button>
-        </section>
+        </section></details>
 
-        <section className="application-card">
+<details className="restaurant-admin-disclosure"><summary className="restaurant-admin-disclosure-summary"><strong>ساعات العمل الأسبوعية</strong></summary>        <section className="application-card">
           <div className="card-top"><h4>ساعات العمل الأسبوعية</h4><small>الأيام من الأحد إلى السبت</small></div>
           <div className="restaurant-hours-grid">{hours.map(day => <div className="restaurant-hour-row" key={day.weekday}>
             <strong>{weekdayNames[day.weekday]}</strong>
@@ -429,9 +429,9 @@ export default function RestaurantManagement() {
             <label>يغلق<input type="time" disabled={day.is_closed} value={day.closes_at} onChange={e => setHours(rows => rows.map(row => row.weekday === day.weekday ? { ...row, closes_at: e.target.value } : row))}/></label>
           </div>)}</div>
           <button disabled={busy} onClick={() => void saveHours()}>حفظ ساعات العمل</button>
-        </section>
+        </section></details>
 
-        <section className="application-card">
+<details className="restaurant-admin-disclosure"><summary className="restaurant-admin-disclosure-summary"><strong>حسابات المالك والموظفين والصلاحيات</strong><small>{selected.members.length} حساب</small></summary>        <section className="application-card">
           <h4>حسابات المالك والموظفين والصلاحيات</h4>
           <p className="muted">أدخل UUID المستخدم أو رقم هاتفه أو بريده الإلكتروني. يجب أن يكون الحساب موجوداً ومفعلاً مسبقاً في النظام؛ لا يتم إنشاء حساب Auth جديد من هذه الشاشة.</p>
           <form className="restaurant-member-add" onSubmit={addMember}>
@@ -442,9 +442,9 @@ export default function RestaurantManagement() {
           {!selected.members.length ? <p className="empty">لا توجد حسابات مطعم مرتبطة. يمكن أن يعمل المطعم عبر الإدارة أو الهاتف أو واتساب فقط.</p> : <div className="table-wrap"><table className="revenue-table restaurant-members-table"><thead><tr><th>الحساب</th><th>الهاتف / البريد</th><th>الصلاحية</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
             {selected.members.map(member => <tr key={member.user_id}><td>{member.full_name}<small dir="ltr">{member.user_id}</small></td><td>{member.phone ?? '—'}<small>{member.email ?? '—'}</small></td><td><select value={member.access_level} onChange={e => void saveMember(member.user_id, e.target.value as RestaurantMember['access_level'])}><option value="owner">مالك المطعم</option><option value="manager">مدير</option><option value="staff">موظف</option></select></td><td>{member.is_active ? 'نشط' : 'حساب موقوف'}</td><td><button className="secondary" disabled={busy || !member.is_active} onClick={() => void removeMember(member)}>إلغاء الربط</button></td></tr>)}
           </tbody></table></div>}
-        </section>
+        </section></details>
 
-        <section className="application-card restaurant-qr-card">
+<details className="restaurant-admin-disclosure"><summary className="restaurant-admin-disclosure-summary"><strong>رمز QR الثابت للمطعم</strong><small>{selected.qr?.public_code ? "متاح" : "غير متاح"}</small></summary>        <section className="application-card restaurant-qr-card">
           <div className="card-top"><div><h4>رمز QR الثابت للمطعم</h4><p className="muted">الرمز مرتبط بمعرّف عشوائي مستقل عن الاسم والرابط، لذلك يبقى ثابتاً عند تغييرهما.</p></div><span className="pill">{selected.qr?.public_code ? 'موجود' : 'غير متاح'}</span></div>
           <div className="restaurant-qr-campaign-controls">
             <label>مصدر QR <input value={qrCampaignSource} maxLength={50} onChange={event => setQrCampaignSource(event.target.value)} /></label>
@@ -463,7 +463,7 @@ export default function RestaurantManagement() {
           {qrTarget && <p className="restaurant-qr-url" dir="ltr">{qrTarget}</p>}
           <div className="product-actions"><button disabled={!qrImage} onClick={downloadQr}>تنزيل QR PNG</button><button className="secondary" disabled={!qrImage} onClick={printQr}>طباعة QR</button><button className="secondary" disabled={loading} onClick={() => void load()}>تحديث إحصاءات المسح</button></div>
           <small className="muted">لا يتم حفظ عنوان IP الخام. تُسجل عملية المسح ووقتها ومصدر اختياري فقط. يلزم إعداد عنوان موقع العملاء في متغير البيئة.</small>
-        </section>
+        </section></details>
       </div>}
     </div>
   </div>;
