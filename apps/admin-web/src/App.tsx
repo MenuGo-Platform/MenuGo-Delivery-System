@@ -996,6 +996,9 @@ export default function App() {
   }
 
   async function togglePricingRule(rule: PricingRule) {
+    if (rule.is_active && rule.zone_id && zones.some(zone => zone.id === rule.zone_id && zone.is_active) && !pricingRules.some(other => other.id !== rule.id && other.zone_id === rule.zone_id && other.is_active)) {
+      setMessage('لا يمكن إيقاف آخر قاعدة تسعير فعالة لمنطقة نشطة. أوقف المنطقة أولاً أو فعّل قاعدة بديلة.'); return;
+    }
     if (!restaurantAccess) { setMessage('تعديل أسعار التوصيل متاح للمالك والمدير فقط.'); return; }
     if (!supabase) return;
     setBusy(true);
