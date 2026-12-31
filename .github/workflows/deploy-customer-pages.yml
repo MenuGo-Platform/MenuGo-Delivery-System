@@ -91,6 +91,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_AUTH_SMS_CONFIGURED: ${{ vars.VITE_AUTH_SMS_CONFIGURED }}
 
       - name: Verify build outputs
         shell: bash
