@@ -13,7 +13,7 @@ const checks = [
   ['wallet shows earnings, cash custody and ledger history', wallet.includes('earnings_balance_syp') && wallet.includes('cash_due_syp') && wallet.includes('history')],
   ['driver app has no payout request action', !/driver_request_payout|submitPayoutRequest|payoutMethod|payoutDetails|إرسال طلب السحب/.test(driver + wallet)],
   ['wallet clearly states that driver withdrawals are not available in-app', wallet.includes('طلب السحب غير متاح من تطبيق السائق حالياً')],
-  ['admin payout requests are available only to finance access', /financeAccess && <button className=\{tab === 'driver_payouts'/.test(admin) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(admin)],
+  ['disabled admin payout queue stays hidden and its legacy component remains finance-guarded', !/<button className=\{tab === 'driver_payouts'/.test(admin) && /tab === 'driver_payouts' && financeAccess && <DriverPayoutRequests \/>/.test(admin)],
   ['admin payout component lists and reviews requests through protected RPCs', adminPayout.includes('admin_list_driver_payout_requests') && adminPayout.includes('admin_review_driver_payout_request')],
   ['live schema contains wallet, payout history and financial ledger', types.includes('driver_get_wallet:') && types.includes('driver_payout_requests:') && types.includes('financial_account_entries:')],
   ['driver payout request creation RPC is absent from live types', !types.includes('driver_request_payout:')],
