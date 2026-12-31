@@ -1119,7 +1119,6 @@ export default function App() {
               <button className={tab === 'revenue' ? 'active' : ''} onClick={() => setTab('revenue')}>العمولات ومصادر الدخل</button>
               {financeAccess && <button className={tab === 'finance' ? 'active' : ''} onClick={() => setTab('finance')}>الحسابات والتسويات</button>}
               {financeAccess && <button className={tab === 'payments' ? 'active' : ''} onClick={() => setTab('payments')}>التحصيل النقدي ({paymentOrders.filter(row => row.remaining_due_syp > 0).length})</button>}
-              {financeAccess && <button className={tab === 'driver_payouts' ? 'active' : ''} onClick={() => setTab('driver_payouts')}>طلبات سحب أرباح السائقين</button>}
               {financeAccess && <button className={tab === 'reports' ? 'active' : ''} onClick={() => setTab('reports')}>التقارير</button>}
             </div>
           </section>
