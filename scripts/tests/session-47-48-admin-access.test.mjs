@@ -196,7 +196,8 @@ test('admin Google OAuth button remains disabled until provider readiness is con
 test('admin can create inactive delivery zones and activate them after pricing is configured', () => {
   const app = read('apps/admin-web/src/App.tsx');
   const component = read('apps/admin-web/src/DeliveryZoneManagement.tsx');
-  assert.match(app, /restaurantAccess && <DeliveryZoneManagement \/>/);
+  assert.match(app, /restaurantAccess && <DeliveryZoneManagement onChanged=\{\(\) => void loadZones\(\)\} \/>/);
+  assert.match(component, /onChanged\?\.\(\)/);
   assert.match(app, /select\('id,name,is_active'\)\.order\('name'\)/);
   assert.match(app, /z\.is_active \? '' : ' \(غير فعالة\)'/);
   assert.match(component, /function polygonFromCoordinateLines/);
