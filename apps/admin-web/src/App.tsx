@@ -581,22 +581,6 @@ export default function App() {
     await loadRevenueData();
   }
 
-  async function toggleRevenueFeature(key: 'restaurant_subscriptions_enabled' | 'promotions_enabled') {
-    if (!revenueSettings) return;
-    const next = { ...revenueSettings, [key]: !revenueSettings[key] };
-    setRevenueSettings(next);
-    setBusy(true);
-    const { error } = await supabase!.rpc('admin_update_revenue_settings', {
-      p_default_commission_basis_points: next.default_restaurant_commission_basis_points,
-      p_restaurant_subscriptions_enabled: next.restaurant_subscriptions_enabled,
-      p_promotions_enabled: next.promotions_enabled,
-    });
-    setBusy(false);
-    if (error) { setMessage(`تعذر تحديث إعداد مصدر الدخل: ${error.message}`); await loadRevenueData(); return; }
-    setMessage('تم تحديث الإعداد وتسجيل التغيير.');
-    await loadRevenueData();
-  }
-
   async function saveRestaurantCommission(restaurant: RestaurantCommission) {
     if (!supabase) return;
     const percent = Number(commissionDrafts[restaurant.restaurant_id] ?? '');
@@ -1526,12 +1510,11 @@ export default function App() {
             <p className="muted revenue-help">تُطبّق على المطاعم غير المعلّمة بعمولة مخصصة. يمكن تخصيص عمولة مطعم بصورة مستقلة في إدارة المطاعم.</p>
             <button disabled={busy} onClick={()=>void saveRevenueSettings()}>حفظ نسبة العمولة</button>
           </div>
-          <h3>مصادر الدخل والخدمات المستقبلية</h3><p className="muted">رسوم الخدمة ورسوم المنطقة حقول مستقلة في قاعدة تسعير كل منطقة. رسم المنطقة يضاف مرة واحدة إلى أجرة التوصيل ويحفظ منفصلاً على الطلب والتقرير.</p>
-          <div className="settings-list">
-
-            <article className="settings-row"><div className="settings-copy"><strong>اشتراكات المطاعم</strong><p>تهيئة مستقبلية فقط؛ لا يوجد تحصيل اشتراكات أو فواتير ضمن هذه الجلسة.</p></div><div className="compact-actions"><span className={`pill ${revenueSettings.restaurant_subscriptions_enabled ? 'active' : ''}`}>{revenueSettings.restaurant_subscriptions_enabled ? 'مفعّلة' : 'متوقفة'}</span><button className="secondary" disabled={busy} onClick={()=>void toggleRevenueFeature('restaurant_subscriptions_enabled')}>{revenueSettings.restaurant_subscriptions_enabled ? 'إيقاف' : 'تفعيل'}</button></div></article>
-            <article className="settings-row"><div className="settings-copy"><strong>الترويج والإعلانات</strong><p>تهيئة مستقبلية فقط؛ لا توجد حملات مدفوعة أو فوترة إعلانية في هذه الجلسة.</p></div><div className="compact-actions"><span className={`pill ${revenueSettings.promotions_enabled ? 'active' : ''}`}>{revenueSettings.promotions_enabled ? 'مفعّلة' : 'متوقفة'}</span><button className="secondary" disabled={busy} onClick={()=>void toggleRevenueFeature('promotions_enabled')}>{revenueSettings.promotions_enabled ? 'إيقاف' : 'تفعيل'}</button></div></article>
-          </div>
+          <h3>مصادر الدخل</h3><p className="muted">رسوم الخدمة ورسوم المنطقة جزء من تسعير التوصيل. أما الاشتراكات والإعلانات المدفوعة فليستا جاهزتين للتحصيل أو الفوترة حالياً.</p>
+          <details className="revenue-future-options"><summary>ميزات مستقبلية — غير متاحة حالياً</summary><div className="settings-list">
+            <article className="settings-row"><div className="settings-copy"><strong>اشتراكات المطاعم</strong><p>لا توجد حالياً باقات أو فواتير أو تحصيل اشتراكات.</p></div><span className="pill">{revenueSettings.restaurant_subscriptions_enabled ? 'مخزّنة كمفعّلة — التنفيذ غير متاح' : 'غير مفعّلة'}</span></article>
+            <article className="settings-row"><div className="settings-copy"><strong>الإعلانات المدفوعة</strong><p>إدارة الحملات الإعلانية داخل المنصة منفصلة؛ لا توجد فوترة أو تحصيل للحملات المدفوعة.</p></div><span className="pill">{revenueSettings.promotions_enabled ? 'مخزّنة كمفعّلة — التنفيذ غير متاح' : 'غير مفعّلة'}</span></article>
+          </div></details>
           <h3>عمولات المطاعم</h3>
           {!restaurantCommissions.length ? <p className="empty">لا توجد مطاعم مسجلة بعد.</p> : <div className="settings-list">{restaurantCommissions.map(restaurant=><article className="settings-row" key={restaurant.restaurant_id}>
             <div className="settings-copy"><strong>{restaurant.restaurant_name}</strong><p>{commissionCustomDrafts[restaurant.restaurant_id] ? 'عمولة مخصصة لهذا المطعم' : 'يستخدم النسبة الافتراضية للشركة'}</p></div>
