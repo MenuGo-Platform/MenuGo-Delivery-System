@@ -148,6 +148,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
           grep -F "package: name='com.delivery.driver'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "versionCode='3'" "$RUNNER_TEMP/apk-badging.txt"
           sha256sum "$APK" | tee "$RUNNER_TEMP/apk-sha256.txt"
 
       - name: Upload verified APK for direct download

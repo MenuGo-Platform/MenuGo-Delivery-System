@@ -52,6 +52,9 @@ assert('Notification queue runs independently while dispatch and advertising rem
   && read('services/api/wrangler.toml').includes('crons = ["* * * * *"]')
   && /SCHEDULED_JOBS_ENABLED\s*=\s*"false"/.test(read('services/api/wrangler.toml'))
   && /SCHEDULED_NOTIFICATIONS_ENABLED\s*=\s*"true"/.test(read('services/api/wrangler.toml')));
+assert('Driver shows native notifications while the app is in the foreground', driver.includes('setNotificationHandler')
+  && driver.includes('shouldShowBanner: true') && driver.includes('shouldShowList: true')
+  && driver.includes('shouldPlaySound: true'));
 assert('Expo Android push payload targets the same high-priority native notification channel',
   worker.includes('channelId: "driver-tasks"') && worker.includes('priority: "high"') && worker.includes('sound: "default"'));
 assert('Admin UI can test, manage templates and retry', admin.includes('admin_queue_notification_test')

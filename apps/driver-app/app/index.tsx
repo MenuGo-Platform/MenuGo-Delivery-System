@@ -25,6 +25,16 @@ import type { Session } from '@supabase/supabase-js';
 import { formatSyp, parseSypAmount, normalizeDigits } from '@delivery/shared';
 import { supabase } from '../lib/supabase';
 import { LIVE_LOCATION_TASK } from '../tasks/live-location';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
 import DriverStatistics from '../components/DriverStatistics';
 
 type DriverRecord = {

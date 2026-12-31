@@ -8,7 +8,7 @@ APP_ENV = "production"
 CORS_ORIGIN = "https://menugo-platform.github.io"
 # Geoapify API base URL; ROUTING_API_KEY is stored as a Worker secret.
 ROUTING_BASE_URL = "https://api.geoapify.com/v1"
-# Cron events remain registered, but queue processing stays paused until explicitly enabled.
+# Keep dispatch and advertising paused; notification delivery has its own explicit switch.
 SCHEDULED_JOBS_ENABLED = "false"
 # Process verified user notification deliveries without enabling dispatch or advertising.
 SCHEDULED_NOTIFICATIONS_ENABLED = "true"
