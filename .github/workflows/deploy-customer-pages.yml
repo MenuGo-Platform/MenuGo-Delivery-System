@@ -49,6 +49,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_RESTAURANT_DELIVERY_API_URL: https://delivery-management-api.menugo-platform.workers.dev
           VITE_DIRECT_DELIVERY_API_URL: ${{ vars.VITE_DIRECT_DELIVERY_API_URL }}
+          VITE_CUSTOMER_APP_URL: https://menugo-platform.github.io/MenuGo-Delivery-System
         run: |
           set -euo pipefail
 
@@ -67,7 +68,12 @@ jobs:
             exit 1
           fi
 
-          echo "Supabase and restaurant delivery API variables verified."
+          if [ -z "$VITE_CUSTOMER_APP_URL" ]; then
+            echo "ERROR: VITE_CUSTOMER_APP_URL is missing"
+            exit 1
+          fi
+
+          echo "Supabase, delivery API and customer QR URL variables verified."
 
       - name: Build customer website
         run: pnpm --filter @delivery/customer-web build
@@ -85,6 +91,7 @@ jobs:
           VITE_BACKGROUND_JOBS_ENABLED: ${{ vars.VITE_BACKGROUND_JOBS_ENABLED }}
           VITE_AUTH_SMS_CONFIGURED: ${{ vars.VITE_AUTH_SMS_CONFIGURED }}
           VITE_DIRECT_DELIVERY_API_URL: ${{ vars.VITE_DIRECT_DELIVERY_API_URL }}
+          VITE_CUSTOMER_APP_URL: https://menugo-platform.github.io/MenuGo-Delivery-System
 
       - name: Build restaurant portal
         run: pnpm --filter @delivery/restaurant-web build
