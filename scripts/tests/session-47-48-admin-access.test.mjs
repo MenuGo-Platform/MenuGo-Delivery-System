@@ -161,3 +161,16 @@ test('customer Web Push stays unavailable without a public VAPID key and the bui
   assert.match(workflow, /VITE_WEB_PUSH_PUBLIC_KEY: \$\{\{ vars\.VITE_WEB_PUSH_PUBLIC_KEY \}\}/);
   assert.match(workflow, /VITE_WEB_PUSH_ENABLED: \$\{\{ vars\.VITE_WEB_PUSH_ENABLED \}\}/);
 });
+
+test('customer SMS, email and WhatsApp preferences cannot be enabled before provider and worker readiness', () => {
+  const component = read('apps/customer-web/src/NotificationPreferences.tsx');
+  const workflow = read('.github/workflows/deploy-customer-pages.yml');
+  assert.match(component, /backgroundJobsEnabled && import\.meta\.env\.VITE_SMS_NOTIFICATIONS_READY === 'true'/);
+  assert.match(component, /backgroundJobsEnabled && import\.meta\.env\.VITE_EMAIL_NOTIFICATIONS_READY === 'true'/);
+  assert.match(component, /backgroundJobsEnabled && import\.meta\.env\.VITE_WHATSAPP_NOTIFICATIONS_READY === 'true'/);
+  assert.match(component, /enabled && !externalChannelReady\[channel\]/);
+  assert.match(component, /!preferences\[option\.channel\] && !externalChannelReady\[option\.channel\]/);
+  assert.match(workflow, /VITE_SMS_NOTIFICATIONS_READY: \$\{\{ vars\.VITE_SMS_NOTIFICATIONS_READY \}\}/);
+  assert.match(workflow, /VITE_EMAIL_NOTIFICATIONS_READY: \$\{\{ vars\.VITE_EMAIL_NOTIFICATIONS_READY \}\}/);
+  assert.match(workflow, /VITE_WHATSAPP_NOTIFICATIONS_READY: \$\{\{ vars\.VITE_WHATSAPP_NOTIFICATIONS_READY \}\}/);
+});
