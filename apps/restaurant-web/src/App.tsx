@@ -22,6 +22,7 @@ const statusLabels: Record<string, string> = { pending: 'بانتظار مراج
 const emptyProduct = { name: '', description: '', category_id: '', price: '', sort_order: '0' };
 
 export default function App() {
+  const authSmsConfigured = import.meta.env.VITE_AUTH_SMS_CONFIGURED === 'true';
   const { notify } = useAppFeedback();
   const [session, setSession] = useState<Session | null>(null);
   const [phone, setPhone] = useState(''); const [code, setCode] = useState(''); const [sent, setSent] = useState(false);
@@ -137,6 +138,7 @@ export default function App() {
   useEffect(() => { if (selectedId) void loadOrders(selectedId); else { setOrders([]); setOrderItems([]); } }, [selectedId]);
 
   async function sendCode() {
+    if (!authSmsConfigured) return setMessage('الدخول بالهاتف متوقف حتى يتم إعداد مزود SMS واختباره في Supabase Auth.');
     if (!supabase) return setMessage('إعدادات Supabase غير مكتملة.');
     if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return setMessage('أدخل رقم الهاتف بالصيغة الدولية، مثال: +963...');
     setBusy(true); const { error } = await supabase.auth.signInWithOtp({ phone: phone.trim() }); setBusy(false);
@@ -218,7 +220,7 @@ export default function App() {
 
   return <main className="shell" dir="rtl">
     <header><img className="brand-mark" src={`${import.meta.env.BASE_URL}brand/menugo-mark.png`} alt="MenuGo"/><strong>{APP_NAME} — بوابة المطاعم</strong><span className="spacer" />{session && <button className="secondary" onClick={signOut}>تسجيل الخروج</button>}</header>
-    {!session ? <section className="hero"><p className="eyebrow">بوابة المطعم</p><h1>إدارة مطعمك وطلباتك</h1><p>سجّل الدخول برقم هاتفك، أو أنشئ حساباً ثم قدّم طلب ربط مطعمك بالمنصة.</p><div className="auth-card"><h2>الدخول برقم الهاتف</h2><label>رقم الهاتف الدولي</label><input dir="ltr" value={phone} onChange={e => setPhone(normalizeDigits(e.target.value))} placeholder="+963..." />{sent && <><label>رمز SMS</label><input dir="ltr" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} /></>}<button disabled={busy} onClick={sent ? verifyCode : sendCode}>{busy ? 'يرجى الانتظار' : sent ? 'تأكيد الرمز' : 'إرسال رمز الدخول'}</button>{message && <p role="status">{message}</p>}</div></section> : <section className="dashboard">
+    {!session ? <section className="hero"><p className="eyebrow">بوابة المطعم</p><h1>إدارة مطعمك وطلباتك</h1><p>سجّل الدخول برقم هاتفك، أو أنشئ حساباً ثم قدّم طلب ربط مطعمك بالمنصة.</p><div className="auth-card"><h2>الدخول برقم الهاتف</h2><label>رقم الهاتف الدولي</label><input dir="ltr" value={phone} onChange={e => setPhone(normalizeDigits(e.target.value))} placeholder="+963..." />{sent && <><label>رمز SMS</label><input dir="ltr" inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} /></>}{!authSmsConfigured && <p className="notice">تسجيل الدخول برمز SMS غير متاح حتى تأكيد إعداد مزود الرسائل في Supabase Auth.</p>}<button disabled={busy || !authSmsConfigured} onClick={sent ? verifyCode : sendCode}>{busy ? 'يرجى الانتظار' : sent ? 'تأكيد الرمز' : 'إرسال رمز الدخول'}</button>{message && <p role="status">{message}</p>}</div></section> : <section className="dashboard">
       <div className="section-head"><div><p className="eyebrow">حساب المطعم</p><h1>مطاعمي</h1><p>إدارة بيانات المطعم وقائمة الطعام. المطاعم غير المعتمدة لا يمكنها نشر المنتجات.</p></div></div>
       {notifications.length > 0 && <section className="restaurant-notification-inbox" aria-label="إشعارات المطعم">
         <div className="restaurant-notification-heading"><h2>إشعارات المطعم</h2><span>{notifications.filter(item => !item.read_at).length} غير مقروء</span></div>
