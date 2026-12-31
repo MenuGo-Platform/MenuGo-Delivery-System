@@ -487,3 +487,16 @@ p[role="alert"]{margin:12px 0;padding:11px 14px;border:1px solid #f0cfca;border-
 
 /* Keep restaurant administration focused on the basic profile; open secondary tools when needed. */
 .restaurant-admin-disclosure{display:block;margin:12px 0;border:1px solid var(--border,#e1e7ef);border-radius:14px;background:var(--surface,#fff);overflow:hidden}.restaurant-admin-disclosure-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;font-weight:700}.restaurant-admin-disclosure-summary::-webkit-details-marker{display:none}.restaurant-admin-disclosure-summary::after{content:'+';font-size:20px;line-height:1}.restaurant-admin-disclosure[open]>.restaurant-admin-disclosure-summary::after{content:'−'}.restaurant-admin-disclosure-summary small{font-weight:400;color:var(--muted,#667085)}.restaurant-admin-disclosure>.application-card,.restaurant-admin-disclosure>.restaurant-admin-section{margin:0;border:0;border-top:1px solid var(--border,#e1e7ef);border-radius:0;box-shadow:none}.restaurant-pending-disclosure[open]>.restaurant-admin-section{padding:16px}
+
+.delivery-zone-manager{margin:18px 0;padding:14px;border:1px solid #e8ebf1;border-radius:14px;background:#fafbfc}
+.delivery-zone-manager>summary{cursor:pointer;font-weight:700}
+.delivery-zone-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.delivery-zone-form label{display:grid;gap:6px;font-weight:600}
+.delivery-zone-form input,.delivery-zone-form textarea{width:100%;min-width:0;padding:10px 12px;border:1px solid #d5dce6;border-radius:9px;font:inherit;background:#fff}
+.delivery-zone-coordinates{grid-column:1/-1}
+.delivery-zone-form button{grid-column:1/-1;padding:11px 15px;border:0;border-radius:10px;background:#312e81;color:white;font:inherit;font-weight:700;cursor:pointer}
+.delivery-zone-list{display:grid;gap:8px}
+.delivery-zone-list article{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #edf0f4;border-radius:10px;background:#fff}
+.delivery-zone-list article>div{display:grid;gap:4px}
+.delivery-zone-list small{color:#778195}
+@media(max-width:620px){.delivery-zone-form{grid-template-columns:1fr}.delivery-zone-coordinates{grid-column:auto}.delivery-zone-list article{align-items:flex-start;flex-direction:column}}
