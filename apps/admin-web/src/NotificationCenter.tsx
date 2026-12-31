@@ -46,6 +46,7 @@ const statusLabels: Record<string, string> = { not_configured: 'غير مضبو�
 const deliveryLabels: Record<string, string> = { queued: 'بانتظار الإرسال', sent: 'قبله مزود الخدمة', failed: 'فشل نهائياً', skipped: 'تم التجاوز' };
 
 export default function NotificationCenter() {
+  const notificationWorkerEnabled = import.meta.env.VITE_NOTIFICATION_WORKER_ENABLED === 'true';
   const [payload, setPayload] = useState<CenterPayload>({ channels: [], templates: [], deliveries: [] });
   const [drafts, setDrafts] = useState<Record<Channel, { is_enabled: boolean; integration_status: ChannelSetting['integration_status'] }>>({
     push: { is_enabled: false, integration_status: 'not_configured' },
@@ -112,6 +113,7 @@ export default function NotificationCenter() {
   }
 
   async function testChannel(channel: Channel) {
+    if (!notificationWorkerEnabled) { setMessage('اختبار الإرسال متوقف حالياً لأن العامل المجدول لمعالجة الإشعارات متوقف.'); return; }
     if (!supabase) return;
     setTesting(channel); setMessage('');
     const { error } = await supabase.rpc('admin_queue_notification_test', { p_channel: channel });
@@ -182,12 +184,13 @@ export default function NotificationCenter() {
               <small>لا تستخدم رمز جهاز عميل أو سائق. سيُرسل الاختبار إلى الجهاز المرتبط بحساب المدير فقط.</small>
             </div>}
             <div className="notification-channel-actions">
-              <button className="secondary" disabled={saving || testing !== null || setting?.integration_status === 'disabled'} onClick={() => void testChannel(channel)}>{testing === channel ? 'جارٍ تجهيز الاختبار...' : 'إرسال اختبار إلى حسابي'}</button>
+              <button className="secondary" disabled={saving || testing !== null || !notificationWorkerEnabled || setting?.integration_status === 'disabled' || setting?.integration_status === 'not_configured'} onClick={() => void testChannel(channel)}>{testing === channel ? 'جارٍ تجهيز الاختبار...' : 'إرسال اختبار إلى حسابي'}</button>
               <button disabled={saving || testing !== null || (draft.is_enabled && draft.integration_status !== 'verified')} onClick={() => void saveChannel(channel)}>حفظ إعداد القناة</button>
             </div>
           </article>;
         })}
       </div>
+      {!notificationWorkerEnabled && <p className="notification-center-warning">اختبار الإرسال متوقف مؤقتاً: العامل المجدول لمعالجة طوابير الإشعارات غير مفعّل في بيئة النشر.</p>}
       <p className="notification-center-warning">أرسل اختباراً إلى حساب المدير أولاً. لا يسمح النظام باعتماد القناة «تم التحقق» إلا بعد تسجيل نجاح اختبار خلال آخر 24 ساعة. لا يرسل الاختبار إلى عميل أو سائق آخر.</p>
     </section></details>
 
