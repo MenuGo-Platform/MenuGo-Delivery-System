@@ -390,7 +390,6 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!supabase || !session?.user.id) {
       setSystemAdminMessages([]);
-      setDriverNotificationPreferences({ push: false });
       return;
     }
     const userId = session.user.id;
