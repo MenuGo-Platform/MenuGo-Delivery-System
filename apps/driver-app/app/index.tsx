@@ -214,7 +214,7 @@ remove profile password and manufacturer state  const [vehicleModel, setVehicleM
     if (!supabase) return;
     const { data: driverData, error: driverError } = await supabase
       .from('drivers')
-      .select('id,vehicle_id,approval_status,employment_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
+      .select('id,vehicle_id,approval_status,employment_status,availability_status,vehicles(vehicle_type,model,color,plate_number)')
       .eq('user_id', userId)
       .maybeSingle();
 
@@ -365,7 +365,7 @@ remove profile password and manufacturer state  const [vehicleModel, setVehicleM
       const { data: application } = await supabase!.from('driver_applications') .select('city,governorate,vehicle_type,vehicle_plate_number,vehicle_model,vehicle_color').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       const { data: pendingRequest } = await supabase!.from('driver_profile_change_requests').select('status').eq('user_id', session.user.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
-      const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
+      const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; model?: string | null; color?: string | null } | null;
       const values = {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
         phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '', governorate: application?.governorate ?? '',
