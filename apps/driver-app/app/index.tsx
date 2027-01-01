@@ -612,7 +612,7 @@ useEffect(() => {
               notificationBody: assignmentId
                 ? 'يتم تحديث موقعك بدقة أعلى للعميل أثناء تنفيذ هذه المهمة، وللإدارة ضمن خريطة السائقين.'
                 : 'يتم تحديث موقعك للإدارة ما دمت في حالة استقبال الطلبات.',
-              notificationColor: '#0f766e',
+              notificationColor: '#176a46',
             },
           });
           if (!cancelled) setLiveTrackingStatus(assignmentId
@@ -1163,7 +1163,7 @@ async function enablePushNotifications(): Promise<boolean> {
   const unreadNotificationsCount = systemAdminMessages.filter(item => !item.read_at).length;
 
   if (loading) {
-    return <SafeAreaView style={styles.page}><ActivityIndicator size="large" color="#0f766e" /></SafeAreaView>;
+    return <SafeAreaView style={styles.page}><ActivityIndicator size="large" color="#176a46" /></SafeAreaView>;
   }
 
   if (!supabase) {
@@ -1313,7 +1313,7 @@ async function enablePushNotifications(): Promise<boolean> {
         </View>
         <View style={styles.card}>
           <View style={{alignItems:'center', gap:10, marginBottom:12}}>
-            {avatarPreview ? <Image source={{uri:avatarPreview}} style={{width:104,height:104,borderRadius:52}} /> : <View style={{width:104,height:104,borderRadius:52,backgroundColor:'#e6f4f1',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:34,color:'#0f766e'}}>👤</Text></View>}
+            {avatarPreview ? <Image source={{uri:avatarPreview}} style={{width:104,height:104,borderRadius:52}} /> : <View style={{width:104,height:104,borderRadius:52,backgroundColor:'#e6f4f1',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:34,color:'#176a46'}}>👤</Text></View>}
             <TouchableOpacity style={styles.secondaryButton} onPress={() => void chooseDriverPhoto()}><Text style={styles.secondaryButtonText}>اختيار صورة السائق (اختياري)</Text></TouchableOpacity>
             {!!avatarSelectionNotice && <Text style={styles.small}>{avatarSelectionNotice}</Text>}
           </View>
@@ -1502,10 +1502,10 @@ async function enablePushNotifications(): Promise<boolean> {
             <Text style={styles.sectionTitle}>خريطة المهمة</Text>
             <TouchableOpacity style={styles.secondaryButton} onPress={() => void focusDriverMapOnCurrentLocation()}><Text style={styles.secondaryButtonText}>تحديد موقعي على الخريطة</Text></TouchableOpacity>
             <MapView ref={driverMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.driverMap} initialRegion={region} showsUserLocation showsMyLocationButton>
-              {driverMapPosition && <Marker coordinate={driverMapPosition} title="موقعي الحالي" pinColor="#0f766e" />}
+              {driverMapPosition && <Marker coordinate={driverMapPosition} title="موقعي الحالي" pinColor="#176a46" />}
               {pickup && <Marker coordinate={pickup} title="نقطة الاستلام" pinColor="#2563eb" />}
               {dropoff && <Marker coordinate={dropoff} title="نقطة التسليم" pinColor="#dc2626" />}
-              {points.length > 1 && <Polyline coordinates={points} strokeColor="#0f766e" strokeWidth={4} lineDashPattern={[8, 5]} />}
+              {points.length > 1 && <Polyline coordinates={points} strokeColor="#176a46" strokeWidth={4} lineDashPattern={[8, 5]} />}
             </MapView>
             <Text style={styles.small}>الخط الظاهر يربط النقاط تقريبياً، وليس توجيهاً آلياً على الطرق.</Text>
           </View>;
@@ -1652,7 +1652,7 @@ const styles = StyleSheet.create({
   reasonChoice: { borderWidth: 1, borderColor: '#cbd5e1', padding: 10, borderRadius: 9 },
   proofPreview: { gap: 8, marginVertical: 8, alignItems: 'flex-start' },
   proofImage: { width: 180, height: 130, borderRadius: 10, backgroundColor: '#e5e7eb' },
-  reasonSelected: { backgroundColor: '#ccfbf1', borderColor: '#0f766e' },
+  reasonSelected: { backgroundColor: '#e7f4eb', borderColor: '#176a46' },
   reasonText: { color: '#334155', textAlign: 'right', fontWeight: '700' },
   content: { padding: 18, paddingBottom: 36, gap: 14 },
   keyboardArea: { flex: 1 },
@@ -1681,19 +1681,19 @@ const styles = StyleSheet.create({
   inboxMessageStatus: { color: '#718579', fontSize: 11, fontWeight: '700', backgroundColor: '#eff4f0', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
   inboxMessageStatusUnread: { color: '#165b3b', backgroundColor: '#e2f3e8' },
   inboxTapHint: { color: '#287249', textAlign: 'right', fontSize: 12, fontWeight: '700' },
-  kicker: { color: '#0f766e', fontWeight: '800', textAlign: 'right', marginBottom: 6 },
+  kicker: { color: '#176a46', fontWeight: '800', textAlign: 'right', marginBottom: 6 },
   title: { fontSize: 26, fontWeight: '800', color: '#152238', textAlign: 'right' },
   body: { color: '#64748b', fontSize: 14, lineHeight: 24, textAlign: 'right' },
   label: { color: '#334155', fontWeight: '700', textAlign: 'right', fontSize: 13 },
   input: { borderWidth: 1, borderColor: '#d8e0ea', borderRadius: 11, padding: 13, fontSize: 16, color: '#152238', marginBottom: 8 },
-  primaryButton: { backgroundColor: '#0f766e', padding: 14, borderRadius: 11, alignItems: 'center', marginTop: 6 },
+  primaryButton: { backgroundColor: '#176a46', padding: 14, borderRadius: 11, alignItems: 'center', marginTop: 6 },
   primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   secondaryButton: { backgroundColor: '#eef2f7', borderRadius: 10, padding: 12, marginTop: 8 },
   secondaryButtonText: { color: '#172033', fontWeight: '800', textAlign: 'center' },
   preferenceTitle: { color: '#334155', fontWeight: '800', textAlign: 'right', marginTop: 10 },
   vehicleChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
   vehicleChoice: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 },
-  vehicleChoiceSelected: { backgroundColor: '#0f766e', borderColor: '#0f766e' },
+  vehicleChoiceSelected: { backgroundColor: '#176a46', borderColor: '#176a46' },
   vehicleChoiceText: { color: '#334155', fontWeight: '600' },
   vehicleChoiceTextSelected: { color: '#ffffff' },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#edf0f4', paddingTop: 8 },
@@ -1704,22 +1704,22 @@ const styles = StyleSheet.create({
   message: { color: '#b45309', textAlign: 'right', lineHeight: 22, backgroundColor: '#fff7ed', padding: 10, borderRadius: 10 },
   sectionTitle: { color: '#152238', fontSize: 18, fontWeight: '800', textAlign: 'right' },
   statusCard: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#dce7e7' },
-  statusValue: { color: '#0f766e', fontSize: 20, fontWeight: '800', textAlign: 'right' },
+  statusValue: { color: '#176a46', fontSize: 20, fontWeight: '800', textAlign: 'right' },
   small: { color: '#64748b', fontSize: 12, textAlign: 'right', marginTop: 4 },
-  link: { color: '#0f766e', fontWeight: '800', padding: 8 },
-  orderNumber: { color: '#0f766e', fontSize: 19, fontWeight: '800', textAlign: 'right' },
+  link: { color: '#176a46', fontWeight: '800', padding: 8 },
+  orderNumber: { color: '#176a46', fontSize: 19, fontWeight: '800', textAlign: 'right' },
   detail: { color: '#334155', textAlign: 'right', lineHeight: 23, fontSize: 14 },
   note: { color: '#7c2d12', backgroundColor: '#fff7ed', padding: 11, borderRadius: 10, textAlign: 'right', lineHeight: 22 },
   item: { color: '#475569', textAlign: 'right', lineHeight: 22 },
   progress: { backgroundColor: '#ecfeff', padding: 12, borderRadius: 10 },
   progressText: { color: '#155e75', textAlign: 'right', fontWeight: '700' },
   emptyCard: { backgroundColor: '#fff', padding: 20, borderRadius: 18, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#e5eaf1' },
-  contactCard: { backgroundColor: '#ecfdf5', borderRadius: 12, padding: 12, marginVertical: 10, gap: 8 },
+  contactCard: { backgroundColor: '#edf7f0', borderRadius: 12, padding: 12, marginVertical: 10, gap: 8 },
   offerCard: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#99d6cf' },
-  offerTag: { color: '#0f766e', fontWeight: '800', textAlign: 'right' },
+  offerTag: { color: '#176a46', fontWeight: '800', textAlign: 'right' },
   deadline: { color: '#b45309', fontWeight: '800', textAlign: 'right', backgroundColor: '#fffbeb', padding: 10, borderRadius: 9 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  acceptButton: { flex: 1, backgroundColor: '#0f766e', padding: 13, borderRadius: 10, alignItems: 'center' },
+  acceptButton: { flex: 1, backgroundColor: '#176a46', padding: 13, borderRadius: 10, alignItems: 'center' },
   rejectButton: { minWidth: 92, backgroundColor: '#f1f5f9', padding: 13, borderRadius: 10, alignItems: 'center' },
   actionText: { color: '#fff', fontWeight: '800' },
   rejectText: { color: '#334155', fontWeight: '800' },
