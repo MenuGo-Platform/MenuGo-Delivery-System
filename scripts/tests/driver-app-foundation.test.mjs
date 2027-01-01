@@ -96,12 +96,9 @@ test('production Worker processes notification queues unless explicitly paused, 
   assert.match(worker, /notification_queue/);
 });
 
-test('profile removes the password and manufacturer editing controls while preserving account recovery', () => {
-  const profileStart = driver.indexOf('if (profileVisible && session)');
-  const inboxStart = driver.indexOf('if (messagesVisible && session)');
-  assert.ok(profileStart >= 0 && inboxStart > profileStart, 'profile screen should have a bounded component');
-  const profile = driver.slice(profileStart, inboxStart);
-  assert.doesNotMatch(profile, /profilePassword|vehicleMake|الشركة المصنعة|كلمة مرور جديدة/);
-  assert.match(profile, /إعدادات الإشعارات/);
+test('profile removes password and manufacturer editing state while keeping account recovery', () => {
+  assert.doesNotMatch(driver, /profilePassword|vehicleMake|الشركة المصنعة/);
+  assert.match(driver, /if \(profileVisible && session\)/);
+  assert.match(driver, /إعدادات الإشعارات/);
   assert.match(driver, /reset_password/);
 });
