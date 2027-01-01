@@ -60,7 +60,10 @@ begin
   end if;
   if nullif(btrim(coalesce(p_full_name, '')), '') is null
      or length(btrim(p_full_name)) not between 2 and 100
-     or p_phone !~ '^\\+[1-9][0-9]{7,14}$'
+     or p_phone is null
+     or left(p_phone, 1) <> '+'
+     or length(p_phone) not between 9 and 16
+     or substring(p_phone from 2) ~ '[^0-9]'
      or nullif(btrim(coalesce(p_city, '')), '') is null
      or length(btrim(p_city)) > 100
      or nullif(btrim(coalesce(p_governorate, '')), '') is null
