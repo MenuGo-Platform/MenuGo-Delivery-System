@@ -3,7 +3,7 @@
     "name": "MenuGo Driver",
     "slug": "menugo-driver",
     "scheme": "deliverydriver",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
@@ -60,7 +60,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#145c3d"
       },
-      "versionCode": 4
+      "versionCode": 5
     },
     "ios": {
       "bundleIdentifier": "com.delivery.driver",
