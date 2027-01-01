@@ -89,7 +89,7 @@ jobs:
           if (!firebaseFile) throw new Error('Expo did not resolve android.googleServicesFile.');
           if (!fs.existsSync(path.resolve(process.cwd(), firebaseFile))) throw new Error('Firebase file is missing from the build workspace.');
           if (config.android?.package !== 'com.delivery.driver') throw new Error('Unexpected Android package.');
-          if (Number(config.android?.versionCode) < 3) throw new Error('Android versionCode must be at least 4.');
+          if (Number(config.android?.versionCode) !== 5) throw new Error('Android versionCode must be exactly 5 for this release.');
           if (config.extra?.eas?.projectId !== expectedProjectId) throw new Error('Resolved EAS project ID does not match MenuGo Driver.');
           const plugin = (config.plugins || []).find((item) => Array.isArray(item) && item[0] === 'expo-notifications');
           if (plugin?.[1]?.defaultChannel !== 'driver-tasks') throw new Error('Expo default notification channel must be driver-tasks.');
@@ -148,7 +148,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
           grep -F "package: name='com.delivery.driver'" "$RUNNER_TEMP/apk-badging.txt"
-          grep -F "versionCode='4'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -F "versionCode='5'" "$RUNNER_TEMP/apk-badging.txt"
           sha256sum "$APK" | tee "$RUNNER_TEMP/apk-sha256.txt"
 
       - name: Upload verified APK for direct download
