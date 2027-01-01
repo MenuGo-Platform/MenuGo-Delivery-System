@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
@@ -13,7 +14,6 @@ import {
   KeyboardAvoidingView,
   SafeAreaView,
   ScrollView,
-  Switch,
   Platform,
   StyleSheet,
   Text,
@@ -189,15 +189,15 @@ export default function HomeScreen() {
   const [secondsNow, setSecondsNow] = useState(Date.now());
   const [phoneQuoteAmount, setPhoneQuoteAmount] = useState('');
   const [directPurchaseAmount, setDirectPurchaseAmount] = useState('');
-  const [pushRegistrationStatus, setPushRegistrationStatus] = useState('لم يتم تفعيل إشعارات الجهاز بعد.');
+  const [pushRegistrationStatus, setPushRegistrationStatus] = useState('يتم إعداد إشعارات الهاتف تلقائياً بعد تسجيل الدخول.');
+  const [pushPermissionGranted, setPushPermissionGranted] = useState<boolean | null>(null);
   const [systemAdminMessages, setSystemAdminMessages] = useState<DriverNotification[]>([]);
-  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false });
-  const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
-  const [preferenceMessage, setPreferenceMessage] = useState('');
-  const [notificationSettingsVisible, setNotificationSettingsVisible] = useState(false);
+  const [messagesVisible, setMessagesVisible] = useState(false);
   const [highlightedMessageEventKey, setHighlightedMessageEventKey] = useState<string | null>(null);
-  const [messagesSectionY, setMessagesSectionY] = useState<number | null>(null);
-  const [notificationScrollRequest, setNotificationScrollRequest] = useState(0);
+  const [governoratePickerVisible, setGovernoratePickerVisible] = useState(false);
+  const [profileGovernoratePickerVisible, setProfileGovernoratePickerVisible] = useState(false);
+  const [dashboardLoadError, setDashboardLoadError] = useState<string | null>(null);
+  const pushRegistrationInFlight = useRef(false);
   const [profileVisible, setProfileVisible] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
@@ -205,9 +205,7 @@ export default function HomeScreen() {
   const [profileGovernorate, setProfileGovernorate] = useState('');
   const [profileOriginal, setProfileOriginal] = useState<Record<string, string>>({});
   const [profileChangeStatus, setProfileChangeStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
-  const [profilePassword, setProfilePassword] = useState('');
-  const [vehicleMake, setVehicleMake] = useState('');
-  const [vehicleModel, setVehicleModel] = useState('');
+remove profile password and manufacturer state  const [vehicleModel, setVehicleModel] = useState('');
   const [vehicleColor, setVehicleColor] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -222,9 +220,11 @@ export default function HomeScreen() {
       .maybeSingle();
 
     if (driverError) {
+      setDashboardLoadError('تعذر تحميل ملف السائق من الخادم. تحقق من الاتصال ثم أعد المحاولة.');
       setMessage(driverError.message);
       return;
     }
+    setDashboardLoadError(null);
 
     if (!driverData) {
       setDriver(null);
@@ -320,25 +320,39 @@ export default function HomeScreen() {
       setLoading(false);
       return;
     }
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    let active = true;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       if (!nextSession) {
+        setDriver(null);
+        setAssignments([]);
+        setApplicationStatus(null);
+        setDashboardLoadError(null);
+        setLoading(false);
+      } else if (event === 'SIGNED_IN') {
+        setLoading(true);
         setDriver(null);
         setAssignments([]);
         setApplicationStatus(null);
       }
     });
     supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
       setSession(data.session);
+      if (data.session) setLoading(true);
+      else setLoading(false);
+    }).catch(() => {
+      if (!active) return;
       setLoading(false);
+      setMessage('تعذر استعادة جلسة تسجيل الدخول. حاول تسجيل الدخول مجدداً.');
     });
-    return () => listener.subscription.unsubscribe();
+    return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
     if (!supabase || !session?.user.id) {
-      setProfileName(''); setProfilePhone(''); setProfilePassword(''); setProfileCity(''); setProfileGovernorate(''); setProfileOriginal({}); setProfileChangeStatus(null);
-      setVehicleMake(''); setVehicleModel(''); setVehicleColor('');
+      setProfileName(''); setProfilePhone(''); setProfileCity(''); setProfileGovernorate(''); setProfileOriginal({}); setProfileChangeStatus(null);
+      setVehicleModel(''); setVehicleColor('');
       setProfileVisible(false);
       return;
     }
@@ -346,9 +360,9 @@ export default function HomeScreen() {
     const loadProfile = async () => {
       const { data } = await supabase!.from('profiles').select('full_name,phone,avatar_url').eq('id', session.user.id).maybeSingle();
       if (!active) return;
-      const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,make,model,color)').eq('user_id', session.user.id).maybeSingle();
+      const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,model,color)').eq('user_id', session.user.id).maybeSingle();
       if (!active) return;
-      const { data: application } = await supabase!.from('driver_applications') .select('city,governorate,vehicle_type,vehicle_plate_number').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data: application } = await supabase!.from('driver_applications') .select('city,governorate,vehicle_type,vehicle_plate_number,vehicle_model,vehicle_color').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       const { data: pendingRequest } = await supabase!.from('driver_profile_change_requests').select('status').eq('user_id', session.user.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
       const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
@@ -356,13 +370,13 @@ export default function HomeScreen() {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
         phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '', governorate: application?.governorate ?? '',
         vehicle_type: currentVehicle?.vehicle_type ?? application?.vehicle_type ?? 'car', plate_number: currentVehicle?.plate_number ?? application?.vehicle_plate_number ?? '',
-        make: currentVehicle?.make ?? '', model: currentVehicle?.model ?? '', color: currentVehicle?.color ?? '',
+        model: currentVehicle?.model ?? application?.vehicle_model ?? '', color: currentVehicle?.color ?? application?.vehicle_color ?? '',
       };
       setProfileOriginal(values);
       setProfileName(values.full_name); setProfilePhone(values.phone); setProfileCity(values.city); setProfileGovernorate(values.governorate);
       setAvatarPreview(data?.avatar_url ?? null);
       setVehicleType(values.vehicle_type as 'bicycle'|'motorcycle'|'car'|'van'|'other');
-      setPlateNumber(values.plate_number); setVehicleMake(values.make); setVehicleModel(values.model); setVehicleColor(values.color);
+      setPlateNumber(values.plate_number); setVehicleModel(values.model); setVehicleColor(values.color);
       setProfileChangeStatus(pendingRequest?.status === 'pending' ? 'pending' : null);
     };
     void loadProfile();
@@ -378,24 +392,16 @@ export default function HomeScreen() {
     const userId = session.user.id;
     let active = true;
     const refreshNotifications = async () => {
-      const [notificationResult, preferenceResult] = await Promise.all([
-        supabase!.from('notifications').select('id,title,body,read_at,created_at,event_key,data')
-          .eq('user_id', userId).eq('channel', 'in_app').order('created_at', { ascending: false }).limit(60),
-        supabase!.rpc('get_my_notification_preferences'),
-      ]);
+      const { data, error } = await supabase!.from('notifications')
+        .select('id,title,body,read_at,created_at,event_key,data')
+        .eq('user_id', userId).eq('channel', 'in_app')
+        .order('created_at', { ascending: false }).limit(100);
       if (!active) return;
-      const messages = (notificationResult.data ?? []).filter((item) => {
-        const metadata = item.data && typeof item.data === 'object' && !Array.isArray(item.data)
-          ? item.data as Record<string, unknown> : {};
-        const eventKey = typeof item.event_key === 'string' ? item.event_key : '';
-        return eventKey.startsWith('admin_message:') || eventKey.startsWith('system_message:')
-          || metadata.audience === 'all_drivers' || metadata.audience === 'single_driver';
-      });
-      setSystemAdminMessages(messages as DriverNotification[]);
-      if (!preferenceResult.error && preferenceResult.data) {
-        const data = preferenceResult.data as Record<string, boolean>;
-        setDriverNotificationPreferences({ push: Boolean(data.push) });
+      if (error) {
+        setMessage('تعذر تحديث صندوق الرسائل. تحقق من الاتصال ثم أعد المحاولة.');
+        return;
       }
+      setSystemAdminMessages((data ?? []) as DriverNotification[]);
     };
     void refreshNotifications();
     const notificationChannel = supabase.channel(`driver-notifications-${userId}`)
@@ -412,10 +418,11 @@ export default function HomeScreen() {
       if (!data) return;
       const eventKey = typeof data.event_key === 'string' ? data.event_key : null;
       const isMessage = Boolean(eventKey?.startsWith('admin_message:') || eventKey?.startsWith('system_message:')
-        || data.audience === 'all_drivers' || data.audience === 'single_driver');
+        || data.audience === 'all_drivers' || data.audience === 'single_driver'
+        || typeof data.notification_id === 'string');
       if (!isMessage) return;
       setHighlightedMessageEventKey(eventKey);
-      setNotificationScrollRequest(request => request + 1);
+      setMessagesVisible(true);
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(openNotificationTarget);
     void Notifications.getLastNotificationResponseAsync()
@@ -424,12 +431,7 @@ export default function HomeScreen() {
     return () => { active = false; subscription.remove(); };
   }, []);
 
-  useEffect(() => {
-    if (!notificationScrollRequest || messagesSectionY === null) return;
-    driverScrollRef.current?.scrollTo({ y: Math.max(0, messagesSectionY - 12), animated: true });
-  }, [notificationScrollRequest, messagesSectionY]);
-
-  async function markDriverNotificationRead(notificationId: string) {
+remove scroll-to-inline-inbox effect  async function markDriverNotificationRead(notificationId: string) {
     if (!supabase || !session?.user.id) return;
     const readAt = new Date().toISOString();
     const { error } = await supabase.from('notifications').update({ read_at: readAt })
@@ -437,25 +439,21 @@ export default function HomeScreen() {
     if (!error) setSystemAdminMessages(items => items.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
   }
 
-  async function updateDriverNotificationPreference(channel: DriverNotificationChannel, enabled: boolean) {
-    if (!supabase) return;
-    setPreferenceSaving(channel); setPreferenceMessage('');
-    const { error } = await supabase.rpc('set_my_notification_preference', { p_channel: channel, p_enabled: enabled });
-    setPreferenceSaving(null);
-    if (error) { setPreferenceMessage(error.message); return; }
-    setDriverNotificationPreferences(current => ({ ...current, [channel]: enabled }));
-    setPreferenceMessage('تم حفظ تفضيلات الإشعارات.');
-  }
-
-  useEffect(() => {
+remove push opt-in RPC  useEffect(() => {
     if (!session?.user.id) return;
     let active = true;
-    const refresh = async () => {
-      if (active) await loadDashboard(session.user.id);
+    const refresh = async (initial = false) => {
+      if (!active) return;
+      if (initial) setLoading(true);
+      try {
+        await loadDashboard(session.user.id);
+      } finally {
+        if (active && initial) setLoading(false);
+      }
     };
-    void refresh();
+    void refresh(true);
     // Polling keeps offers refreshed even when a device temporarily misses realtime events.
-    const poll = setInterval(() => { void refresh(); }, 10000);
+    const poll = setInterval(() => { void refresh(false); }, 10000);
     const clock = setInterval(() => setSecondsNow(Date.now()), 1000);
     return () => {
       active = false;
@@ -463,6 +461,22 @@ export default function HomeScreen() {
       clearInterval(clock);
     };
   }, [session?.user.id, loadDashboard]);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setPushPermissionGranted(null);
+      return;
+    }
+    let active = true;
+    const register = async () => {
+      if (active) await enablePushNotifications();
+    };
+    void register();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void register();
+    });
+    return () => { active = false; subscription.remove(); };
+  }, [session?.user.id]);
 
   // The location lifecycle below keeps an available driver visible to operations
   // and shares assignment-specific coordinates with the customer only during delivery.
@@ -485,7 +499,6 @@ export default function HomeScreen() {
   const [activeOrderContact, setActiveOrderContact] = useState<ActiveOrderContact | null>(null);
   const [driverMapPosition, setDriverMapPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const driverMapRef = useRef<MapView | null>(null);
-  const driverScrollRef = useRef<any>(null);
   const [failureReason, setFailureReason] = useState('تعذر الوصول إلى العميل');
   const [deliveryOtp, setDeliveryOtp] = useState('');
   const [deliveryProof, setDeliveryProof] = useState<{ uri: string; mimeType: string } | null>(null);
@@ -642,87 +655,58 @@ export default function HomeScreen() {
     }
   }, [offeredAssignments, session?.user.id, loadDashboard]);
 
-  async function registerAdminPushTestDevice() {
-    if (!supabase || !session?.user.id) {
-      setPushRegistrationStatus('سجّل الدخول بحساب المالك أو المدير أولاً.');
-      return;
-    }
+remove separate admin push test flow  async function enablePushNotifications(): Promise<boolean> {
+    if (!supabase || !session?.user.id || pushRegistrationInFlight.current) return false;
+    pushRegistrationInFlight.current = true;
     try {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('driver-tasks', {
-          name: 'إشعارات MenuGo للطلبات والمهام',
+          name: 'إشعارات MenuGo للطلبات والرسائل',
           importance: Notifications.AndroidImportance.MAX,
           sound: 'default',
           vibrationPattern: [0, 250, 250, 250],
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
         });
       }
-      const current = await Notifications.getPermissionsAsync();
-      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setPushRegistrationStatus('لم تمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الجهاز ثم إعادة المحاولة.');
-        return;
+      let permission = await Notifications.getPermissionsAsync();
+      if (permission.status !== 'granted' && permission.canAskAgain) {
+        permission = await Notifications.requestPermissionsAsync();
       }
+      if (permission.status !== 'granted') {
+        setPushPermissionGranted(false);
+        setPushRegistrationStatus(permission.canAskAgain
+          ? 'إذن الإشعارات لم يُمنح بعد. سيطلبه النظام حتى تصلك الطلبات والرسائل.'
+          : 'إشعارات التطبيق محظورة من إعدادات الهاتف. افتح إعدادات التطبيق وفعّل السماح بالإشعارات.');
+        return false;
+      }
+      setPushPermissionGranted(true);
       const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
         || Constants.easConfig?.projectId
         || Constants.expoConfig?.extra?.eas?.projectId;
       if (!projectId) {
-        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. أضف EXPO_PUBLIC_EAS_PROJECT_ID قبل بناء التطبيق.');
-        return;
-      }
-      const token = await Notifications.getExpoPushTokenAsync({ projectId });
-      const { error } = await supabase.rpc('admin_register_notification_test_push_token', {
-        p_token: token.data,
-        p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
-      });
-      if (error) {
-        setPushRegistrationStatus(`تعذر تسجيل جهاز الشركة. تأكد من أنك مالك أو مدير وأن هذا الجهاز غير مسجل لحساب عميل أو سائق: ${error.message}`);
-        return;
-      }
-      setPushRegistrationStatus('تم تسجيل هذا الجهاز كجهاز اختبار تابع للشركة على حساب المدير. يمكنك الآن إرسال اختبار Push من لوحة الإدارة.');
-    } catch (error) {
-      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر إعداد جهاز اختبار Push.');
-    }
-  }
-
-  async function enablePushNotifications(): Promise<boolean> {
-    if (!supabase || !session?.user.id) return false;
-    try {
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('driver-tasks', {
-          name: 'إشعارات MenuGo للطلبات والمهام',
-          importance: Notifications.AndroidImportance.MAX,
-          sound: 'default',
-          vibrationPattern: [0, 250, 250, 250],
-        });
-      }
-      const current = await Notifications.getPermissionsAsync();
-      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setPushRegistrationStatus('لم تمنح إذن الإشعارات. فعّل الإذن حتى تتمكن من استقبال عروض الطلبات أثناء إطفاء الشاشة.');
-        return false;
-      }
-      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
-        || Constants.easConfig?.projectId
-        || Constants.expoConfig?.extra?.eas?.projectId;
-      if (!projectId) {
-        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. لا يمكن تسجيل إشعارات Push لهذا الجهاز.');
+        setPushRegistrationStatus('معرّف مشروع الإشعارات غير مضبوط في إعدادات التطبيق.');
         return false;
       }
       const token = await Notifications.getExpoPushTokenAsync({ projectId });
+      if (!token.data || !/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$/.test(token.data)) {
+        setPushRegistrationStatus('لم يُرجع مزود الإشعارات رمز جهاز صالحاً. تحقق من إعدادات Expo/Firebase.');
+        return false;
+      }
       const { error } = await supabase.rpc('register_my_push_token', {
         p_token: token.data,
         p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
       });
       if (error) {
-        setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات: ${error.message}`);
+        setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات لدى الخادم: ${error.message}`);
         return false;
       }
-      setDriverNotificationPreferences(current => ({ ...current, push: true }));
-      setPushRegistrationStatus('تم تسجيل جهازك لاستقبال إشعارات المهام والطلبات.');
+      setPushRegistrationStatus('إشعارات الهاتف مهيأة ومسجلة تلقائياً لهذا الجهاز.');
       return true;
     } catch (error) {
-      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر تفعيل إشعارات الجهاز.');
+      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر إعداد إشعارات الهاتف. أعد المحاولة من الملف الشخصي.');
       return false;
+    } finally {
+      pushRegistrationInFlight.current = false;
     }
   }
 
@@ -778,7 +762,7 @@ export default function HomeScreen() {
         setMessage('أدخل رمز واتساب في الخانة المخصصة ثم اضغط تأكيد الرمز.');
         return;
       }
-      if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim()) { setMessage('أدخل الاسم الكامل والمحافظة والبلدة ورقم المركبة.'); return; }
+      if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim() || !vehicleModel.trim() || !vehicleColor.trim()) { setMessage('أدخل الاسم والمحافظة والبلدة ورقم المركبة وطرازها ولونها.'); return; }
       if (password !== confirmPassword) { setMessage('كلمتا المرور غير متطابقتين.'); return; }
       setBusy(true); setMessage('');
       const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
@@ -819,8 +803,9 @@ export default function HomeScreen() {
   async function verifyDriverRegistration() {
     if (!supabase || !registrationSessionId) { setMessage('اطلب رمز تحقق جديداً أولاً.'); return; }
     if (!/^\d{4,8}$/.test(registrationCode.trim())) { setMessage('أدخل رمز واتساب المكوّن من 4 إلى 8 أرقام.'); return; }
-    if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim() || password.length < 8 || password !== confirmPassword) {
-      setMessage('راجع بيانات التسجيل وكلمتي المرور قبل المتابعة.'); return;
+    if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim()
+      || !vehicleModel.trim() || !vehicleColor.trim() || password.length < 8 || password !== confirmPassword) {
+      setMessage('راجع بيانات التسجيل والمركبة وكلمتي المرور قبل المتابعة.'); return;
     }
     setBusy(true); setMessage('جارٍ التحقق من الرمز...');
     const verification = await supabase.functions.invoke('driver-whatsapp-otp', {
@@ -837,6 +822,7 @@ export default function HomeScreen() {
         action: 'register', proof: verification.data.proof, phone: phone.trim(),
         full_name: fullName.trim(), governorate: governorate.trim(), city: city.trim(), password,
         vehicle_type: vehicleType, vehicle_plate_number: plateNumber.trim(),
+        vehicle_model: vehicleModel.trim(), vehicle_color: vehicleColor.trim(),
       },
     });
     if (registration.error || registration.data?.registered !== true) {
@@ -865,12 +851,12 @@ export default function HomeScreen() {
   async function saveProfile() {
     if (!supabase || !session?.user.id) return;
     if (!profileName.trim()) { setMessage('أدخل الاسم الكامل.'); return; }
-    if (profilePassword && profilePassword.length < 8) { setMessage('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.'); return; }
+    if (!vehicleModel.trim() || !vehicleColor.trim()) { setMessage('أدخل طراز المركبة ولونها.'); return; }
     // Phone is immutable in profile requests until a verified Auth-phone change flow exists.
     const changes: Record<string, string> = {};
     const proposed: Record<string, string> = {
       full_name: profileName.trim(), governorate: profileGovernorate.trim(), city: profileCity.trim(),
-      vehicle_type: vehicleType, plate_number: plateNumber.trim(), make: vehicleMake.trim(),
+      vehicle_type: vehicleType, plate_number: plateNumber.trim(),
       model: vehicleModel.trim(), color: vehicleColor.trim(),
     };
     for (const [key, value] of Object.entries(proposed)) {
@@ -879,15 +865,10 @@ export default function HomeScreen() {
     if (profileChangeStatus === 'pending' && Object.keys(changes).length) {
       setMessage('لديك طلب تعديل قيد المراجعة. انتظر قرار المدير قبل إرسال طلب جديد.'); return;
     }
-    if (!Object.keys(changes).length && !profilePassword) { setMessage('لا توجد تعديلات جديدة.'); return; }
+    if (!Object.keys(changes).length) { setMessage('لا توجد تعديلات جديدة.'); return; }
     setProfileSaving(true); setMessage('');
     let notice = '';
-    if (profilePassword) {
-      const { error } = await supabase.auth.updateUser({ password: profilePassword });
-      if (error) { setProfileSaving(false); setMessage(`تعذر تغيير كلمة المرور: ${error.message}`); return; }
-      setProfilePassword(''); notice = 'تم تحديث كلمة المرور. ';
-    }
-    if (Object.keys(changes).length) {
+    {
       const { error } = await supabase.rpc('submit_driver_profile_change_request', { p_changes: changes });
       if (error) { setProfileSaving(false); setMessage(`${notice}تعذر إرسال طلب التعديل: ${error.message}`); return; }
       setProfileChangeStatus('pending');
@@ -933,16 +914,8 @@ export default function HomeScreen() {
     if (!supabase) return;
     setBusy(true);
     setMessage('');
-    let pushReady = false;
     if (available) {
-      // Push is best-effort: a Firebase/FCM error must never prevent the shift
-      // availability RPC. Location permission remains mandatory for dispatch.
-      try {
-        pushReady = await enablePushNotifications();
-      } catch {
-        pushReady = false;
-      }
-
+      // Push is registered automatically at sign-in; shift changes only check location permission.
       try {
         const servicesEnabled = await Location.hasServicesEnabledAsync();
         if (!servicesEnabled) {
@@ -977,11 +950,7 @@ export default function HomeScreen() {
     if (error) setMessage(error.message);
     else {
       if (session) await loadDashboard(session.user.id);
-      if (available && !pushReady) {
-        setMessage('تم تحديث حالة الدوام، لكن إشعارات الهاتف لم تُفعّل؛ ستظهر العروض داخل التطبيق أثناء فتحه فقط.');
-      } else {
-        setMessage(available ? 'أنت الآن متاح لاستقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.');
-      }
+      setMessage(available ? 'أنت الآن متاح لاستقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.');
     }
   }
 
@@ -1187,6 +1156,8 @@ export default function HomeScreen() {
     setBusy(false);
     await loadDashboard(session.user.id);
   }
+
+  const unreadNotificationsCount = systemAdminMessages.filter(item => !item.read_at).length;
 
   if (loading) {
     return <SafeAreaView style={styles.page}><ActivityIndicator size="large" color="#0f766e" /></SafeAreaView>;
