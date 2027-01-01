@@ -706,7 +706,7 @@ async function enablePushNotifications(): Promise<boolean> {
         setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات لدى الخادم: ${error.message}`);
         return false;
       }
-      setPushRegistrationStatus('إشعارات الهاتف مهيأة ومسجلة تلقائياً لهذا الجهاز.');
+      setPushRegistrationStatus('تم تسجيل هذا الجهاز لدى الخادم. يعتمد وصول إشعارات الخلفية أيضاً على جاهزية مزوّد Push في إعدادات الإدارة.');
       return true;
     } catch (error) {
       setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر إعداد إشعارات الهاتف. أعد المحاولة من الملف الشخصي.');
@@ -1345,7 +1345,7 @@ async function enablePushNotifications(): Promise<boolean> {
           {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
-            <Text style={styles.body}>يتم إعداد إشعارات الطلبات ورسائل الإدارة تلقائياً عند تسجيل الدخول. لا تحتاج إلى تفعيل خيار داخل التطبيق.</Text>
+            <Text style={styles.body}>يسجل التطبيق جهازك تلقائياً عند الدخول. يجب أيضاً أن يكون مزوّد Push مهيأً ومختبراً لدى الإدارة، وأن تسمح إعدادات الهاتف بالإشعارات.</Text>
             <Text style={styles.small}>{pushRegistrationStatus}</Text>
             {pushPermissionGranted === false && <TouchableOpacity style={styles.secondaryButton} onPress={() => void Linking.openSettings()}>
               <Text style={styles.secondaryButtonText}>فتح إعدادات الهاتف والسماح بالإشعارات</Text>
