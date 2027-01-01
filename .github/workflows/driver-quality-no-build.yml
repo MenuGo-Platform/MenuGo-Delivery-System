@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+      - release/driver-v24-messages-push-final
   workflow_dispatch:
 
 permissions:
