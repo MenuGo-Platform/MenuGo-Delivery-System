@@ -28,7 +28,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0d1f3a",
+          "color": "#145c3d",
           "defaultChannel": "driver-tasks"
         }
       ],
@@ -58,9 +58,9 @@
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0d1f3a"
+        "backgroundColor": "#145c3d"
       },
-      "versionCode": 3
+      "versionCode": 4
     },
     "ios": {
       "bundleIdentifier": "com.delivery.driver",
@@ -75,7 +75,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0d1f3a"
+      "backgroundColor": "#145c3d"
     },
     "owner": "menugo-driver",
     "extra": {

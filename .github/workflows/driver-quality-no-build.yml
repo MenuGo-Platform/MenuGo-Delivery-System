@@ -1,0 +1,82 @@
+name: Driver app quality checks (no app build)
+
+on:
+  push:
+    branches:
+      - fix/driver-app-complete-push-ux-20270101
+  pull_request:
+    branches:
+      - main
+      - release/driver-v24-messages-push-final
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: driver-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  driver-quality:
+    name: Driver app, notification, and database checks (no APK build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate lockfile
+        run: pnpm lockfile:check
+
+      - name: Lint workspace source
+        run: pnpm lint
+
+      - name: Typecheck workspace (no compilation output)
+        run: pnpm typecheck
+
+      - name: Run application and regression tests
+        run: pnpm test
+
+      - name: Audit security and notification delivery contracts
+        run: |
+          pnpm audit:security
+          pnpm audit:notifications
+
+      - name: Audit Supabase migrations and driver flows
+        run: |
+          pnpm audit:supabase-migrations
+          pnpm audit:session-5-driver-statistics
+
+      - name: Validate Expo dependencies (no prebuild or export)
+        run: pnpm check:driver-deps
+
+      - name: Validate Supabase CLI configuration
+        run: pnpm supabase:version && pnpm supabase:config:validate
+
+      - name: Start isolated local Supabase
+        run: pnpm supabase:start
+
+      - name: Replay every migration on a clean local PostgreSQL database
+        run: pnpm supabase:db:reset
+
+      - name: Lint the local database schema
+        run: pnpm supabase:db:lint
+
+      - name: Stop isolated local Supabase
+        if: always()
+        continue-on-error: true
+        run: pnpm supabase:stop

@@ -1231,6 +1231,8 @@ export type Database = {
           status: string
           updated_at: string
           user_id: string
+          vehicle_color: string | null
+          vehicle_model: string | null
           vehicle_plate_number: string | null
           vehicle_type: string | null
         }
@@ -1251,6 +1253,8 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id: string
+          vehicle_color?: string | null
+          vehicle_model?: string | null
           vehicle_plate_number?: string | null
           vehicle_type?: string | null
         }
@@ -1270,6 +1274,8 @@ export type Database = {
           status?: string
           updated_at?: string
           user_id?: string
+          vehicle_color?: string | null
+          vehicle_model?: string | null
           vehicle_plate_number?: string | null
           vehicle_type?: string | null
         }

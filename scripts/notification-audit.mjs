@@ -44,9 +44,9 @@ assert('Worker implements all four channel adapters', worker.includes('sendExpoP
   && worker.includes('sendSendGridEmail') && worker.includes('sendMetaWhatsApp'));
 assert('Provider error logs avoid raw response payloads and use permanent/transient classifications', worker.includes('Keep provider response bodies out of admin-visible logs')
   && worker.includes('isPermanentProviderError'));
-assert('Notification queue runs independently while dispatch and advertising remain paused',
+assert('Notification queue is independently enabled in production while dispatch and advertising remain paused',
   worker.includes('SCHEDULED_NOTIFICATIONS_ENABLED')
-  && worker.includes('if (env.SCHEDULED_NOTIFICATIONS_ENABLED === "true")')
+  && worker.includes('env.SCHEDULED_NOTIFICATIONS_ENABLED !== "false"')
   && worker.includes("tasks.push(['notification_queue', processNotificationQueue(env)])")
   && !worker.includes('if (env.SCHEDULED_JOBS_ENABLED !== "true")')
   && read('services/api/wrangler.toml').includes('crons = ["* * * * *"]')
@@ -63,21 +63,33 @@ assert('Customer and restaurant can manage notification preferences', customer.i
   && restaurant.includes('set_my_notification_preference'));
 assert('Restaurant app has a realtime in-app notification inbox', restaurantApp.includes('restaurant-notifications-')
   && restaurantApp.includes('markRestaurantNotificationRead'));
-assert('Driver app registers Expo push and provides a separate admin-only company test-device flow', driver.includes('getExpoPushTokenAsync')
-  && driver.includes('register_my_push_token')
-  && driver.includes('push: Boolean(data.push)') && driver.includes('set_my_notification_preference')
-  && driver.includes('admin_register_notification_test_push_token') && driver.includes('registerAdminPushTestDevice'));
-assert('Driver separates manager/system messages from delivery tasks and puts channel controls in settings',
-  driver.includes('رسائل النظام والمدير') && driver.includes('إعدادات الإشعارات')
-  && driver.includes('event_key,data') && driver.includes('admin_message:'));
-assert('Tapping a manager/system push opens and highlights its message in the driver inbox',
+assert('Driver registers Expo push automatically on sign-in and app resume without an in-app opt-in switch',
+  driver.includes('getExpoPushTokenAsync') && driver.includes('register_my_push_token')
+  && driver.includes('AppState.addEventListener') && driver.includes('pushRegistrationInFlight')
+  && !driver.includes('set_my_notification_preference') && !driver.includes('<Switch'));
+assert('Driver has an icon-driven inbox, unread count, and read-on-open behavior',
+  driver.includes('messagesVisible') && driver.includes('unreadNotificationsCount')
+  && driver.includes('الرسائل والإشعارات') && driver.includes('markDriverNotificationRead')
+  && driver.includes('inboxMessage') && driver.includes('setMessagesVisible(true)'));
+assert('Driver notification settings live in the profile and expose phone settings when permission is blocked',
+  driver.includes('إعدادات الإشعارات') && driver.includes('Linking.openSettings()')
+  && driver.includes('pushRegistrationStatus'));
+assert('Tapping a manager/system push opens and highlights its message in the inbox',
   driver.includes('addNotificationResponseReceivedListener')
   && driver.includes('getLastNotificationResponseAsync')
-  && driver.includes('scrollTo({ y: Math.max(0, messagesSectionY - 12)')
+  && driver.includes('setMessagesVisible(true)')
   && driver.includes('highlightedMessageEventKey === item.event_key'));
+assert('Driver startup waits for the authenticated dashboard before showing missing-driver state',
+  driver.includes('if (data.session) setLoading(true)')
+  && driver.includes('void refresh(true)')
+  && driver.includes('dashboardLoadError')
+  && driver.includes('setLoading(false)'));
 const adminMessageMigration = read('supabase/migrations/20261231163721_fix_admin_driver_notification_event_key.sql');
 assert('Administrator announcements use a fresh unique event key per send', adminMessageMigration.includes("gen_random_uuid()") && adminMessageMigration.includes("'admin_message:'"));
-assert('Both driver and company test devices create the native push channel', (driver.match(/setNotificationChannelAsync\('driver-tasks'/g) ?? []).length >= 2);
+assert('Driver creates one high-priority native push channel consistent with Expo and Worker',
+  (driver.match(/setNotificationChannelAsync\('driver-tasks'/g) ?? []).length >= 1
+  && read('apps/driver-app/app.json').includes('"defaultChannel": "driver-tasks"')
+  && worker.includes('channelId: "driver-tasks"'));
 assert('Driver Android channel matches Expo plugin and Worker payload',
   driver.includes("setNotificationChannelAsync('driver-tasks'")
   && read('apps/driver-app/app.json').includes('"defaultChannel": "driver-tasks"')

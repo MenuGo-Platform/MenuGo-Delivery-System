@@ -8,12 +8,12 @@ import type { Region } from 'react-native-maps';
 import Constants from 'expo-constants';
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Linking,
   KeyboardAvoidingView,
   SafeAreaView,
   ScrollView,
-  Switch,
   Platform,
   StyleSheet,
   Text,
@@ -45,7 +45,6 @@ type DriverRecord = {
   availability_status: string;
   vehicles?: {
     vehicle_type?: string;
-    make?: string | null;
     model?: string | null;
     color?: string | null;
     plate_number?: string | null;
@@ -68,7 +67,6 @@ type OrderSummary = {
 
 type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
 type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string; event_key: string | null; data: Record<string, unknown> | null };
-type DriverNotificationChannel = 'push';
 
 function asRpcObject(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -145,7 +143,7 @@ function contactText(value: OrderSummary['delivery_address_snapshot']): string {
 
 function vehicleText(vehicle: DriverRecord['vehicles']): string {
   if (!vehicle) return 'لم تُسجل مركبة';
-  return [vehicle.vehicle_type, vehicle.make, vehicle.model, vehicle.color, vehicle.plate_number]
+  return [vehicle.vehicle_type, vehicle.model, vehicle.color, vehicle.plate_number]
     .filter(Boolean).join(' · ');
 }
 
@@ -189,15 +187,15 @@ export default function HomeScreen() {
   const [secondsNow, setSecondsNow] = useState(Date.now());
   const [phoneQuoteAmount, setPhoneQuoteAmount] = useState('');
   const [directPurchaseAmount, setDirectPurchaseAmount] = useState('');
-  const [pushRegistrationStatus, setPushRegistrationStatus] = useState('لم يتم تفعيل إشعارات الجهاز بعد.');
+  const [pushRegistrationStatus, setPushRegistrationStatus] = useState('يتم إعداد إشعارات الهاتف تلقائياً بعد تسجيل الدخول.');
+  const [pushPermissionGranted, setPushPermissionGranted] = useState<boolean | null>(null);
   const [systemAdminMessages, setSystemAdminMessages] = useState<DriverNotification[]>([]);
-  const [driverNotificationPreferences, setDriverNotificationPreferences] = useState<Record<DriverNotificationChannel, boolean>>({ push: false });
-  const [preferenceSaving, setPreferenceSaving] = useState<DriverNotificationChannel | null>(null);
-  const [preferenceMessage, setPreferenceMessage] = useState('');
-  const [notificationSettingsVisible, setNotificationSettingsVisible] = useState(false);
+  const [messagesVisible, setMessagesVisible] = useState(false);
   const [highlightedMessageEventKey, setHighlightedMessageEventKey] = useState<string | null>(null);
-  const [messagesSectionY, setMessagesSectionY] = useState<number | null>(null);
-  const [notificationScrollRequest, setNotificationScrollRequest] = useState(0);
+  const [governoratePickerVisible, setGovernoratePickerVisible] = useState(false);
+  const [profileGovernoratePickerVisible, setProfileGovernoratePickerVisible] = useState(false);
+  const [dashboardLoadError, setDashboardLoadError] = useState<string | null>(null);
+  const pushRegistrationInFlight = useRef(false);
   const [profileVisible, setProfileVisible] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
@@ -205,8 +203,6 @@ export default function HomeScreen() {
   const [profileGovernorate, setProfileGovernorate] = useState('');
   const [profileOriginal, setProfileOriginal] = useState<Record<string, string>>({});
   const [profileChangeStatus, setProfileChangeStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
-  const [profilePassword, setProfilePassword] = useState('');
-  const [vehicleMake, setVehicleMake] = useState('');
   const [vehicleModel, setVehicleModel] = useState('');
   const [vehicleColor, setVehicleColor] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
@@ -217,25 +213,32 @@ export default function HomeScreen() {
     if (!supabase) return;
     const { data: driverData, error: driverError } = await supabase
       .from('drivers')
-      .select('id,vehicle_id,approval_status,employment_status,availability_status,vehicles(vehicle_type,make,model,color,plate_number)')
+      .select('id,vehicle_id,approval_status,employment_status,availability_status,vehicles(vehicle_type,model,color,plate_number)')
       .eq('user_id', userId)
       .maybeSingle();
 
     if (driverError) {
+      setDashboardLoadError('تعذر تحميل ملف السائق من الخادم. تحقق من الاتصال ثم أعد المحاولة.');
       setMessage(driverError.message);
       return;
     }
+    setDashboardLoadError(null);
 
     if (!driverData) {
       setDriver(null);
       setAssignments([]);
-      const { data: application } = await supabase
+      const { data: application, error: applicationError } = await supabase
         .from('driver_applications')
         .select('status')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (applicationError) {
+        setDashboardLoadError('تعذر التحقق من طلب انضمامك. تحقق من الاتصال ثم أعد المحاولة.');
+        setMessage(applicationError.message);
+        return;
+      }
       setApplicationStatus(application?.status ?? null);
       return;
     }
@@ -320,25 +323,40 @@ export default function HomeScreen() {
       setLoading(false);
       return;
     }
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    let active = true;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       if (!nextSession) {
+        setDriver(null);
+        setAssignments([]);
+        setApplicationStatus(null);
+        setMessagesVisible(false);
+        setDashboardLoadError(null);
+        setLoading(false);
+      } else if (event === 'SIGNED_IN') {
+        setLoading(true);
         setDriver(null);
         setAssignments([]);
         setApplicationStatus(null);
       }
     });
     supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
       setSession(data.session);
+      if (data.session) setLoading(true);
+      else setLoading(false);
+    }).catch(() => {
+      if (!active) return;
       setLoading(false);
+      setMessage('تعذر استعادة جلسة تسجيل الدخول. حاول تسجيل الدخول مجدداً.');
     });
-    return () => listener.subscription.unsubscribe();
+    return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
     if (!supabase || !session?.user.id) {
-      setProfileName(''); setProfilePhone(''); setProfilePassword(''); setProfileCity(''); setProfileGovernorate(''); setProfileOriginal({}); setProfileChangeStatus(null);
-      setVehicleMake(''); setVehicleModel(''); setVehicleColor('');
+      setProfileName(''); setProfilePhone(''); setProfileCity(''); setProfileGovernorate(''); setProfileOriginal({}); setProfileChangeStatus(null);
+      setVehicleModel(''); setVehicleColor('');
       setProfileVisible(false);
       return;
     }
@@ -346,23 +364,23 @@ export default function HomeScreen() {
     const loadProfile = async () => {
       const { data } = await supabase!.from('profiles').select('full_name,phone,avatar_url').eq('id', session.user.id).maybeSingle();
       if (!active) return;
-      const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,make,model,color)').eq('user_id', session.user.id).maybeSingle();
+      const { data: vehicle } = await supabase!.from('drivers').select('vehicles(vehicle_type,plate_number,model,color)').eq('user_id', session.user.id).maybeSingle();
       if (!active) return;
-      const { data: application } = await supabase!.from('driver_applications') .select('city,governorate,vehicle_type,vehicle_plate_number').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data: application } = await supabase!.from('driver_applications') .select('city,governorate,vehicle_type,vehicle_plate_number,vehicle_model,vehicle_color').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       const { data: pendingRequest } = await supabase!.from('driver_profile_change_requests').select('status').eq('user_id', session.user.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
-      const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; make?: string | null; model?: string | null; color?: string | null } | null;
+      const currentVehicle = vehicle?.vehicles as { vehicle_type?: 'bicycle'|'motorcycle'|'car'|'van'|'other'; plate_number?: string | null; model?: string | null; color?: string | null } | null;
       const values = {
         full_name: data?.full_name ?? String(session.user.user_metadata?.full_name ?? ''),
         phone: data?.phone ?? session.user.phone ?? '', city: application?.city ?? '', governorate: application?.governorate ?? '',
         vehicle_type: currentVehicle?.vehicle_type ?? application?.vehicle_type ?? 'car', plate_number: currentVehicle?.plate_number ?? application?.vehicle_plate_number ?? '',
-        make: currentVehicle?.make ?? '', model: currentVehicle?.model ?? '', color: currentVehicle?.color ?? '',
+        model: currentVehicle?.model ?? application?.vehicle_model ?? '', color: currentVehicle?.color ?? application?.vehicle_color ?? '',
       };
       setProfileOriginal(values);
       setProfileName(values.full_name); setProfilePhone(values.phone); setProfileCity(values.city); setProfileGovernorate(values.governorate);
       setAvatarPreview(data?.avatar_url ?? null);
       setVehicleType(values.vehicle_type as 'bicycle'|'motorcycle'|'car'|'van'|'other');
-      setPlateNumber(values.plate_number); setVehicleMake(values.make); setVehicleModel(values.model); setVehicleColor(values.color);
+      setPlateNumber(values.plate_number); setVehicleModel(values.model); setVehicleColor(values.color);
       setProfileChangeStatus(pendingRequest?.status === 'pending' ? 'pending' : null);
     };
     void loadProfile();
@@ -372,30 +390,21 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!supabase || !session?.user.id) {
       setSystemAdminMessages([]);
-      setDriverNotificationPreferences({ push: false });
       return;
     }
     const userId = session.user.id;
     let active = true;
     const refreshNotifications = async () => {
-      const [notificationResult, preferenceResult] = await Promise.all([
-        supabase!.from('notifications').select('id,title,body,read_at,created_at,event_key,data')
-          .eq('user_id', userId).eq('channel', 'in_app').order('created_at', { ascending: false }).limit(60),
-        supabase!.rpc('get_my_notification_preferences'),
-      ]);
+      const { data, error } = await supabase!.from('notifications')
+        .select('id,title,body,read_at,created_at,event_key,data')
+        .eq('user_id', userId).eq('channel', 'in_app')
+        .order('created_at', { ascending: false }).limit(100);
       if (!active) return;
-      const messages = (notificationResult.data ?? []).filter((item) => {
-        const metadata = item.data && typeof item.data === 'object' && !Array.isArray(item.data)
-          ? item.data as Record<string, unknown> : {};
-        const eventKey = typeof item.event_key === 'string' ? item.event_key : '';
-        return eventKey.startsWith('admin_message:') || eventKey.startsWith('system_message:')
-          || metadata.audience === 'all_drivers' || metadata.audience === 'single_driver';
-      });
-      setSystemAdminMessages(messages as DriverNotification[]);
-      if (!preferenceResult.error && preferenceResult.data) {
-        const data = preferenceResult.data as Record<string, boolean>;
-        setDriverNotificationPreferences({ push: Boolean(data.push) });
+      if (error) {
+        setMessage('تعذر تحديث صندوق الرسائل. تحقق من الاتصال ثم أعد المحاولة.');
+        return;
       }
+      setSystemAdminMessages((data ?? []) as DriverNotification[]);
     };
     void refreshNotifications();
     const notificationChannel = supabase.channel(`driver-notifications-${userId}`)
@@ -412,10 +421,11 @@ export default function HomeScreen() {
       if (!data) return;
       const eventKey = typeof data.event_key === 'string' ? data.event_key : null;
       const isMessage = Boolean(eventKey?.startsWith('admin_message:') || eventKey?.startsWith('system_message:')
-        || data.audience === 'all_drivers' || data.audience === 'single_driver');
+        || data.audience === 'all_drivers' || data.audience === 'single_driver'
+        || typeof data.notification_id === 'string');
       if (!isMessage) return;
       setHighlightedMessageEventKey(eventKey);
-      setNotificationScrollRequest(request => request + 1);
+      setMessagesVisible(true);
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(openNotificationTarget);
     void Notifications.getLastNotificationResponseAsync()
@@ -424,12 +434,7 @@ export default function HomeScreen() {
     return () => { active = false; subscription.remove(); };
   }, []);
 
-  useEffect(() => {
-    if (!notificationScrollRequest || messagesSectionY === null) return;
-    driverScrollRef.current?.scrollTo({ y: Math.max(0, messagesSectionY - 12), animated: true });
-  }, [notificationScrollRequest, messagesSectionY]);
-
-  async function markDriverNotificationRead(notificationId: string) {
+async function markDriverNotificationRead(notificationId: string) {
     if (!supabase || !session?.user.id) return;
     const readAt = new Date().toISOString();
     const { error } = await supabase.from('notifications').update({ read_at: readAt })
@@ -437,25 +442,24 @@ export default function HomeScreen() {
     if (!error) setSystemAdminMessages(items => items.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
   }
 
-  async function updateDriverNotificationPreference(channel: DriverNotificationChannel, enabled: boolean) {
-    if (!supabase) return;
-    setPreferenceSaving(channel); setPreferenceMessage('');
-    const { error } = await supabase.rpc('set_my_notification_preference', { p_channel: channel, p_enabled: enabled });
-    setPreferenceSaving(null);
-    if (error) { setPreferenceMessage(error.message); return; }
-    setDriverNotificationPreferences(current => ({ ...current, [channel]: enabled }));
-    setPreferenceMessage('تم حفظ تفضيلات الإشعارات.');
-  }
-
-  useEffect(() => {
+useEffect(() => {
     if (!session?.user.id) return;
     let active = true;
-    const refresh = async () => {
-      if (active) await loadDashboard(session.user.id);
+    const refresh = async (initial = false) => {
+      if (!active) return;
+      if (initial) setLoading(true);
+      try {
+        await loadDashboard(session.user.id);
+      } catch (error) {
+        if (active) setDashboardLoadError(error instanceof Error
+          ? 'تعذر تحميل بيانات الحساب من الخادم.' : 'حدث خطأ غير متوقع أثناء تحميل بيانات الحساب.');
+      } finally {
+        if (active && initial) setLoading(false);
+      }
     };
-    void refresh();
+    void refresh(true);
     // Polling keeps offers refreshed even when a device temporarily misses realtime events.
-    const poll = setInterval(() => { void refresh(); }, 10000);
+    const poll = setInterval(() => { void refresh(false); }, 10000);
     const clock = setInterval(() => setSecondsNow(Date.now()), 1000);
     return () => {
       active = false;
@@ -463,6 +467,22 @@ export default function HomeScreen() {
       clearInterval(clock);
     };
   }, [session?.user.id, loadDashboard]);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setPushPermissionGranted(null);
+      return;
+    }
+    let active = true;
+    const register = async () => {
+      if (active) await enablePushNotifications();
+    };
+    void register();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void register();
+    });
+    return () => { active = false; subscription.remove(); };
+  }, [session?.user.id]);
 
   // The location lifecycle below keeps an available driver visible to operations
   // and shares assignment-specific coordinates with the customer only during delivery.
@@ -485,7 +505,6 @@ export default function HomeScreen() {
   const [activeOrderContact, setActiveOrderContact] = useState<ActiveOrderContact | null>(null);
   const [driverMapPosition, setDriverMapPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const driverMapRef = useRef<MapView | null>(null);
-  const driverScrollRef = useRef<any>(null);
   const [failureReason, setFailureReason] = useState('تعذر الوصول إلى العميل');
   const [deliveryOtp, setDeliveryOtp] = useState('');
   const [deliveryProof, setDeliveryProof] = useState<{ uri: string; mimeType: string } | null>(null);
@@ -593,7 +612,7 @@ export default function HomeScreen() {
               notificationBody: assignmentId
                 ? 'يتم تحديث موقعك بدقة أعلى للعميل أثناء تنفيذ هذه المهمة، وللإدارة ضمن خريطة السائقين.'
                 : 'يتم تحديث موقعك للإدارة ما دمت في حالة استقبال الطلبات.',
-              notificationColor: '#0f766e',
+              notificationColor: '#176a46',
             },
           });
           if (!cancelled) setLiveTrackingStatus(assignmentId
@@ -642,87 +661,58 @@ export default function HomeScreen() {
     }
   }, [offeredAssignments, session?.user.id, loadDashboard]);
 
-  async function registerAdminPushTestDevice() {
-    if (!supabase || !session?.user.id) {
-      setPushRegistrationStatus('سجّل الدخول بحساب المالك أو المدير أولاً.');
-      return;
-    }
+async function enablePushNotifications(): Promise<boolean> {
+    if (!supabase || !session?.user.id || pushRegistrationInFlight.current) return false;
+    pushRegistrationInFlight.current = true;
     try {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('driver-tasks', {
-          name: 'إشعارات MenuGo للطلبات والمهام',
+          name: 'إشعارات MenuGo للطلبات والرسائل',
           importance: Notifications.AndroidImportance.MAX,
           sound: 'default',
           vibrationPattern: [0, 250, 250, 250],
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
         });
       }
-      const current = await Notifications.getPermissionsAsync();
-      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setPushRegistrationStatus('لم تمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الجهاز ثم إعادة المحاولة.');
-        return;
+      let permission = await Notifications.getPermissionsAsync();
+      if (permission.status !== 'granted' && permission.canAskAgain) {
+        permission = await Notifications.requestPermissionsAsync();
       }
+      if (permission.status !== 'granted') {
+        setPushPermissionGranted(false);
+        setPushRegistrationStatus(permission.canAskAgain
+          ? 'إذن الإشعارات لم يُمنح بعد. سيطلبه النظام حتى تصلك الطلبات والرسائل.'
+          : 'إشعارات التطبيق محظورة من إعدادات الهاتف. افتح إعدادات التطبيق وفعّل السماح بالإشعارات.');
+        return false;
+      }
+      setPushPermissionGranted(true);
       const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
         || Constants.easConfig?.projectId
         || Constants.expoConfig?.extra?.eas?.projectId;
       if (!projectId) {
-        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. أضف EXPO_PUBLIC_EAS_PROJECT_ID قبل بناء التطبيق.');
-        return;
-      }
-      const token = await Notifications.getExpoPushTokenAsync({ projectId });
-      const { error } = await supabase.rpc('admin_register_notification_test_push_token', {
-        p_token: token.data,
-        p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
-      });
-      if (error) {
-        setPushRegistrationStatus(`تعذر تسجيل جهاز الشركة. تأكد من أنك مالك أو مدير وأن هذا الجهاز غير مسجل لحساب عميل أو سائق: ${error.message}`);
-        return;
-      }
-      setPushRegistrationStatus('تم تسجيل هذا الجهاز كجهاز اختبار تابع للشركة على حساب المدير. يمكنك الآن إرسال اختبار Push من لوحة الإدارة.');
-    } catch (error) {
-      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر إعداد جهاز اختبار Push.');
-    }
-  }
-
-  async function enablePushNotifications(): Promise<boolean> {
-    if (!supabase || !session?.user.id) return false;
-    try {
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('driver-tasks', {
-          name: 'إشعارات MenuGo للطلبات والمهام',
-          importance: Notifications.AndroidImportance.MAX,
-          sound: 'default',
-          vibrationPattern: [0, 250, 250, 250],
-        });
-      }
-      const current = await Notifications.getPermissionsAsync();
-      const permission = current.status === 'granted' ? current : await Notifications.requestPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setPushRegistrationStatus('لم تمنح إذن الإشعارات. فعّل الإذن حتى تتمكن من استقبال عروض الطلبات أثناء إطفاء الشاشة.');
-        return false;
-      }
-      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
-        || Constants.easConfig?.projectId
-        || Constants.expoConfig?.extra?.eas?.projectId;
-      if (!projectId) {
-        setPushRegistrationStatus('معرّف مشروع EAS غير مضبوط. لا يمكن تسجيل إشعارات Push لهذا الجهاز.');
+        setPushRegistrationStatus('معرّف مشروع الإشعارات غير مضبوط في إعدادات التطبيق.');
         return false;
       }
       const token = await Notifications.getExpoPushTokenAsync({ projectId });
+      if (!token.data || !/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$/.test(token.data)) {
+        setPushRegistrationStatus('لم يُرجع مزود الإشعارات رمز جهاز صالحاً. تحقق من إعدادات Expo/Firebase.');
+        return false;
+      }
       const { error } = await supabase.rpc('register_my_push_token', {
         p_token: token.data,
         p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'other',
       });
       if (error) {
-        setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات: ${error.message}`);
+        setPushRegistrationStatus(`تعذر تسجيل جهاز الإشعارات لدى الخادم: ${error.message}`);
         return false;
       }
-      setDriverNotificationPreferences(current => ({ ...current, push: true }));
-      setPushRegistrationStatus('تم تسجيل جهازك لاستقبال إشعارات المهام والطلبات.');
+      setPushRegistrationStatus('تم تسجيل هذا الجهاز لدى الخادم. يعتمد وصول إشعارات الخلفية أيضاً على جاهزية مزوّد Push في إعدادات الإدارة.');
       return true;
     } catch (error) {
-      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر تفعيل إشعارات الجهاز.');
+      setPushRegistrationStatus(error instanceof Error ? error.message : 'تعذر إعداد إشعارات الهاتف. أعد المحاولة من الملف الشخصي.');
       return false;
+    } finally {
+      pushRegistrationInFlight.current = false;
     }
   }
 
@@ -778,7 +768,7 @@ export default function HomeScreen() {
         setMessage('أدخل رمز واتساب في الخانة المخصصة ثم اضغط تأكيد الرمز.');
         return;
       }
-      if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim()) { setMessage('أدخل الاسم الكامل والمحافظة والبلدة ورقم المركبة.'); return; }
+      if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim() || !vehicleModel.trim() || !vehicleColor.trim()) { setMessage('أدخل الاسم والمحافظة والبلدة ورقم المركبة وطرازها ولونها.'); return; }
       if (password !== confirmPassword) { setMessage('كلمتا المرور غير متطابقتين.'); return; }
       setBusy(true); setMessage('');
       const { data, error } = await supabase.functions.invoke('driver-whatsapp-otp', {
@@ -819,8 +809,9 @@ export default function HomeScreen() {
   async function verifyDriverRegistration() {
     if (!supabase || !registrationSessionId) { setMessage('اطلب رمز تحقق جديداً أولاً.'); return; }
     if (!/^\d{4,8}$/.test(registrationCode.trim())) { setMessage('أدخل رمز واتساب المكوّن من 4 إلى 8 أرقام.'); return; }
-    if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim() || password.length < 8 || password !== confirmPassword) {
-      setMessage('راجع بيانات التسجيل وكلمتي المرور قبل المتابعة.'); return;
+    if (!fullName.trim() || !governorate.trim() || !city.trim() || !plateNumber.trim()
+      || !vehicleModel.trim() || !vehicleColor.trim() || password.length < 8 || password !== confirmPassword) {
+      setMessage('راجع بيانات التسجيل والمركبة وكلمتي المرور قبل المتابعة.'); return;
     }
     setBusy(true); setMessage('جارٍ التحقق من الرمز...');
     const verification = await supabase.functions.invoke('driver-whatsapp-otp', {
@@ -837,6 +828,7 @@ export default function HomeScreen() {
         action: 'register', proof: verification.data.proof, phone: phone.trim(),
         full_name: fullName.trim(), governorate: governorate.trim(), city: city.trim(), password,
         vehicle_type: vehicleType, vehicle_plate_number: plateNumber.trim(),
+        vehicle_model: vehicleModel.trim(), vehicle_color: vehicleColor.trim(),
       },
     });
     if (registration.error || registration.data?.registered !== true) {
@@ -865,12 +857,12 @@ export default function HomeScreen() {
   async function saveProfile() {
     if (!supabase || !session?.user.id) return;
     if (!profileName.trim()) { setMessage('أدخل الاسم الكامل.'); return; }
-    if (profilePassword && profilePassword.length < 8) { setMessage('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف.'); return; }
+    if (!vehicleModel.trim() || !vehicleColor.trim()) { setMessage('أدخل طراز المركبة ولونها.'); return; }
     // Phone is immutable in profile requests until a verified Auth-phone change flow exists.
     const changes: Record<string, string> = {};
     const proposed: Record<string, string> = {
       full_name: profileName.trim(), governorate: profileGovernorate.trim(), city: profileCity.trim(),
-      vehicle_type: vehicleType, plate_number: plateNumber.trim(), make: vehicleMake.trim(),
+      vehicle_type: vehicleType, plate_number: plateNumber.trim(),
       model: vehicleModel.trim(), color: vehicleColor.trim(),
     };
     for (const [key, value] of Object.entries(proposed)) {
@@ -879,21 +871,13 @@ export default function HomeScreen() {
     if (profileChangeStatus === 'pending' && Object.keys(changes).length) {
       setMessage('لديك طلب تعديل قيد المراجعة. انتظر قرار المدير قبل إرسال طلب جديد.'); return;
     }
-    if (!Object.keys(changes).length && !profilePassword) { setMessage('لا توجد تعديلات جديدة.'); return; }
+    if (!Object.keys(changes).length) { setMessage('لا توجد تعديلات جديدة.'); return; }
     setProfileSaving(true); setMessage('');
-    let notice = '';
-    if (profilePassword) {
-      const { error } = await supabase.auth.updateUser({ password: profilePassword });
-      if (error) { setProfileSaving(false); setMessage(`تعذر تغيير كلمة المرور: ${error.message}`); return; }
-      setProfilePassword(''); notice = 'تم تحديث كلمة المرور. ';
-    }
-    if (Object.keys(changes).length) {
-      const { error } = await supabase.rpc('submit_driver_profile_change_request', { p_changes: changes });
-      if (error) { setProfileSaving(false); setMessage(`${notice}تعذر إرسال طلب التعديل: ${error.message}`); return; }
-      setProfileChangeStatus('pending');
-      notice += 'تم إرسال طلب تعديل بياناتك إلى الإدارة. ستبقى البيانات الحالية كما هي حتى موافقة المدير.';
-    }
-    setProfileSaving(false); setMessage(notice || 'تم حفظ التغييرات.');
+    const { error } = await supabase.rpc('submit_driver_profile_change_request', { p_changes: changes });
+    if (error) { setProfileSaving(false); setMessage(`تعذر إرسال طلب التعديل: ${error.message}`); return; }
+    setProfileChangeStatus('pending');
+    setProfileSaving(false);
+    setMessage('تم إرسال طلب تعديل بياناتك إلى الإدارة. ستبقى البيانات الحالية كما هي حتى موافقة المدير.');
   }
 
 
@@ -933,16 +917,8 @@ export default function HomeScreen() {
     if (!supabase) return;
     setBusy(true);
     setMessage('');
-    let pushReady = false;
     if (available) {
-      // Push is best-effort: a Firebase/FCM error must never prevent the shift
-      // availability RPC. Location permission remains mandatory for dispatch.
-      try {
-        pushReady = await enablePushNotifications();
-      } catch {
-        pushReady = false;
-      }
-
+      // Push is registered automatically at sign-in; shift changes only check location permission.
       try {
         const servicesEnabled = await Location.hasServicesEnabledAsync();
         if (!servicesEnabled) {
@@ -977,11 +953,7 @@ export default function HomeScreen() {
     if (error) setMessage(error.message);
     else {
       if (session) await loadDashboard(session.user.id);
-      if (available && !pushReady) {
-        setMessage('تم تحديث حالة الدوام، لكن إشعارات الهاتف لم تُفعّل؛ ستظهر العروض داخل التطبيق أثناء فتحه فقط.');
-      } else {
-        setMessage(available ? 'أنت الآن متاح لاستقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.');
-      }
+      setMessage(available ? 'أنت الآن متاح لاستقبال الطلبات.' : 'تم إيقاف استقبال الطلبات.');
     }
   }
 
@@ -1188,8 +1160,10 @@ export default function HomeScreen() {
     await loadDashboard(session.user.id);
   }
 
+  const unreadNotificationsCount = systemAdminMessages.filter(item => !item.read_at).length;
+
   if (loading) {
-    return <SafeAreaView style={styles.page}><ActivityIndicator size="large" color="#0f766e" /></SafeAreaView>;
+    return <SafeAreaView style={styles.page}><ActivityIndicator size="large" color="#176a46" /></SafeAreaView>;
   }
 
   if (!supabase) {
@@ -1220,13 +1194,25 @@ export default function HomeScreen() {
           <Text style={styles.label}>الاسم الكامل</Text>
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder="الاسم الكامل" />
           <Text style={styles.label}>المحافظة</Text>
-          {governorates.length > 0 ? <View style={styles.vehicleChoices}>{governorates.map((item) => <TouchableOpacity key={item.name_ar} onPress={() => setGovernorate(item.name_ar)} style={[styles.vehicleChoice, governorate === item.name_ar && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, governorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text></TouchableOpacity>)}</View> : <Text style={styles.body}>لا توجد محافظات مفعّلة حالياً. يرجى مراجعة إعدادات المحافظات في لوحة الإدارة.</Text>}
+          {governorates.length > 0 ? <>
+            <TouchableOpacity style={styles.selectButton} onPress={() => setGovernoratePickerVisible(value => !value)}>
+              <Text style={styles.selectButtonText}>{governorate || 'اختر المحافظة'}</Text><Text style={styles.selectChevron}>{governoratePickerVisible ? '−' : '⌄'}</Text>
+            </TouchableOpacity>
+            {governoratePickerVisible && <View style={styles.pickerList}>{governorates.map(item =>
+              <TouchableOpacity key={item.name_ar} onPress={() => { setGovernorate(item.name_ar); setGovernoratePickerVisible(false); }} style={[styles.pickerOption, governorate === item.name_ar && styles.pickerOptionSelected]}>
+                <Text style={[styles.vehicleChoiceText, governorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text>
+              </TouchableOpacity>)}</View>}
+          </> : <Text style={styles.body}>لا توجد محافظات مفعّلة حالياً. يرجى مراجعة إعدادات المحافظات في لوحة الإدارة.</Text>}
           <Text style={styles.label}>البلدة</Text>
           <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="البلدة" />
           <Text style={styles.label}>نوع المركبة</Text>
           <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
           <Text style={styles.label}>رقم المركبة / اللوحة (أدخل «غير متوفر» للدراجة الهوائية)</Text>
           <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+          <Text style={styles.label}>طراز المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="مثال: كورولا 2022 أو سكوتر" />
+          <Text style={styles.label}>لون المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="مثال: أبيض" />
           <Text style={styles.label}>كلمة المرور</Text>
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="8 أحرف على الأقل" secureTextEntry autoCapitalize="none" />
           <Text style={styles.label}>إعادة كلمة المرور</Text>
@@ -1284,6 +1270,39 @@ export default function HomeScreen() {
     </SafeAreaView>;
   }
 
+  if (messagesVisible && session) {
+    return <SafeAreaView style={styles.page}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View><Text style={styles.kicker}>صندوق الوارد</Text><Text style={styles.title}>الرسائل والإشعارات</Text></View>
+          <TouchableOpacity style={styles.secondaryButton} onPress={() => setMessagesVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق</Text></TouchableOpacity>
+        </View>
+        <View style={styles.inboxSummary}>
+          <Text style={styles.inboxSummaryTitle}>{systemAdminMessages.length} رسالة</Text>
+          <Text style={styles.small}>{unreadNotificationsCount ? `${unreadNotificationsCount} غير مقروءة` : 'جميع الرسائل مقروءة'}</Text>
+        </View>
+        {systemAdminMessages.length === 0
+          ? <View style={styles.emptyCard}><Text style={styles.sectionTitle}>لا توجد رسائل حالياً</Text><Text style={styles.body}>ستصل رسائل النظام والإدارة وعروض الطلبات هنا.</Text></View>
+          : systemAdminMessages.map(item => {
+            const unread = !item.read_at;
+            const highlighted = Boolean(item.event_key && highlightedMessageEventKey === item.event_key);
+            return <TouchableOpacity key={item.id} activeOpacity={0.85}
+              onPress={() => { setHighlightedMessageEventKey(item.event_key); if (unread) void markDriverNotificationRead(item.id); }}
+              style={[styles.inboxMessage, unread && styles.inboxMessageUnread, highlighted && styles.inboxMessageHighlighted]}>
+              <View style={styles.inboxMessageHeading}>
+                <Text style={styles.inboxMessageTitle}>{item.title}</Text>
+                <Text style={[styles.inboxMessageStatus, unread && styles.inboxMessageStatusUnread]}>{unread ? 'جديدة' : 'مقروءة'}</Text>
+              </View>
+              <Text style={styles.body}>{item.body}</Text>
+              <Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text>
+              {unread && <Text style={styles.inboxTapHint}>اضغط لتمييز الرسالة كمقروءة</Text>}
+            </TouchableOpacity>;
+          })}
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
   if (profileVisible && session) {
     return <SafeAreaView style={styles.page}>
       <StatusBar style="dark" />
@@ -1294,7 +1313,7 @@ export default function HomeScreen() {
         </View>
         <View style={styles.card}>
           <View style={{alignItems:'center', gap:10, marginBottom:12}}>
-            {avatarPreview ? <Image source={{uri:avatarPreview}} style={{width:104,height:104,borderRadius:52}} /> : <View style={{width:104,height:104,borderRadius:52,backgroundColor:'#e6f4f1',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:34,color:'#0f766e'}}>👤</Text></View>}
+            {avatarPreview ? <Image source={{uri:avatarPreview}} style={{width:104,height:104,borderRadius:52}} /> : <View style={{width:104,height:104,borderRadius:52,backgroundColor:'#e6f4f1',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:34,color:'#176a46'}}>👤</Text></View>}
             <TouchableOpacity style={styles.secondaryButton} onPress={() => void chooseDriverPhoto()}><Text style={styles.secondaryButtonText}>اختيار صورة السائق (اختياري)</Text></TouchableOpacity>
             {!!avatarSelectionNotice && <Text style={styles.small}>{avatarSelectionNotice}</Text>}
           </View>
@@ -1304,7 +1323,13 @@ export default function HomeScreen() {
           <TextInput style={[styles.input, { opacity: 0.7 }]} value={profilePhone} editable={false} selectTextOnFocus={false} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
           <Text style={styles.small}>رقم الهاتف للقراءة فقط حالياً، ولا يمكن تغييره من الملف الشخصي.</Text>
           <Text style={styles.label}>المحافظة</Text>
-          <View style={styles.vehicleChoices}>{governorates.map((item) => <TouchableOpacity key={item.name_ar} onPress={() => setProfileGovernorate(item.name_ar)} style={[styles.vehicleChoice, profileGovernorate === item.name_ar && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, profileGovernorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text></TouchableOpacity>)}</View>
+          <TouchableOpacity style={styles.selectButton} onPress={() => setProfileGovernoratePickerVisible(value => !value)}>
+            <Text style={styles.selectButtonText}>{profileGovernorate || 'اختر المحافظة'}</Text><Text style={styles.selectChevron}>{profileGovernoratePickerVisible ? '−' : '⌄'}</Text>
+          </TouchableOpacity>
+          {profileGovernoratePickerVisible && <View style={styles.pickerList}>{governorates.map(item =>
+            <TouchableOpacity key={item.name_ar} onPress={() => { setProfileGovernorate(item.name_ar); setProfileGovernoratePickerVisible(false); }} style={[styles.pickerOption, profileGovernorate === item.name_ar && styles.pickerOptionSelected]}>
+              <Text style={[styles.vehicleChoiceText, profileGovernorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text>
+            </TouchableOpacity>)}</View>}
           <Text style={styles.label}>البلدة</Text>
           <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="البلدة" />
           <Text style={styles.preferenceTitle}>بيانات المركبة</Text>
@@ -1312,15 +1337,23 @@ export default function HomeScreen() {
           <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
           <Text style={styles.label}>رقم المركبة / اللوحة</Text>
           <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
-          {!!driver?.vehicle_id && <>
-            <Text style={styles.label}>الشركة المصنعة</Text><TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="الشركة" />
-            <Text style={styles.label}>الطراز</Text><TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="الطراز" />
-            <Text style={styles.label}>اللون</Text><TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="اللون" />
-          </>}
-          <Text style={styles.small}>أي تعديل على بيانات الملف أو المركبة يُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل الموافقة.</Text>
+          <Text style={styles.label}>طراز المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="طراز المركبة" />
+          <Text style={styles.label}>لون المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
+          <Text style={styles.small}>تعديل بيانات الملف والمركبة يُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل الموافقة.</Text>
           {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
-          <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
-          <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
+            <Text style={styles.body}>يسجل التطبيق جهازك تلقائياً عند الدخول. يجب أيضاً أن يكون مزوّد Push مهيأً ومختبراً لدى الإدارة، وأن تسمح إعدادات الهاتف بالإشعارات.</Text>
+            <Text style={styles.small}>{pushRegistrationStatus}</Text>
+            {pushPermissionGranted === false && <TouchableOpacity style={styles.secondaryButton} onPress={() => void Linking.openSettings()}>
+              <Text style={styles.secondaryButtonText}>فتح إعدادات الهاتف والسماح بالإشعارات</Text>
+            </TouchableOpacity>}
+            <TouchableOpacity style={styles.secondaryButton} onPress={() => void enablePushNotifications()}>
+              <Text style={styles.secondaryButtonText}>إعادة فحص إشعارات هذا الجهاز</Text>
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}><Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الإرسال...' : 'إرسال التعديلات للموافقة'}</Text></TouchableOpacity>
           {!!message && <Text style={styles.message}>{message}</Text>}
           <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الملف الشخصي</Text></TouchableOpacity>
@@ -1335,24 +1368,31 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الحساب</Text></View>
-          <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
+          <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.iconButton} accessibilityRole="button" accessibilityLabel="فتح الرسائل" onPress={() => setMessagesVisible(true)}>
+            <Text style={styles.messageIcon}>✉</Text>
+            {unreadNotificationsCount > 0 && <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}</Text></View>}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+        </View>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>{applicationStatus ? statusLabel[applicationStatus] ?? 'طلب انضمام قيد المتابعة' : 'لا يوجد ملف سائق مرتبط بحسابك'}</Text>
-          <Text style={styles.body}>
-            {applicationStatus
-              ? 'لا يمكنك استقبال الطلبات قبل اعتماد الإدارة وإنشاء حساب السائق.'
-              : 'تم تسجيل الدخول، لكن لا يوجد طلب انضمام أو حساب سائق مرتبط بهذا الرقم. يرجى التواصل مع إدارة الشركة.'}
-          </Text>
-          {!applicationStatus && <>
-            <Text style={styles.preferenceTitle}>جهاز اختبار Push للشركة</Text>
-            <Text style={styles.small}>هذه الوظيفة للمالك أو المدير فقط. سجّل الدخول بالحساب الإداري نفسه المستخدم في لوحة الإدارة؛ يُحفظ الجهاز في سجل اختبار منفصل ولا يُربط بحساب عميل أو سائق.</Text>
-            <TouchableOpacity style={styles.secondaryButton} onPress={() => void registerAdminPushTestDevice()}>
-              <Text style={styles.secondaryButtonText}>تسجيل هذا الجهاز كجهاز اختبار للشركة</Text>
-            </TouchableOpacity>
-            {!!pushRegistrationStatus && <Text style={styles.small}>{pushRegistrationStatus}</Text>}
-          </>}
+          {dashboardLoadError
+            ? <>
+                <Text style={styles.sectionTitle}>تعذر تحميل حالة الحساب</Text>
+                <Text style={styles.body}>{dashboardLoadError}</Text>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => { if (session) { setLoading(true); void loadDashboard(session.user.id).finally(() => setLoading(false)); } }}>
+                  <Text style={styles.secondaryButtonText}>إعادة المحاولة</Text>
+                </TouchableOpacity>
+              </>
+            : <>
+                <Text style={styles.sectionTitle}>{applicationStatus ? statusLabel[applicationStatus] ?? 'طلب انضمام قيد المتابعة' : 'لا يوجد ملف سائق مرتبط بحسابك'}</Text>
+                <Text style={styles.body}>{applicationStatus
+                  ? 'لا يمكنك استقبال الطلبات قبل اعتماد الإدارة وإنشاء حساب السائق.'
+                  : 'تم تسجيل الدخول، لكن لا يوجد طلب انضمام أو حساب سائق مرتبط بهذا الرقم. يرجى التواصل مع إدارة الشركة.'}</Text>
+              </>}
         </View>
       </ScrollView>
     </SafeAreaView>;
@@ -1364,7 +1404,14 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الاعتماد</Text></View>
-          <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
+          <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.iconButton} accessibilityRole="button" accessibilityLabel="فتح الرسائل" onPress={() => setMessagesVisible(true)}>
+            <Text style={styles.messageIcon}>✉</Text>
+            {unreadNotificationsCount > 0 && <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}</Text></View>}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+        </View>
         </View>
 
         <View style={styles.card}>
@@ -1379,14 +1426,21 @@ export default function HomeScreen() {
   const canToggle = !activeAssignment;
   return <SafeAreaView style={styles.page}>
     <StatusBar style="dark" />
-    <ScrollView ref={driverScrollRef} contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View>
           <Text style={styles.kicker}>منصة شركة التوصيل</Text>
           <Text style={styles.title}>مرحباً بك</Text>
           <Text style={styles.small}>{vehicleText(driver.vehicles)}</Text>
         </View>
-        <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity></View>
+        <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.iconButton} accessibilityRole="button" accessibilityLabel="فتح الرسائل" onPress={() => setMessagesVisible(true)}>
+            <Text style={styles.messageIcon}>✉</Text>
+            {unreadNotificationsCount > 0 && <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}</Text></View>}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity>
+        </View>
       </View>
 
 
@@ -1407,56 +1461,6 @@ export default function HomeScreen() {
         ) : (
           <Text style={styles.small}>سيبقى حسابك مشغولاً حتى إتمام المهمة الحالية.</Text>
         )}
-      </View>
-
-      <View style={styles.card} onLayout={event => setMessagesSectionY(event.nativeEvent.layout.y)}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text style={styles.sectionTitle}>رسائل النظام والمدير</Text>
-          {!!systemAdminMessages.filter(item => !item.read_at).length && <Text style={styles.small}>{systemAdminMessages.filter(item => !item.read_at).length} غير مقروءة</Text>}
-        </View>
-        <Text style={styles.body}>رسائل الإدارة والتنبيهات العامة هنا بشكل مستقل عن مهام وطلبات التوصيل.</Text>
-        {systemAdminMessages.length === 0
-          ? <Text style={styles.small}>لا توجد رسائل من النظام أو الإدارة حالياً.</Text>
-          : systemAdminMessages.slice(0, 20).map(item => <View key={item.id} style={[styles.driverNotificationRow, highlightedMessageEventKey === item.event_key && { backgroundColor: '#ecfdf5', borderColor: '#0f766e', borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 }]}>
-              <View style={styles.driverNotificationContent}>
-                <Text style={styles.preferenceLabel}>{item.title}</Text>
-                <Text style={styles.body}>{item.body}</Text>
-                <Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text>
-              </View>
-              {!item.read_at && <TouchableOpacity style={styles.secondaryButton} onPress={() => void markDriverNotificationRead(item.id)}><Text style={styles.secondaryButtonText}>تمت القراءة</Text></TouchableOpacity>}
-            </View>)}
-      </View>
-
-      <View style={styles.card}>
-        <TouchableOpacity onPress={() => setNotificationSettingsVisible(value => !value)} activeOpacity={0.75}
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
-            <Text style={styles.small}>{driverNotificationPreferences.push ? 'إشعارات الهاتف مفعّلة' : 'إشعارات الهاتف غير مفعّلة'}</Text>
-          </View>
-          <Text style={styles.preferenceLabel}>{notificationSettingsVisible ? 'إخفاء −' : 'عرض الإعدادات +'}</Text>
-        </TouchableOpacity>
-        {notificationSettingsVisible && <>
-          <Text style={styles.body}>فعّل إشعارات الهاتف لتصلك عروض الطلبات ورسائل الإدارة حتى عندما يكون التطبيق في الخلفية، بشرط السماح بالإشعارات من إعدادات الهاتف.</Text>
-          <View style={styles.preferenceRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.preferenceLabel}>إشعارات الهاتف (Push)</Text>
-              <Text style={styles.small}>إشعارات فورية على شاشة الهاتف</Text>
-            </View>
-            <Switch value={driverNotificationPreferences.push} disabled={preferenceSaving !== null}
-              onValueChange={value => {
-                if (value) void enablePushNotifications();
-                else void updateDriverNotificationPreference('push', false);
-              }} />
-          </View>
-          <Text style={styles.small}>{pushRegistrationStatus}</Text>
-          {!!preferenceMessage && <Text style={styles.small}>{preferenceMessage}</Text>}
-          <Text style={styles.small}>قنوات SMS والبريد وواتساب لا تُعرض هنا قبل تجهيز مزوّدها والتحقق منه من لوحة الإدارة.</Text>
-        </>}
-      </View>
-
-      <View style={styles.card}>
-        <DriverStatistics />
       </View>
 
       {!!message && <Text style={styles.message}>{message}</Text>}
@@ -1498,10 +1502,10 @@ export default function HomeScreen() {
             <Text style={styles.sectionTitle}>خريطة المهمة</Text>
             <TouchableOpacity style={styles.secondaryButton} onPress={() => void focusDriverMapOnCurrentLocation()}><Text style={styles.secondaryButtonText}>تحديد موقعي على الخريطة</Text></TouchableOpacity>
             <MapView ref={driverMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.driverMap} initialRegion={region} showsUserLocation showsMyLocationButton>
-              {driverMapPosition && <Marker coordinate={driverMapPosition} title="موقعي الحالي" pinColor="#0f766e" />}
+              {driverMapPosition && <Marker coordinate={driverMapPosition} title="موقعي الحالي" pinColor="#176a46" />}
               {pickup && <Marker coordinate={pickup} title="نقطة الاستلام" pinColor="#2563eb" />}
               {dropoff && <Marker coordinate={dropoff} title="نقطة التسليم" pinColor="#dc2626" />}
-              {points.length > 1 && <Polyline coordinates={points} strokeColor="#0f766e" strokeWidth={4} lineDashPattern={[8, 5]} />}
+              {points.length > 1 && <Polyline coordinates={points} strokeColor="#176a46" strokeWidth={4} lineDashPattern={[8, 5]} />}
             </MapView>
             <Text style={styles.small}>الخط الظاهر يربط النقاط تقريبياً، وليس توجيهاً آلياً على الطرق.</Text>
           </View>;
@@ -1626,6 +1630,9 @@ export default function HomeScreen() {
           </View>
         </View>;
       })}
+      <View style={styles.card}>
+        <DriverStatistics />
+      </View>
     </ScrollView>
   </SafeAreaView>;
 }
@@ -1637,7 +1644,7 @@ function ActionButton({ label, disabled, onPress }: { label: string; disabled: b
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f3f6fa' },
+  page: { flex: 1, backgroundColor: '#f3f7f4' },
   mapWrap: { gap: 8, marginTop: 8 },
   driverMap: { height: 260, borderRadius: 14 },
   mapFallback: { backgroundColor: '#fff7ed', padding: 12, borderRadius: 10 },
@@ -1645,28 +1652,48 @@ const styles = StyleSheet.create({
   reasonChoice: { borderWidth: 1, borderColor: '#cbd5e1', padding: 10, borderRadius: 9 },
   proofPreview: { gap: 8, marginVertical: 8, alignItems: 'flex-start' },
   proofImage: { width: 180, height: 130, borderRadius: 10, backgroundColor: '#e5e7eb' },
-  reasonSelected: { backgroundColor: '#ccfbf1', borderColor: '#0f766e' },
+  reasonSelected: { backgroundColor: '#e7f4eb', borderColor: '#176a46' },
   reasonText: { color: '#334155', textAlign: 'right', fontWeight: '700' },
   content: { padding: 18, paddingBottom: 36, gap: 14 },
   keyboardArea: { flex: 1 },
   loginScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 16 },
   loginCard: { margin: 20, backgroundColor: '#fff', padding: 24, borderRadius: 20, gap: 10 },
-  card: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#e5eaf1' },
+  card: { backgroundColor: '#fff', padding: 18, borderRadius: 20, gap: 12, borderWidth: 1, borderColor: '#e2eee6', shadowColor: '#123b2b', shadowOpacity: 0.035, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  kicker: { color: '#0f766e', fontWeight: '800', textAlign: 'right', marginBottom: 6 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  iconButton: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#e9f5ed', alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  messageIcon: { color: '#145c3d', fontSize: 23, fontWeight: '700' },
+  unreadBadge: { position: 'absolute', top: -5, right: -5, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, backgroundColor: '#d94841', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#fff' },
+  unreadBadgeText: { color: '#fff', fontWeight: '800', fontSize: 10 },
+  selectButton: { minHeight: 48, borderWidth: 1, borderColor: '#d4e3d9', borderRadius: 12, backgroundColor: '#fbfdfb', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  selectButtonText: { color: '#183a2a', fontWeight: '700', textAlign: 'right' },
+  selectChevron: { color: '#2d7952', fontSize: 22, fontWeight: '800' },
+  pickerList: { borderWidth: 1, borderColor: '#d9e8df', borderRadius: 13, backgroundColor: '#fff', padding: 6, gap: 4, marginBottom: 12 },
+  pickerOption: { paddingVertical: 11, paddingHorizontal: 12, borderRadius: 9, alignItems: 'flex-end' },
+  pickerOptionSelected: { backgroundColor: '#206c49' },
+  inboxSummary: { backgroundColor: '#eaf5ee', borderRadius: 15, padding: 16, gap: 5 },
+  inboxSummaryTitle: { color: '#164f35', fontSize: 18, fontWeight: '800', textAlign: 'right' },
+  inboxMessage: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e1ebe5', borderRadius: 16, padding: 16, gap: 9 },
+  inboxMessageUnread: { borderColor: '#8dbfa2', backgroundColor: '#fbfefc' },
+  inboxMessageHighlighted: { borderColor: '#2a8053', borderWidth: 2 },
+  inboxMessageHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  inboxMessageTitle: { color: '#173a2a', fontSize: 16, fontWeight: '800', flex: 1, textAlign: 'right' },
+  inboxMessageStatus: { color: '#718579', fontSize: 11, fontWeight: '700', backgroundColor: '#eff4f0', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
+  inboxMessageStatusUnread: { color: '#165b3b', backgroundColor: '#e2f3e8' },
+  inboxTapHint: { color: '#287249', textAlign: 'right', fontSize: 12, fontWeight: '700' },
+  kicker: { color: '#176a46', fontWeight: '800', textAlign: 'right', marginBottom: 6 },
   title: { fontSize: 26, fontWeight: '800', color: '#152238', textAlign: 'right' },
   body: { color: '#64748b', fontSize: 14, lineHeight: 24, textAlign: 'right' },
   label: { color: '#334155', fontWeight: '700', textAlign: 'right', fontSize: 13 },
   input: { borderWidth: 1, borderColor: '#d8e0ea', borderRadius: 11, padding: 13, fontSize: 16, color: '#152238', marginBottom: 8 },
-  primaryButton: { backgroundColor: '#0f766e', padding: 14, borderRadius: 11, alignItems: 'center', marginTop: 6 },
+  primaryButton: { backgroundColor: '#176a46', padding: 14, borderRadius: 11, alignItems: 'center', marginTop: 6 },
   primaryButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   secondaryButton: { backgroundColor: '#eef2f7', borderRadius: 10, padding: 12, marginTop: 8 },
   secondaryButtonText: { color: '#172033', fontWeight: '800', textAlign: 'center' },
   preferenceTitle: { color: '#334155', fontWeight: '800', textAlign: 'right', marginTop: 10 },
   vehicleChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
   vehicleChoice: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 },
-  vehicleChoiceSelected: { backgroundColor: '#0f766e', borderColor: '#0f766e' },
+  vehicleChoiceSelected: { backgroundColor: '#176a46', borderColor: '#176a46' },
   vehicleChoiceText: { color: '#334155', fontWeight: '600' },
   vehicleChoiceTextSelected: { color: '#ffffff' },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#edf0f4', paddingTop: 8 },
@@ -1677,22 +1704,22 @@ const styles = StyleSheet.create({
   message: { color: '#b45309', textAlign: 'right', lineHeight: 22, backgroundColor: '#fff7ed', padding: 10, borderRadius: 10 },
   sectionTitle: { color: '#152238', fontSize: 18, fontWeight: '800', textAlign: 'right' },
   statusCard: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#dce7e7' },
-  statusValue: { color: '#0f766e', fontSize: 20, fontWeight: '800', textAlign: 'right' },
+  statusValue: { color: '#176a46', fontSize: 20, fontWeight: '800', textAlign: 'right' },
   small: { color: '#64748b', fontSize: 12, textAlign: 'right', marginTop: 4 },
-  link: { color: '#0f766e', fontWeight: '800', padding: 8 },
-  orderNumber: { color: '#0f766e', fontSize: 19, fontWeight: '800', textAlign: 'right' },
+  link: { color: '#176a46', fontWeight: '800', padding: 8 },
+  orderNumber: { color: '#176a46', fontSize: 19, fontWeight: '800', textAlign: 'right' },
   detail: { color: '#334155', textAlign: 'right', lineHeight: 23, fontSize: 14 },
   note: { color: '#7c2d12', backgroundColor: '#fff7ed', padding: 11, borderRadius: 10, textAlign: 'right', lineHeight: 22 },
   item: { color: '#475569', textAlign: 'right', lineHeight: 22 },
   progress: { backgroundColor: '#ecfeff', padding: 12, borderRadius: 10 },
   progressText: { color: '#155e75', textAlign: 'right', fontWeight: '700' },
   emptyCard: { backgroundColor: '#fff', padding: 20, borderRadius: 18, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#e5eaf1' },
-  contactCard: { backgroundColor: '#ecfdf5', borderRadius: 12, padding: 12, marginVertical: 10, gap: 8 },
+  contactCard: { backgroundColor: '#edf7f0', borderRadius: 12, padding: 12, marginVertical: 10, gap: 8 },
   offerCard: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#99d6cf' },
-  offerTag: { color: '#0f766e', fontWeight: '800', textAlign: 'right' },
+  offerTag: { color: '#176a46', fontWeight: '800', textAlign: 'right' },
   deadline: { color: '#b45309', fontWeight: '800', textAlign: 'right', backgroundColor: '#fffbeb', padding: 10, borderRadius: 9 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  acceptButton: { flex: 1, backgroundColor: '#0f766e', padding: 13, borderRadius: 10, alignItems: 'center' },
+  acceptButton: { flex: 1, backgroundColor: '#176a46', padding: 13, borderRadius: 10, alignItems: 'center' },
   rejectButton: { minWidth: 92, backgroundColor: '#f1f5f9', padding: 13, borderRadius: 10, alignItems: 'center' },
   actionText: { color: '#fff', fontWeight: '800' },
   rejectText: { color: '#334155', fontWeight: '800' },

@@ -1,6 +1,13 @@
 name: Deploy delivery API to Cloudflare
 
 on:
+  push:
+    branches:
+      - fix/driver-app-complete-push-ux-20270101
+      - release/driver-v24-messages-push-final
+    paths:
+      - "services/api/src/index.ts"
+      - "services/api/wrangler.toml"
   workflow_dispatch:
 
 permissions:

@@ -106,6 +106,8 @@ type Driver = {
 };
 type Application = {
   id: string; user_id: string; full_name: string; phone: string; city: string;
+  governorate: string; vehicle_type: string | null; vehicle_plate_number: string | null;
+  vehicle_model: string | null; vehicle_color: string | null;
   status: string; experience_notes: string | null; rejection_reason: string | null; created_at: string;
 };
 type DocumentRow = {
@@ -638,7 +640,7 @@ export default function App() {
   const loadApplications = useCallback(async () => {
     if (!supabase) return;
     const { data, error } = await supabase.from('driver_applications')
-      .select('id,user_id,full_name,phone,city,status,experience_notes,rejection_reason,created_at')
+      .select('id,user_id,full_name,phone,governorate,city,vehicle_type,vehicle_plate_number,vehicle_model,vehicle_color,status,experience_notes,rejection_reason,created_at')
       .in('status', ['pending', 'under_review']).order('created_at', { ascending: true });
     if (error) { setMessage(`تعذر تحميل طلبات الانضمام: ${error.message}`); return; }
     setApplications((data ?? []) as Application[]);
@@ -1361,7 +1363,10 @@ export default function App() {
         <h2>طلبات انضمام السائقين</h2>
         {applications.length === 0 ? <div className="empty">لا توجد طلبات جديدة بانتظار المراجعة.</div> : applications.map(item =>
           <article className="application-card" key={item.id}>
-            <div><strong>{item.full_name}</strong><p>{item.phone} · {item.city}</p><small>تاريخ التقديم: {new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
+            <div><strong>{item.full_name}</strong><p>{item.phone} · {item.governorate} · {item.city}</p>
+              <p>المركبة: {[item.vehicle_type, item.vehicle_model, item.vehicle_color].filter(Boolean).join(' · ') || 'بيانات المركبة غير مسجلة'}</p>
+              <p>رقم اللوحة: {item.vehicle_plate_number || '—'}</p>
+              <small>تاريخ التقديم: {new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</small>
               {item.experience_notes && <p>الخبرة: {item.experience_notes}</p>}</div>
             <div className="compact-actions"><button onClick={() => void reviewApplication(item, 'approved')}>قبول واعتماد</button><button className="danger" onClick={() => void reviewApplication(item, 'rejected')}>رفض</button><button className="secondary" onClick={() => void reviewApplication(item, 'under_review')}>قيد المراجعة</button></div>
           </article>)}
