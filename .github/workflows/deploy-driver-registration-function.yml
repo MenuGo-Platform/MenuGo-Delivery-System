@@ -36,4 +36,4 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN"
-          supabase functions deploy driver-whatsapp-otp --project-ref megrugtuidopwbuckpoo --no-verify-jwt
+          supabase functions deploy driver-whatsapp-otp --project-ref megrugtuidopwbuckpoo --no-verify-jwt --yes
