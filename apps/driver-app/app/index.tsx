@@ -204,7 +204,7 @@ export default function HomeScreen() {
   const [profileGovernorate, setProfileGovernorate] = useState('');
   const [profileOriginal, setProfileOriginal] = useState<Record<string, string>>({});
   const [profileChangeStatus, setProfileChangeStatus] = useState<'pending' | 'approved' | 'rejected' | null>(null);
-remove profile password and manufacturer state  const [vehicleModel, setVehicleModel] = useState('');
+  const [vehicleModel, setVehicleModel] = useState('');
   const [vehicleColor, setVehicleColor] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
