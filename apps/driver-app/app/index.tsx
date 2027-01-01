@@ -869,14 +869,11 @@ async function enablePushNotifications(): Promise<boolean> {
     }
     if (!Object.keys(changes).length) { setMessage('لا توجد تعديلات جديدة.'); return; }
     setProfileSaving(true); setMessage('');
-    let notice = '';
-    {
-      const { error } = await supabase.rpc('submit_driver_profile_change_request', { p_changes: changes });
-      if (error) { setProfileSaving(false); setMessage(`${notice}تعذر إرسال طلب التعديل: ${error.message}`); return; }
-      setProfileChangeStatus('pending');
-      notice += 'تم إرسال طلب تعديل بياناتك إلى الإدارة. ستبقى البيانات الحالية كما هي حتى موافقة المدير.';
-    }
-    setProfileSaving(false); setMessage(notice || 'تم حفظ التغييرات.');
+    const { error } = await supabase.rpc('submit_driver_profile_change_request', { p_changes: changes });
+    if (error) { setProfileSaving(false); setMessage(`تعذر إرسال طلب التعديل: ${error.message}`); return; }
+    setProfileChangeStatus('pending');
+    setProfileSaving(false);
+    setMessage('تم إرسال طلب تعديل بياناتك إلى الإدارة. ستبقى البيانات الحالية كما هي حتى موافقة المدير.');
   }
 
 
