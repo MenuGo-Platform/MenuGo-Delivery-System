@@ -430,7 +430,7 @@ export default function HomeScreen() {
     return () => { active = false; subscription.remove(); };
   }, []);
 
-remove scroll-to-inline-inbox effect  async function markDriverNotificationRead(notificationId: string) {
+async function markDriverNotificationRead(notificationId: string) {
     if (!supabase || !session?.user.id) return;
     const readAt = new Date().toISOString();
     const { error } = await supabase.from('notifications').update({ read_at: readAt })
@@ -438,7 +438,7 @@ remove scroll-to-inline-inbox effect  async function markDriverNotificationRead(
     if (!error) setSystemAdminMessages(items => items.map(item => item.id === notificationId ? { ...item, read_at: readAt } : item));
   }
 
-remove push opt-in RPC  useEffect(() => {
+useEffect(() => {
     if (!session?.user.id) return;
     let active = true;
     const refresh = async (initial = false) => {
@@ -657,7 +657,7 @@ remove push opt-in RPC  useEffect(() => {
     }
   }, [offeredAssignments, session?.user.id, loadDashboard]);
 
-remove separate admin push test flow  async function enablePushNotifications(): Promise<boolean> {
+async function enablePushNotifications(): Promise<boolean> {
     if (!supabase || !session?.user.id || pushRegistrationInFlight.current) return false;
     pushRegistrationInFlight.current = true;
     try {
