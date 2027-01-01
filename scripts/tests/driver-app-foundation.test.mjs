@@ -81,7 +81,7 @@ test('governorates are collapsed behind a selector in registration and profile',
 test('daily history uses a 30-day range and follows the live task/offer content', () => {
   assert.match(statistics, /dateOffset\(29\)/);
   assert.match(driver, /<DriverStatistics \/>/);
-  assert.match(driver, /سجل طلباتي اليومي/);
+  assert.match(statistics, /سجل طلباتي اليومي/);
 });
 
 test('Android push channel name is consistent across app config and driver code', () => {
