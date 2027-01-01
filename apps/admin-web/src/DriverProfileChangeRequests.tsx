@@ -13,8 +13,8 @@ type RequestRow = {
 
 const labels: Record<string, string> = {
   full_name: 'الاسم الكامل', email: 'البريد الإلكتروني', phone: 'رقم الهاتف', city: 'المدينة',
-  vehicle_type: 'نوع المركبة', plate_number: 'رقم اللوحة', make: 'الشركة المصنعة',
-  model: 'الموديل', color: 'اللون',
+  vehicle_type: 'نوع المركبة', plate_number: 'رقم اللوحة',
+  model: 'الطراز', color: 'اللون',
 };
 const vehicleLabels: Record<string, string> = {
   bicycle: 'دراجة هوائية', motorcycle: 'دراجة نارية', car: 'سيارة', van: 'فان', other: 'أخرى',
