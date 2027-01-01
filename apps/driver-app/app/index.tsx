@@ -45,7 +45,6 @@ type DriverRecord = {
   availability_status: string;
   vehicles?: {
     vehicle_type?: string;
-    make?: string | null;
     model?: string | null;
     color?: string | null;
     plate_number?: string | null;
