@@ -794,7 +794,11 @@ export default {
         ['advertising_push_queue', processAdvertisingPushQueue(env)],
       );
     }
-    if (env.SCHEDULED_NOTIFICATIONS_ENABLED === "true") {
+    // Keep push/email/SMS delivery independent from dispatch and advertising.
+    // Production defaults to enabled unless explicitly paused; local/dev remains opt-in.
+    const notificationsEnabled = env.SCHEDULED_NOTIFICATIONS_ENABLED === "true"
+      || (env.APP_ENV === "production" && env.SCHEDULED_NOTIFICATIONS_ENABLED !== "false");
+    if (notificationsEnabled) {
       tasks.push(['notification_queue', processNotificationQueue(env)]);
     }
     if (tasks.length === 0) {
