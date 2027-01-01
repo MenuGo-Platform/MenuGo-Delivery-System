@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,6 +8,7 @@ import type { Region } from 'react-native-maps';
 import Constants from 'expo-constants';
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Linking,
   KeyboardAvoidingView,
@@ -68,7 +68,6 @@ type OrderSummary = {
 
 type ActiveOrderContact = { available: boolean; customer?: { name: string | null; phone: string | null } };
 type DriverNotification = { id: string; title: string; body: string; read_at: string | null; created_at: string; event_key: string | null; data: Record<string, unknown> | null };
-type DriverNotificationChannel = 'push';
 
 function asRpcObject(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -145,7 +144,7 @@ function contactText(value: OrderSummary['delivery_address_snapshot']): string {
 
 function vehicleText(vehicle: DriverRecord['vehicles']): string {
   if (!vehicle) return 'لم تُسجل مركبة';
-  return [vehicle.vehicle_type, vehicle.make, vehicle.model, vehicle.color, vehicle.plate_number]
+  return [vehicle.vehicle_type, vehicle.model, vehicle.color, vehicle.plate_number]
     .filter(Boolean).join(' · ');
 }
 
@@ -1191,13 +1190,25 @@ remove separate admin push test flow  async function enablePushNotifications(): 
           <Text style={styles.label}>الاسم الكامل</Text>
           <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder="الاسم الكامل" />
           <Text style={styles.label}>المحافظة</Text>
-          {governorates.length > 0 ? <View style={styles.vehicleChoices}>{governorates.map((item) => <TouchableOpacity key={item.name_ar} onPress={() => setGovernorate(item.name_ar)} style={[styles.vehicleChoice, governorate === item.name_ar && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, governorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text></TouchableOpacity>)}</View> : <Text style={styles.body}>لا توجد محافظات مفعّلة حالياً. يرجى مراجعة إعدادات المحافظات في لوحة الإدارة.</Text>}
+          {governorates.length > 0 ? <>
+            <TouchableOpacity style={styles.selectButton} onPress={() => setGovernoratePickerVisible(value => !value)}>
+              <Text style={styles.selectButtonText}>{governorate || 'اختر المحافظة'}</Text><Text style={styles.selectChevron}>{governoratePickerVisible ? '−' : '⌄'}</Text>
+            </TouchableOpacity>
+            {governoratePickerVisible && <View style={styles.pickerList}>{governorates.map(item =>
+              <TouchableOpacity key={item.name_ar} onPress={() => { setGovernorate(item.name_ar); setGovernoratePickerVisible(false); }} style={[styles.pickerOption, governorate === item.name_ar && styles.pickerOptionSelected]}>
+                <Text style={[styles.vehicleChoiceText, governorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text>
+              </TouchableOpacity>)}</View>}
+          </> : <Text style={styles.body}>لا توجد محافظات مفعّلة حالياً. يرجى مراجعة إعدادات المحافظات في لوحة الإدارة.</Text>}
           <Text style={styles.label}>البلدة</Text>
           <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="البلدة" />
           <Text style={styles.label}>نوع المركبة</Text>
           <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
           <Text style={styles.label}>رقم المركبة / اللوحة (أدخل «غير متوفر» للدراجة الهوائية)</Text>
           <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
+          <Text style={styles.label}>طراز المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="مثال: كورولا 2022 أو سكوتر" />
+          <Text style={styles.label}>لون المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="مثال: أبيض" />
           <Text style={styles.label}>كلمة المرور</Text>
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="8 أحرف على الأقل" secureTextEntry autoCapitalize="none" />
           <Text style={styles.label}>إعادة كلمة المرور</Text>
@@ -1255,6 +1266,39 @@ remove separate admin push test flow  async function enablePushNotifications(): 
     </SafeAreaView>;
   }
 
+  if (messagesVisible && session) {
+    return <SafeAreaView style={styles.page}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View><Text style={styles.kicker}>صندوق الوارد</Text><Text style={styles.title}>الرسائل والإشعارات</Text></View>
+          <TouchableOpacity style={styles.secondaryButton} onPress={() => setMessagesVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق</Text></TouchableOpacity>
+        </View>
+        <View style={styles.inboxSummary}>
+          <Text style={styles.inboxSummaryTitle}>{systemAdminMessages.length} رسالة</Text>
+          <Text style={styles.small}>{unreadNotificationsCount ? `${unreadNotificationsCount} غير مقروءة` : 'جميع الرسائل مقروءة'}</Text>
+        </View>
+        {systemAdminMessages.length === 0
+          ? <View style={styles.emptyCard}><Text style={styles.sectionTitle}>لا توجد رسائل حالياً</Text><Text style={styles.body}>ستصل رسائل النظام والإدارة وعروض الطلبات هنا.</Text></View>
+          : systemAdminMessages.map(item => {
+            const unread = !item.read_at;
+            const highlighted = Boolean(item.event_key && highlightedMessageEventKey === item.event_key);
+            return <TouchableOpacity key={item.id} activeOpacity={0.85}
+              onPress={() => { setHighlightedMessageEventKey(item.event_key); if (unread) void markDriverNotificationRead(item.id); }}
+              style={[styles.inboxMessage, unread && styles.inboxMessageUnread, highlighted && styles.inboxMessageHighlighted]}>
+              <View style={styles.inboxMessageHeading}>
+                <Text style={styles.inboxMessageTitle}>{item.title}</Text>
+                <Text style={[styles.inboxMessageStatus, unread && styles.inboxMessageStatusUnread]}>{unread ? 'جديدة' : 'مقروءة'}</Text>
+              </View>
+              <Text style={styles.body}>{item.body}</Text>
+              <Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text>
+              {unread && <Text style={styles.inboxTapHint}>اضغط لتمييز الرسالة كمقروءة</Text>}
+            </TouchableOpacity>;
+          })}
+      </ScrollView>
+    </SafeAreaView>;
+  }
+
   if (profileVisible && session) {
     return <SafeAreaView style={styles.page}>
       <StatusBar style="dark" />
@@ -1275,7 +1319,13 @@ remove separate admin push test flow  async function enablePushNotifications(): 
           <TextInput style={[styles.input, { opacity: 0.7 }]} value={profilePhone} editable={false} selectTextOnFocus={false} placeholder="+963..." keyboardType="phone-pad" textAlign="left" />
           <Text style={styles.small}>رقم الهاتف للقراءة فقط حالياً، ولا يمكن تغييره من الملف الشخصي.</Text>
           <Text style={styles.label}>المحافظة</Text>
-          <View style={styles.vehicleChoices}>{governorates.map((item) => <TouchableOpacity key={item.name_ar} onPress={() => setProfileGovernorate(item.name_ar)} style={[styles.vehicleChoice, profileGovernorate === item.name_ar && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, profileGovernorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text></TouchableOpacity>)}</View>
+          <TouchableOpacity style={styles.selectButton} onPress={() => setProfileGovernoratePickerVisible(value => !value)}>
+            <Text style={styles.selectButtonText}>{profileGovernorate || 'اختر المحافظة'}</Text><Text style={styles.selectChevron}>{profileGovernoratePickerVisible ? '−' : '⌄'}</Text>
+          </TouchableOpacity>
+          {profileGovernoratePickerVisible && <View style={styles.pickerList}>{governorates.map(item =>
+            <TouchableOpacity key={item.name_ar} onPress={() => { setProfileGovernorate(item.name_ar); setProfileGovernoratePickerVisible(false); }} style={[styles.pickerOption, profileGovernorate === item.name_ar && styles.pickerOptionSelected]}>
+              <Text style={[styles.vehicleChoiceText, profileGovernorate === item.name_ar && styles.vehicleChoiceTextSelected]}>{item.name_ar}</Text>
+            </TouchableOpacity>)}</View>}
           <Text style={styles.label}>البلدة</Text>
           <TextInput style={styles.input} value={profileCity} onChangeText={setProfileCity} placeholder="البلدة" />
           <Text style={styles.preferenceTitle}>بيانات المركبة</Text>
@@ -1283,15 +1333,23 @@ remove separate admin push test flow  async function enablePushNotifications(): 
           <View style={styles.vehicleChoices}>{([['car','سيارة'],['motorcycle','دراجة نارية'],['bicycle','دراجة هوائية'],['van','فان'],['other','أخرى']] as const).map(([value,label]) => <TouchableOpacity key={value} onPress={() => setVehicleType(value)} style={[styles.vehicleChoice, vehicleType === value && styles.vehicleChoiceSelected]}><Text style={[styles.vehicleChoiceText, vehicleType === value && styles.vehicleChoiceTextSelected]}>{label}</Text></TouchableOpacity>)}</View>
           <Text style={styles.label}>رقم المركبة / اللوحة</Text>
           <TextInput style={styles.input} value={plateNumber} onChangeText={setPlateNumber} placeholder="رقم المركبة" />
-          {!!driver?.vehicle_id && <>
-            <Text style={styles.label}>الشركة المصنعة</Text><TextInput style={styles.input} value={vehicleMake} onChangeText={setVehicleMake} placeholder="الشركة" />
-            <Text style={styles.label}>الطراز</Text><TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="الطراز" />
-            <Text style={styles.label}>اللون</Text><TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="اللون" />
-          </>}
-          <Text style={styles.small}>أي تعديل على بيانات الملف أو المركبة يُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل الموافقة.</Text>
+          <Text style={styles.label}>طراز المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleModel} onChangeText={setVehicleModel} placeholder="طراز المركبة" />
+          <Text style={styles.label}>لون المركبة *</Text>
+          <TextInput style={styles.input} value={vehicleColor} onChangeText={setVehicleColor} placeholder="لون المركبة" />
+          <Text style={styles.small}>تعديل بيانات الملف والمركبة يُرسل للمدير للموافقة، ولا تتغير البيانات المعتمدة قبل الموافقة.</Text>
           {profileChangeStatus === 'pending' && <Text style={styles.small}>بانتظار موافقة المدير</Text>}
-          <Text style={styles.label}>كلمة مرور جديدة (اختياري)</Text>
-          <TextInput style={styles.input} value={profilePassword} onChangeText={setProfilePassword} placeholder="اتركه فارغاً دون تغيير" secureTextEntry autoCapitalize="none" />
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
+            <Text style={styles.body}>يتم إعداد إشعارات الطلبات ورسائل الإدارة تلقائياً عند تسجيل الدخول. لا تحتاج إلى تفعيل خيار داخل التطبيق.</Text>
+            <Text style={styles.small}>{pushRegistrationStatus}</Text>
+            {pushPermissionGranted === false && <TouchableOpacity style={styles.secondaryButton} onPress={() => void Linking.openSettings()}>
+              <Text style={styles.secondaryButtonText}>فتح إعدادات الهاتف والسماح بالإشعارات</Text>
+            </TouchableOpacity>}
+            <TouchableOpacity style={styles.secondaryButton} onPress={() => void enablePushNotifications()}>
+              <Text style={styles.secondaryButtonText}>إعادة فحص إشعارات هذا الجهاز</Text>
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity style={styles.primaryButton} disabled={profileSaving} onPress={() => void saveProfile()}><Text style={styles.primaryButtonText}>{profileSaving ? 'جارٍ الإرسال...' : 'إرسال التعديلات للموافقة'}</Text></TouchableOpacity>
           {!!message && <Text style={styles.message}>{message}</Text>}
           <TouchableOpacity style={styles.secondaryButton} onPress={() => setProfileVisible(false)}><Text style={styles.secondaryButtonText}>إغلاق الملف الشخصي</Text></TouchableOpacity>
@@ -1306,24 +1364,31 @@ remove separate admin push test flow  async function enablePushNotifications(): 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الحساب</Text></View>
-          <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
+          <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.iconButton} accessibilityRole="button" accessibilityLabel="فتح الرسائل" onPress={() => setMessagesVisible(true)}>
+            <Text style={styles.messageIcon}>✉</Text>
+            {unreadNotificationsCount > 0 && <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}</Text></View>}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+        </View>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>{applicationStatus ? statusLabel[applicationStatus] ?? 'طلب انضمام قيد المتابعة' : 'لا يوجد ملف سائق مرتبط بحسابك'}</Text>
-          <Text style={styles.body}>
-            {applicationStatus
-              ? 'لا يمكنك استقبال الطلبات قبل اعتماد الإدارة وإنشاء حساب السائق.'
-              : 'تم تسجيل الدخول، لكن لا يوجد طلب انضمام أو حساب سائق مرتبط بهذا الرقم. يرجى التواصل مع إدارة الشركة.'}
-          </Text>
-          {!applicationStatus && <>
-            <Text style={styles.preferenceTitle}>جهاز اختبار Push للشركة</Text>
-            <Text style={styles.small}>هذه الوظيفة للمالك أو المدير فقط. سجّل الدخول بالحساب الإداري نفسه المستخدم في لوحة الإدارة؛ يُحفظ الجهاز في سجل اختبار منفصل ولا يُربط بحساب عميل أو سائق.</Text>
-            <TouchableOpacity style={styles.secondaryButton} onPress={() => void registerAdminPushTestDevice()}>
-              <Text style={styles.secondaryButtonText}>تسجيل هذا الجهاز كجهاز اختبار للشركة</Text>
-            </TouchableOpacity>
-            {!!pushRegistrationStatus && <Text style={styles.small}>{pushRegistrationStatus}</Text>}
-          </>}
+          {dashboardLoadError
+            ? <>
+                <Text style={styles.sectionTitle}>تعذر تحميل حالة الحساب</Text>
+                <Text style={styles.body}>{dashboardLoadError}</Text>
+                <TouchableOpacity style={styles.secondaryButton} onPress={() => { if (session) { setLoading(true); void loadDashboard(session.user.id).finally(() => setLoading(false)); } }}>
+                  <Text style={styles.secondaryButtonText}>إعادة المحاولة</Text>
+                </TouchableOpacity>
+              </>
+            : <>
+                <Text style={styles.sectionTitle}>{applicationStatus ? statusLabel[applicationStatus] ?? 'طلب انضمام قيد المتابعة' : 'لا يوجد ملف سائق مرتبط بحسابك'}</Text>
+                <Text style={styles.body}>{applicationStatus
+                  ? 'لا يمكنك استقبال الطلبات قبل اعتماد الإدارة وإنشاء حساب السائق.'
+                  : 'تم تسجيل الدخول، لكن لا يوجد طلب انضمام أو حساب سائق مرتبط بهذا الرقم. يرجى التواصل مع إدارة الشركة.'}</Text>
+              </>}
         </View>
       </ScrollView>
     </SafeAreaView>;
@@ -1335,7 +1400,14 @@ remove separate admin push test flow  async function enablePushNotifications(): 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View><Text style={styles.kicker}>تطبيق السائقين</Text><Text style={styles.title}>حالة الاعتماد</Text></View>
-          <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity></View>
+          <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.iconButton} accessibilityRole="button" accessibilityLabel="فتح الرسائل" onPress={() => setMessagesVisible(true)}>
+            <Text style={styles.messageIcon}>✉</Text>
+            {unreadNotificationsCount > 0 && <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}</Text></View>}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>تسجيل الخروج</Text></TouchableOpacity>
+        </View>
         </View>
 
         <View style={styles.card}>
@@ -1350,14 +1422,21 @@ remove separate admin push test flow  async function enablePushNotifications(): 
   const canToggle = !activeAssignment;
   return <SafeAreaView style={styles.page}>
     <StatusBar style="dark" />
-    <ScrollView ref={driverScrollRef} contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View>
           <Text style={styles.kicker}>منصة شركة التوصيل</Text>
           <Text style={styles.title}>مرحباً بك</Text>
           <Text style={styles.small}>{vehicleText(driver.vehicles)}</Text>
         </View>
-        <View style={styles.headerActions}><TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity><TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity></View>
+        <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.iconButton} accessibilityRole="button" accessibilityLabel="فتح الرسائل" onPress={() => setMessagesVisible(true)}>
+            <Text style={styles.messageIcon}>✉</Text>
+            {unreadNotificationsCount > 0 && <View style={styles.unreadBadge}><Text style={styles.unreadBadgeText}>{unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}</Text></View>}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setProfileVisible(value => !value)}><Text style={styles.link}>ملفي الشخصي</Text></TouchableOpacity>
+          <TouchableOpacity onPress={signOut}><Text style={styles.link}>خروج</Text></TouchableOpacity>
+        </View>
       </View>
 
 
@@ -1378,56 +1457,6 @@ remove separate admin push test flow  async function enablePushNotifications(): 
         ) : (
           <Text style={styles.small}>سيبقى حسابك مشغولاً حتى إتمام المهمة الحالية.</Text>
         )}
-      </View>
-
-      <View style={styles.card} onLayout={event => setMessagesSectionY(event.nativeEvent.layout.y)}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <Text style={styles.sectionTitle}>رسائل النظام والمدير</Text>
-          {!!systemAdminMessages.filter(item => !item.read_at).length && <Text style={styles.small}>{systemAdminMessages.filter(item => !item.read_at).length} غير مقروءة</Text>}
-        </View>
-        <Text style={styles.body}>رسائل الإدارة والتنبيهات العامة هنا بشكل مستقل عن مهام وطلبات التوصيل.</Text>
-        {systemAdminMessages.length === 0
-          ? <Text style={styles.small}>لا توجد رسائل من النظام أو الإدارة حالياً.</Text>
-          : systemAdminMessages.slice(0, 20).map(item => <View key={item.id} style={[styles.driverNotificationRow, highlightedMessageEventKey === item.event_key && { backgroundColor: '#ecfdf5', borderColor: '#0f766e', borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 }]}>
-              <View style={styles.driverNotificationContent}>
-                <Text style={styles.preferenceLabel}>{item.title}</Text>
-                <Text style={styles.body}>{item.body}</Text>
-                <Text style={styles.small}>{new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn')}</Text>
-              </View>
-              {!item.read_at && <TouchableOpacity style={styles.secondaryButton} onPress={() => void markDriverNotificationRead(item.id)}><Text style={styles.secondaryButtonText}>تمت القراءة</Text></TouchableOpacity>}
-            </View>)}
-      </View>
-
-      <View style={styles.card}>
-        <TouchableOpacity onPress={() => setNotificationSettingsVisible(value => !value)} activeOpacity={0.75}
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sectionTitle}>إعدادات الإشعارات</Text>
-            <Text style={styles.small}>{driverNotificationPreferences.push ? 'إشعارات الهاتف مفعّلة' : 'إشعارات الهاتف غير مفعّلة'}</Text>
-          </View>
-          <Text style={styles.preferenceLabel}>{notificationSettingsVisible ? 'إخفاء −' : 'عرض الإعدادات +'}</Text>
-        </TouchableOpacity>
-        {notificationSettingsVisible && <>
-          <Text style={styles.body}>فعّل إشعارات الهاتف لتصلك عروض الطلبات ورسائل الإدارة حتى عندما يكون التطبيق في الخلفية، بشرط السماح بالإشعارات من إعدادات الهاتف.</Text>
-          <View style={styles.preferenceRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.preferenceLabel}>إشعارات الهاتف (Push)</Text>
-              <Text style={styles.small}>إشعارات فورية على شاشة الهاتف</Text>
-            </View>
-            <Switch value={driverNotificationPreferences.push} disabled={preferenceSaving !== null}
-              onValueChange={value => {
-                if (value) void enablePushNotifications();
-                else void updateDriverNotificationPreference('push', false);
-              }} />
-          </View>
-          <Text style={styles.small}>{pushRegistrationStatus}</Text>
-          {!!preferenceMessage && <Text style={styles.small}>{preferenceMessage}</Text>}
-          <Text style={styles.small}>قنوات SMS والبريد وواتساب لا تُعرض هنا قبل تجهيز مزوّدها والتحقق منه من لوحة الإدارة.</Text>
-        </>}
-      </View>
-
-      <View style={styles.card}>
-        <DriverStatistics />
       </View>
 
       {!!message && <Text style={styles.message}>{message}</Text>}
@@ -1608,7 +1637,7 @@ function ActionButton({ label, disabled, onPress }: { label: string; disabled: b
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f3f6fa' },
+  page: { flex: 1, backgroundColor: '#f3f7f4' },
   mapWrap: { gap: 8, marginTop: 8 },
   driverMap: { height: 260, borderRadius: 14 },
   mapFallback: { backgroundColor: '#fff7ed', padding: 12, borderRadius: 10 },
@@ -1622,9 +1651,29 @@ const styles = StyleSheet.create({
   keyboardArea: { flex: 1 },
   loginScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 16 },
   loginCard: { margin: 20, backgroundColor: '#fff', padding: 24, borderRadius: 20, gap: 10 },
-  card: { backgroundColor: '#fff', padding: 18, borderRadius: 18, gap: 10, borderWidth: 1, borderColor: '#e5eaf1' },
+  card: { backgroundColor: '#fff', padding: 18, borderRadius: 20, gap: 12, borderWidth: 1, borderColor: '#e2eee6', shadowColor: '#123b2b', shadowOpacity: 0.035, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  iconButton: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#e9f5ed', alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  messageIcon: { color: '#145c3d', fontSize: 23, fontWeight: '700' },
+  unreadBadge: { position: 'absolute', top: -5, right: -5, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, backgroundColor: '#d94841', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#fff' },
+  unreadBadgeText: { color: '#fff', fontWeight: '800', fontSize: 10 },
+  selectButton: { minHeight: 48, borderWidth: 1, borderColor: '#d4e3d9', borderRadius: 12, backgroundColor: '#fbfdfb', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  selectButtonText: { color: '#183a2a', fontWeight: '700', textAlign: 'right' },
+  selectChevron: { color: '#2d7952', fontSize: 22, fontWeight: '800' },
+  pickerList: { borderWidth: 1, borderColor: '#d9e8df', borderRadius: 13, backgroundColor: '#fff', padding: 6, gap: 4, marginBottom: 12 },
+  pickerOption: { paddingVertical: 11, paddingHorizontal: 12, borderRadius: 9, alignItems: 'flex-end' },
+  pickerOptionSelected: { backgroundColor: '#206c49' },
+  inboxSummary: { backgroundColor: '#eaf5ee', borderRadius: 15, padding: 16, gap: 5 },
+  inboxSummaryTitle: { color: '#164f35', fontSize: 18, fontWeight: '800', textAlign: 'right' },
+  inboxMessage: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e1ebe5', borderRadius: 16, padding: 16, gap: 9 },
+  inboxMessageUnread: { borderColor: '#8dbfa2', backgroundColor: '#fbfefc' },
+  inboxMessageHighlighted: { borderColor: '#2a8053', borderWidth: 2 },
+  inboxMessageHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  inboxMessageTitle: { color: '#173a2a', fontSize: 16, fontWeight: '800', flex: 1, textAlign: 'right' },
+  inboxMessageStatus: { color: '#718579', fontSize: 11, fontWeight: '700', backgroundColor: '#eff4f0', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
+  inboxMessageStatusUnread: { color: '#165b3b', backgroundColor: '#e2f3e8' },
+  inboxTapHint: { color: '#287249', textAlign: 'right', fontSize: 12, fontWeight: '700' },
   kicker: { color: '#0f766e', fontWeight: '800', textAlign: 'right', marginBottom: 6 },
   title: { fontSize: 26, fontWeight: '800', color: '#152238', textAlign: 'right' },
   body: { color: '#64748b', fontSize: 14, lineHeight: 24, textAlign: 'right' },
