@@ -326,6 +326,7 @@ remove profile password and manufacturer state  const [vehicleModel, setVehicleM
         setDriver(null);
         setAssignments([]);
         setApplicationStatus(null);
+        setMessagesVisible(false);
         setDashboardLoadError(null);
         setLoading(false);
       } else if (event === 'SIGNED_IN') {
@@ -446,6 +447,9 @@ remove push opt-in RPC  useEffect(() => {
       if (initial) setLoading(true);
       try {
         await loadDashboard(session.user.id);
+      } catch (error) {
+        if (active) setDashboardLoadError(error instanceof Error
+          ? 'تعذر تحميل بيانات الحساب من الخادم.' : 'حدث خطأ غير متوقع أثناء تحميل بيانات الحساب.');
       } finally {
         if (active && initial) setLoading(false);
       }
@@ -1626,6 +1630,9 @@ remove separate admin push test flow  async function enablePushNotifications(): 
           </View>
         </View>;
       })}
+      <View style={styles.card}>
+        <DriverStatistics />
+      </View>
     </ScrollView>
   </SafeAreaView>;
 }
