@@ -9,6 +9,8 @@ const migration = read('../../supabase/migrations/20270101161000_driver_vehicle_
 const worker = read('../../services/api/src/index.ts');
 const statistics = read('../../apps/driver-app/components/DriverStatistics.tsx');
 const appConfig = read('../../apps/driver-app/app.json');
+const admin = read('../../apps/admin-web/src/App.tsx');
+const profileReview = read('../../apps/admin-web/src/DriverProfileChangeRequests.tsx');
 
 test('driver push registration is automatic and independent of shift activation', () => {
   assert.match(driver, /AppState\.addEventListener\('change'/);
@@ -101,4 +103,12 @@ test('profile removes password and manufacturer editing state while keeping acco
   assert.match(driver, /if \(profileVisible && session\)/);
   assert.match(driver, /إعدادات الإشعارات/);
   assert.match(driver, /reset_password/);
+});
+
+test('admin application review shows required driver vehicle details', () => {
+  assert.match(admin, /vehicle_model,vehicle_color/);
+  assert.match(admin, /item\.vehicle_model/);
+  assert.match(admin, /item\.vehicle_color/);
+  assert.match(admin, /item\.vehicle_plate_number/);
+  assert.doesNotMatch(profileReview, /make: 'الشركة المصنعة'/);
 });
