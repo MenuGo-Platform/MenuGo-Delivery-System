@@ -185,11 +185,18 @@ Deno.serve(async (req: Request) => {
       const fullName = typeof body.full_name === "string" ? body.full_name.trim() : "";
       const governorate = typeof body.governorate === "string" ? body.governorate.trim() : "";
       const city = typeof body.city === "string" ? body.city.trim() : "";
+      const vehicleType = typeof body.vehicle_type === "string" ? body.vehicle_type.trim() : "";
+      const vehiclePlateNumber = typeof body.vehicle_plate_number === "string" ? body.vehicle_plate_number.trim() : "";
+      const vehicleModel = typeof body.vehicle_model === "string" ? body.vehicle_model.trim() : "";
+      const vehicleColor = typeof body.vehicle_color === "string" ? body.vehicle_color.trim() : "";
       const password = typeof body.password === "string" ? body.password : "";
+      const validVehicleTypes = new Set(["bicycle", "motorcycle", "car", "van", "other"]);
       if (!payload || payload.purpose !== "driver_registration" || payload.phone !== phone ||
           !/^\+[1-9]\d{7,14}$/.test(phone) || fullName.length < 2 || fullName.length > 120 ||
-          governorate.length < 2 || governorate.length > 100 || city.length < 2 || city.length > 100 || password.length < 8) {
-        return json({ error: "Verified phone, name, governorate, city and a password of at least 8 characters are required" }, 400);
+          governorate.length < 2 || governorate.length > 100 || city.length < 2 || city.length > 100 || password.length < 8 ||
+          !validVehicleTypes.has(vehicleType) || vehiclePlateNumber.length < 1 || vehiclePlateNumber.length > 40 ||
+          vehicleModel.length < 1 || vehicleModel.length > 100 || vehicleColor.length < 1 || vehicleColor.length > 60) {
+        return json({ error: "Verified phone, personal details, vehicle type, plate, model and color are required" }, 400);
       }
       const governorateRows = await db("/rest/v1/governorates?select=name_ar&name_ar=eq." + encodeURIComponent(governorate) + "&is_active=eq.true", { method: "GET" });
       if (!Array.isArray(governorateRows) || governorateRows.length !== 1) {
@@ -212,8 +219,10 @@ Deno.serve(async (req: Request) => {
         user_id: created.id, full_name: fullName, phone, governorate, city,
         ...(email ? { email } : {}),
         ...(typeof body.experience_notes === "string" ? { experience_notes: body.experience_notes.slice(0, 2000) } : {}),
-        ...(typeof body.vehicle_type === "string" ? { vehicle_type: body.vehicle_type.slice(0, 80) } : {}),
-        ...(typeof body.vehicle_plate_number === "string" ? { vehicle_plate_number: body.vehicle_plate_number.slice(0, 40) } : {}),
+        vehicle_type: vehicleType,
+        vehicle_plate_number: vehiclePlateNumber,
+        vehicle_model: vehicleModel,
+        vehicle_color: vehicleColor,
       };
       try {
         await db("/rest/v1/driver_applications", {
