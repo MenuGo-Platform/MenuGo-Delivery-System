@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: driver-quality-{{ github.ref }}
+  group: driver-quality-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
