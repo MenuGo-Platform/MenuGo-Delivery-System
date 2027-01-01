@@ -60,7 +60,7 @@ begin
   end if;
   if nullif(btrim(coalesce(p_full_name, '')), '') is null
      or length(btrim(p_full_name)) not between 2 and 100
-     or nullif(btrim(coalesce(p_phone, '')), '') is null
+     or p_phone !~ '^\\+[1-9][0-9]{7,14}$'
      or nullif(btrim(coalesce(p_city, '')), '') is null
      or length(btrim(p_city)) > 100
      or nullif(btrim(coalesce(p_governorate, '')), '') is null
@@ -68,7 +68,7 @@ begin
        select 1 from public.governorates g
        where g.name_ar = btrim(p_governorate) and g.is_active
      )
-     or p_vehicle_type not in ('bicycle','motorcycle','car','van','other')
+     or p_vehicle_type is null or p_vehicle_type not in ('bicycle','motorcycle','car','van','other')
      or nullif(btrim(coalesce(p_plate_number, '')), '') is null
      or length(btrim(p_plate_number)) > 40
      or nullif(btrim(coalesce(p_vehicle_model, '')), '') is null
@@ -204,7 +204,7 @@ begin
     if v_key = 'city' and (v_value is null or length(v_value) > 100) then
       raise exception 'المدينة غير صالحة';
     end if;
-    if v_key = 'vehicle_type' and v_value not in ('bicycle','motorcycle','car','van','other') then
+    if v_key = 'vehicle_type' and (v_value is null or v_value not in ('bicycle','motorcycle','car','van','other')) then
       raise exception 'نوع المركبة غير صالح';
     end if;
     if v_key = 'plate_number' and (v_value is null or length(v_value) > 100) then
