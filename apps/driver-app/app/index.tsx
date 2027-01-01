@@ -227,13 +227,18 @@ export default function HomeScreen() {
     if (!driverData) {
       setDriver(null);
       setAssignments([]);
-      const { data: application } = await supabase
+      const { data: application, error: applicationError } = await supabase
         .from('driver_applications')
         .select('status')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (applicationError) {
+        setDashboardLoadError('تعذر التحقق من طلب انضمامك. تحقق من الاتصال ثم أعد المحاولة.');
+        setMessage(applicationError.message);
+        return;
+      }
       setApplicationStatus(application?.status ?? null);
       return;
     }
