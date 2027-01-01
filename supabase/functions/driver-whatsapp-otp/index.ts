@@ -187,6 +187,7 @@ Deno.serve(async (req: Request) => {
       const city = typeof body.city === "string" ? body.city.trim() : "";
       const vehicleType = typeof body.vehicle_type === "string" ? body.vehicle_type.trim() : "";
       const vehiclePlateNumber = typeof body.vehicle_plate_number === "string" ? body.vehicle_plate_number.trim() : "";
+// Versioned deployment marker: driver applications require vehicle model and color.
       const vehicleModel = typeof body.vehicle_model === "string" ? body.vehicle_model.trim() : "";
       const vehicleColor = typeof body.vehicle_color === "string" ? body.vehicle_color.trim() : "";
       const password = typeof body.password === "string" ? body.password : "";
