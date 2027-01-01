@@ -89,7 +89,7 @@ assert('Administrator announcements use a fresh unique event key per send', admi
 assert('Driver creates one high-priority native push channel consistent with Expo and Worker',
   (driver.match(/setNotificationChannelAsync\('driver-tasks'/g) ?? []).length >= 1
   && read('apps/driver-app/app.json').includes('"defaultChannel": "driver-tasks"')
-  && worker.includes('channelId: "driver-tasks"));
+  && worker.includes('channelId: "driver-tasks"'));
 assert('Driver Android channel matches Expo plugin and Worker payload',
   driver.includes("setNotificationChannelAsync('driver-tasks'")
   && read('apps/driver-app/app.json').includes('"defaultChannel": "driver-tasks"')
