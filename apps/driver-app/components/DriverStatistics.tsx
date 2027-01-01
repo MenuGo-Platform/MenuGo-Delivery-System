@@ -75,7 +75,7 @@ export default function DriverStatistics() {
     try {
       // Preserve the established authenticated, self-only statistics RPC contract.
       const [summary, detailResult] = await Promise.all([
-        getDriverOrderStatistics(dateOffset(89), todayDate()),
+        getDriverOrderStatistics(dateOffset(29), todayDate()),
         supabase.rpc('get_my_driver_daily_earnings_history'),
       ]);
       if (detailResult.error) throw new Error('تعذر تحميل تفاصيل أجور الطلبات. حاول مرة أخرى.');
