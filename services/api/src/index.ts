@@ -76,7 +76,16 @@ async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Pr
     const detail = await response.text();
     throw new Error(`Supabase RPC ${name} failed (${response.status}): ${detail.slice(0, 400)}`);
   }
-  return (await response.json()) as T;
+  // Void PostgREST RPCs commonly return HTTP 204 with an empty body.
+  // Treat that as a successful completion instead of throwing JSON parse errors
+  // after the database has already committed the delivery state.
+  const payload = await response.text();
+  if (!payload.trim()) return undefined as T;
+  try {
+    return JSON.parse(payload) as T;
+  } catch {
+    throw new Error(`Supabase RPC ${name} returned invalid JSON`);
+  }
 }
 
 async function getRoadMatrix(env: Env, candidates: Candidate[], order: DueOrder): Promise<RouteMatrix> {
@@ -400,7 +409,17 @@ async function sendExpoPush(env: Env, job: NotificationJob): Promise<ProviderRes
       failed.push(await parseProviderError(response, "expo"));
       continue;
     }
-    const payload = await response.json() as { data?: { status?: string; id?: string; message?: string; details?: { error?: string } } | { status?: string; id?: string; message?: string; details?: { error?: string } }[] };
+    // Expo may have accepted the push (2xx) even if its response body is
+    // truncated or malformed. Never retry an already-accepted HTTP request
+    // merely because parsing its optional ticket metadata failed.
+    const responseText = await response.text();
+    let payload: { data?: { status?: string; id?: string; message?: string; details?: { error?: string } } | { status?: string; id?: string; message?: string; details?: { error?: string } }[] };
+    try {
+      payload = JSON.parse(responseText) as typeof payload;
+    } catch {
+      results.push("expo_http_accepted");
+      continue;
+    }
     const ticket = Array.isArray(payload.data) ? payload.data[0] : payload.data;
     if (ticket?.status === "ok") results.push(ticket.id ?? "expo_ticket_ok");
     else {
